@@ -1,0 +1,16 @@
+{
+  "name": "inboxhog-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@inboxhog/web run dev",
+    "build": "npm --workspace=@inboxhog/shared run build && npm --workspace=inboxhog run build && npm --workspace=@inboxhog/web run build",
+    "typecheck": "npm --workspace=@inboxhog/shared run typecheck && npm --workspace=inboxhog run typecheck && npm --workspace=@inboxhog/web run typecheck",
+    "test": "npm --workspace=@inboxhog/shared run test"
+  }
+}
