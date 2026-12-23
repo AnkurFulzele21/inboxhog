@@ -1,20 +1,38 @@
-import { NextResponse } from "next/server";
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
 import { SocialChannelSchema } from "@inboxhog/shared";
+import { getEnvReadiness } from "@/lib/env";
 
-export async function GET() {
-  return NextResponse.json({
+function isAuthorizedHealthCheck(request: NextRequest): boolean {
+  if (process.env.NODE_ENV !== "production") {
+    return true;
+  }
+  const token = process.env.HEALTH_CHECK_TOKEN?.trim() ?? "";
+  if (!token) return false;
+  const auth = request.headers.get("authorization") ?? "";
+  const expected = `Bearer ${token}`;
+  const a = crypto.createHash("sha256").update(auth, "utf8").digest();
+  const b = crypto.createHash("sha256").update(expected, "utf8").digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+export async function GET(request: NextRequest) {
+  const base = {
     ok: true,
     service: "inboxhog",
+    timestamp: new Date().toISOString(),
+  };
+
+  if (!isAuthorizedHealthCheck(request)) {
+    return NextResponse.json(base);
+  }
+
+  return NextResponse.json({
+    ...base,
     version: "0.1.0",
     license: "AGPL-3.0",
     billing: "dodo-payments",
     supportedChannels: SocialChannelSchema.options,
-    configured: {
-      encryptionKey: Boolean(process.env.TOKEN_ENCRYPTION_KEY),
-      supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL),
-      meta: Boolean(process.env.META_APP_ID),
-      dodoPayments: Boolean(process.env.DODO_PAYMENTS_API_KEY),
-    },
-    timestamp: new Date().toISOString(),
+    configured: getEnvReadiness(),
   });
 }

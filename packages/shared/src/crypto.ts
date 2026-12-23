@@ -32,10 +32,6 @@ export function encryptSecret(plaintext: string, hexKey: string): string {
   ]);
   const authTag = cipher.getAuthTag();
 
-  if (key.length !== KEY_BYTES) {
-    throw new Error("Invalid encryption key length.");
-  }
-
   return [
     VERSION_PREFIX,
     iv.toString("hex"),
@@ -55,12 +51,27 @@ export function decryptSecret(encoded: string, hexKey: string): string {
   }
 
   const [, ivHex, authTagHex, ciphertextHex] = parts;
+  if (!/^[0-9a-f]{24}$/i.test(ivHex)) {
+    throw new Error("Invalid encrypted IV format.");
+  }
+  if (!/^[0-9a-f]{32}$/i.test(authTagHex)) {
+    throw new Error("Invalid encrypted auth tag format.");
+  }
+  if (!/^[0-9a-f]+$/i.test(ciphertextHex) || ciphertextHex.length % 2 !== 0) {
+    throw new Error("Invalid encrypted ciphertext format.");
+  }
+
   const key = parseHexKey(hexKey);
+  if (key.length !== KEY_BYTES) {
+    throw new Error("Invalid encryption key length.");
+  }
   const iv = Buffer.from(ivHex, "hex");
   const authTag = Buffer.from(authTagHex, "hex");
   const ciphertext = Buffer.from(ciphertextHex, "hex");
 
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, {
+    authTagLength: 16,
+  });
   decipher.setAuthTag(authTag);
 
   const decrypted = Buffer.concat([

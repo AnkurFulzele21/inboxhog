@@ -39,6 +39,16 @@ describe("AES-256-GCM token vault", () => {
     expect(() => decryptSecret(tampered, VALID_HEX_KEY)).toThrow();
     expect(() => encryptSecret("secret-token", "too-short")).toThrow();
   });
+
+  it("rejects truncated GCM auth tags and malformed hex IV/tag inputs", () => {
+    const encrypted = encryptSecret("secret-token", VALID_HEX_KEY);
+    const parts = encrypted.split(":");
+    const truncatedTag = [parts[0], parts[1], parts[2].slice(0, 8), parts[3]].join(":");
+    const badIv = [parts[0], "zz" + parts[1].slice(2), parts[2], parts[3]].join(":");
+
+    expect(() => decryptSecret(truncatedTag, VALID_HEX_KEY)).toThrow();
+    expect(() => decryptSecret(badIv, VALID_HEX_KEY)).toThrow();
+  });
 });
 
 describe("verifyMetaWebhookSignature", () => {

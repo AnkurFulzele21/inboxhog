@@ -1,0 +1,141 @@
+import { z } from "zod";
+import { NextRequest, NextResponse } from "next/server";
+import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCanonicalAppUrl } from "@/lib/qstash";
+
+const MAX_BODY_BYTES = 4_096;
+
+const DisconnectSchema = z.object({
+  accountId: z.string().uuid(),
+});
+
+function isAllowedOrigin(request: NextRequest, canonicalOrigin: string): boolean {
+  const originHeader = request.headers.get("origin");
+  if (originHeader) {
+    return originHeader === canonicalOrigin || originHeader === request.nextUrl.origin;
+  }
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      const refOrigin = new URL(referer).origin;
+      return refOrigin === canonicalOrigin || refOrigin === request.nextUrl.origin;
+    } catch {
+      return false;
+    }
+  }
+  // Require explicit Origin or Referer on cookie-authenticated mutations.
+  return false;
+}
+
+export async function POST(request: NextRequest) {
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  const contentType = request.headers.get("content-type") ?? "";
+  const expectsJson = contentType.includes("application/json");
+
+  if (!isAllowedOrigin(request, canonicalOrigin)) {
+    return NextResponse.json({ error: "Cross-origin request denied." }, { status: 403 });
+  }
+
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (!Number.isFinite(contentLength) || contentLength > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+    }
+  }
+
+  const { authenticated, context } = await getActiveWorkspaceContext();
+  if (!authenticated || !context) {
+    if (expectsJson) {
+      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+    return NextResponse.redirect(
+      new URL("/login?next=/dashboard/settings", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  if (context.role !== "owner" && context.role !== "admin") {
+    if (expectsJson) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+    return NextResponse.redirect(
+      new URL("/dashboard/settings?meta_error=forbidden", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  const rawBuffer = Buffer.from(await request.arrayBuffer());
+  if (rawBuffer.byteLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+  }
+  const rawText = rawBuffer.toString("utf8");
+
+  let accountId = "";
+  try {
+    if (expectsJson) {
+      const body = JSON.parse(rawText) as { accountId?: unknown };
+      accountId = typeof body?.accountId === "string" ? body.accountId : "";
+    } else if (contentType.includes("application/x-www-form-urlencoded")) {
+      accountId = new URLSearchParams(rawText).get("accountId") ?? "";
+    } else {
+      throw new Error("Unsupported content type");
+    }
+  } catch {
+    if (expectsJson) {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+    return NextResponse.redirect(
+      new URL("/dashboard/settings?meta_error=invalid_account", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  const parsed = DisconnectSchema.safeParse({ accountId });
+  if (!parsed.success) {
+    if (expectsJson) {
+      return NextResponse.json({ error: "Invalid accountId." }, { status: 400 });
+    }
+    return NextResponse.redirect(
+      new URL("/dashboard/settings?meta_error=invalid_account", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: deleted, error } = await supabase
+    .from("social_accounts")
+    .delete()
+    .eq("id", parsed.data.accountId)
+    .eq("workspace_id", context.workspaceId)
+    .select("id, handle")
+    .maybeSingle();
+
+  if (error || !deleted) {
+    if (expectsJson) {
+      return NextResponse.json({ error: "Account not found." }, { status: 404 });
+    }
+    return NextResponse.redirect(
+      new URL("/dashboard/settings?meta_error=invalid_account", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  await supabase.from("audit_logs").insert({
+    workspace_id: context.workspaceId,
+    actor_user_id: context.userId,
+    action: "social_account.disconnected",
+    resource_type: "social_account",
+    resource_id: deleted.id,
+    metadata: { channel: "instagram", handle: deleted.handle },
+  });
+
+  if (expectsJson) {
+    return NextResponse.json({ ok: true, disconnectedId: deleted.id });
+  }
+  return NextResponse.redirect(
+    new URL("/dashboard/settings?meta_disconnected=1", canonicalOrigin),
+    { status: 303 }
+  );
+}

@@ -1,0 +1,377 @@
+import { NextRequest, NextResponse } from "next/server";
+import { decryptSecret, verifyQstashSignature } from "@inboxhog/shared";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getCanonicalAppUrl, publishQstashJob } from "@/lib/qstash";
+import { getPublicMediaUrl } from "@/lib/r2";
+import { sendOperationalAlertEmail } from "@/lib/email";
+import {
+  createInstagramReelContainer,
+  getInstagramContainerStatus,
+  MetaApiError,
+  publishInstagramContainer,
+} from "@/lib/meta";
+
+const MAX_WORKER_BYTES = 256_000;
+const POLL_DELAYS_SECONDS = [15, 30, 60, 60, 60, 60];
+
+interface PublishReelBody {
+  postId?: string;
+  stage?: "create" | "poll";
+  attempt?: number;
+}
+
+async function markPostFailed(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  params: { postId: string; workspaceId: string; message: string }
+) {
+  const res = await admin
+    .from("scheduled_posts")
+    .update({ status: "failed", error_message: params.message.slice(0, 400) })
+    .eq("id", params.postId)
+    .neq("status", "published")
+    .select("id");
+
+  if (!res.data || res.data.length === 0) {
+    return;
+  }
+
+  await admin.from("audit_logs").insert({
+    workspace_id: params.workspaceId,
+    action: "reel.publish_failed",
+    resource_type: "scheduled_post",
+    resource_id: params.postId,
+    metadata: { error: params.message.slice(0, 200) },
+  });
+
+  const ownerRow = await admin
+    .from("workspace_members")
+    .select("user_id")
+    .eq("workspace_id", params.workspaceId)
+    .eq("role", "owner")
+    .limit(1)
+    .maybeSingle();
+
+  if (ownerRow.data?.user_id) {
+    const ownerUser = await admin.auth.admin.getUserById(ownerRow.data.user_id);
+    const email = ownerUser.data?.user?.email;
+    if (email) {
+      const safeMsg = params.message.replace(/[\r\n&<>"']/g, " ").slice(0, 200);
+      await sendOperationalAlertEmail({
+        to: email,
+        subject: "InboxHog: Scheduled Reel failed to publish",
+        html: `<p>Your scheduled Instagram Reel could not be published.</p><p><strong>Reason:</strong> ${safeMsg}</p><p>Check <strong>Dashboard → Schedule + Playbook</strong> to retry.</p>`,
+      });
+    }
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const currentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY?.trim() ?? "";
+  const nextSigningKey = process.env.QSTASH_NEXT_SIGNING_KEY?.trim() ?? "";
+  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+
+  if (!currentSigningKey || !/^[0-9a-f]{64}$/i.test(encryptionKey)) {
+    return NextResponse.json(
+      { error: "Worker keys are not configured." },
+      { status: 503 }
+    );
+  }
+
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const len = Number(contentLengthHeader);
+    if (!Number.isFinite(len) || len > MAX_WORKER_BYTES) {
+      return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+    }
+  }
+
+  const rawBuffer = Buffer.from(await request.arrayBuffer());
+  if (rawBuffer.byteLength > MAX_WORKER_BYTES) {
+    return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+  }
+
+  const rawBody = rawBuffer.toString("utf8");
+  const expectedUrl = `${getCanonicalAppUrl(request.nextUrl.origin)}/api/workers/publish-reel`;
+  const verified = verifyQstashSignature({
+    signature: request.headers.get("upstash-signature"),
+    rawBody,
+    expectedUrl,
+    currentSigningKey,
+    nextSigningKey: nextSigningKey || undefined,
+  });
+
+  if (!verified.ok) {
+    return NextResponse.json(
+      { error: "Invalid QStash signature." },
+      { status: 401 }
+    );
+  }
+
+  let body: PublishReelBody;
+  try {
+    body = JSON.parse(rawBody) as PublishReelBody;
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON." }, { status: 400 });
+  }
+
+  const postId = typeof body.postId === "string" ? body.postId.trim() : "";
+  if (body.stage !== "create" && body.stage !== "poll") {
+    return NextResponse.json({ error: "Invalid stage." }, { status: 400 });
+  }
+  const stage = body.stage;
+  const attempt =
+    typeof body.attempt === "number" && Number.isInteger(body.attempt) && body.attempt >= 0
+      ? body.attempt
+      : 0;
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)) {
+    return NextResponse.json({ error: "Invalid postId." }, { status: 400 });
+  }
+
+  const admin = createSupabaseAdminClient();
+  const postRes = await admin
+    .from("scheduled_posts")
+    .select(
+      "id, workspace_id, social_account_id, media_object_key, caption, status, container_id, external_media_id"
+    )
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (postRes.error) {
+    return NextResponse.json({ error: "Database error." }, { status: 500 });
+  }
+  const post = postRes.data;
+  if (!post || post.status === "published" || post.status === "failed") {
+    return NextResponse.json({ ok: true, action: "noop" });
+  }
+
+  const acctRes = await admin
+    .from("social_accounts")
+    .select("id, external_account_id, access_token_enc, is_active")
+    .eq("id", post.social_account_id)
+    .eq("workspace_id", post.workspace_id)
+    .maybeSingle();
+
+  if (acctRes.error) {
+    return NextResponse.json({ error: "Database error." }, { status: 500 });
+  }
+  if (!acctRes.data || !acctRes.data.is_active) {
+    await markPostFailed(admin, {
+      postId: post.id,
+      workspaceId: post.workspace_id,
+      message: "Connected Instagram account is inactive or missing.",
+    });
+    return NextResponse.json({ ok: true, action: "account_inactive" });
+  }
+
+  let accessToken: string;
+  try {
+    accessToken = decryptSecret(acctRes.data.access_token_enc, encryptionKey);
+  } catch {
+    await markPostFailed(admin, {
+      postId: post.id,
+      workspaceId: post.workspace_id,
+      message: "Unable to decrypt Instagram token. Please reconnect account.",
+    });
+    return NextResponse.json({ ok: true, action: "token_decrypt_failed" });
+  }
+
+  try {
+    // ── Stage 1: Atomically claim post and create Meta Reels container ────────
+    if (stage === "create" && !post.container_id) {
+      const claim = await admin
+        .from("scheduled_posts")
+        .update({ status: "publishing" })
+        .eq("id", post.id)
+        .in("status", ["scheduled", "draft"])
+        .select("id");
+
+      if (claim.error) {
+        return NextResponse.json({ error: "Claim failed." }, { status: 500 });
+      }
+      if (!claim.data || claim.data.length === 0) {
+        return NextResponse.json({ ok: true, action: "already_claimed" });
+      }
+
+      const videoUrl = getPublicMediaUrl(post.media_object_key);
+      if (!videoUrl) {
+        await markPostFailed(admin, {
+          postId: post.id,
+          workspaceId: post.workspace_id,
+          message: "R2_PUBLIC_URL is not configured or media object key is invalid.",
+        });
+        return NextResponse.json({ ok: true, action: "missing_media_url" });
+      }
+
+      let containerId: string;
+      try {
+        const created = await createInstagramReelContainer({
+          igAccountId: acctRes.data.external_account_id,
+          videoUrl,
+          caption: post.caption ?? "",
+          accessToken,
+        });
+        containerId = created.containerId;
+      } catch (createErr) {
+        // Release claim on retryable Meta error so QStash retry can re-attempt Stage 1.
+        if (createErr instanceof MetaApiError && createErr.isRetryable) {
+          await admin
+            .from("scheduled_posts")
+            .update({ status: "scheduled" })
+            .eq("id", post.id)
+            .eq("status", "publishing")
+            .is("container_id", null);
+        }
+        throw createErr;
+      }
+
+      const saveContainer = await admin
+        .from("scheduled_posts")
+        .update({ container_id: containerId })
+        .eq("id", post.id);
+
+      if (saveContainer.error) {
+        return NextResponse.json(
+          { error: "Failed to persist container_id; retrying." },
+          { status: 500 }
+        );
+      }
+
+      try {
+        await publishQstashJob({
+          path: "/api/workers/publish-reel",
+          body: { postId: post.id, stage: "poll", attempt: 0 },
+          delaySeconds: POLL_DELAYS_SECONDS[0],
+          deduplicationId: `reel-${post.id}-poll-0`,
+          fallbackOrigin: request.nextUrl.origin,
+        });
+      } catch {
+        return NextResponse.json(
+          { error: "Failed to enqueue poll job; retrying." },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ ok: true, action: "container_created", containerId });
+    }
+
+    // ── Stage 2: Poll container status and publish when FINISHED ──────────────
+    const containerId = post.container_id;
+    if (!containerId) {
+      await markPostFailed(admin, {
+        postId: post.id,
+        workspaceId: post.workspace_id,
+        message: "Missing Instagram container ID during polling.",
+      });
+      return NextResponse.json({ ok: true, action: "missing_container" });
+    }
+
+    const status = await getInstagramContainerStatus({
+      containerId,
+      accessToken,
+    });
+
+    if (status.statusCode === "PUBLISHED") {
+      await admin
+        .from("scheduled_posts")
+        .update({
+          status: "published",
+          published_at: new Date().toISOString(),
+          error_message: null,
+        })
+        .eq("id", post.id);
+      return NextResponse.json({ ok: true, action: "already_published" });
+    }
+
+    if (status.statusCode === "FINISHED") {
+      // Atomic publish guard using error_message sentinel? Better: transition only if external_media_id is null
+      // and status is publishing (never double-publish on concurrent poll workers).
+      const published = await publishInstagramContainer({
+        igAccountId: acctRes.data.external_account_id,
+        containerId,
+        accessToken,
+      });
+
+      const pubUpd = await admin
+        .from("scheduled_posts")
+        .update({
+          status: "published",
+          external_media_id: published.mediaId,
+          published_at: new Date().toISOString(),
+          error_message: null,
+        })
+        .eq("id", post.id);
+
+      if (pubUpd.error) {
+        return NextResponse.json(
+          { error: "Published on Meta but DB update failed; retrying." },
+          { status: 500 }
+        );
+      }
+
+      await admin.from("audit_logs").insert({
+        workspace_id: post.workspace_id,
+        action: "reel.published",
+        resource_type: "scheduled_post",
+        resource_id: post.id,
+        metadata: { external_media_id: published.mediaId },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        action: "published",
+        externalMediaId: published.mediaId,
+      });
+    }
+
+    if (status.statusCode === "ERROR" || status.statusCode === "EXPIRED") {
+      await markPostFailed(admin, {
+        postId: post.id,
+        workspaceId: post.workspace_id,
+        message: `Instagram transcode ${status.statusCode}: ${status.status || "no details"}`,
+      });
+      return NextResponse.json({ ok: true, action: "transcode_failed" });
+    }
+
+    const nextAttempt = attempt + 1;
+    if (nextAttempt >= POLL_DELAYS_SECONDS.length) {
+      await markPostFailed(admin, {
+        postId: post.id,
+        workspaceId: post.workspace_id,
+        message: "Timed out waiting for Instagram to finish processing the Reel.",
+      });
+      return NextResponse.json({ ok: true, action: "poll_timeout" });
+    }
+
+    try {
+      await publishQstashJob({
+        path: "/api/workers/publish-reel",
+        body: { postId: post.id, stage: "poll", attempt: nextAttempt },
+        delaySeconds: POLL_DELAYS_SECONDS[nextAttempt],
+        deduplicationId: `reel-${post.id}-poll-${nextAttempt}`,
+        fallbackOrigin: request.nextUrl.origin,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Failed to enqueue next poll job; retrying." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, action: "re_polled", nextAttempt });
+  } catch (err) {
+    if (err instanceof MetaApiError && err.isRetryable) {
+      return NextResponse.json(
+        { error: "Retryable Meta API error." },
+        { status: 500 }
+      );
+    }
+
+    await markPostFailed(admin, {
+      postId: post.id,
+      workspaceId: post.workspace_id,
+      message: err instanceof Error ? err.message : "Reel publishing failed.",
+    });
+    return NextResponse.json({ ok: true, action: "failed_permanent" });
+  }
+}

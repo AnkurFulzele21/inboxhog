@@ -24,69 +24,111 @@ export type TriggerType = z.infer<typeof TriggerTypeSchema>;
 
 export const ApprovedLinkSchema = z.object({
   label: z.string().trim().min(1).max(80),
-  url: z.string().url(),
+  url: z
+    .string()
+    .url()
+    .refine((value) => {
+      try {
+        const parsed = new URL(value);
+        if (parsed.username || parsed.password) return false;
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }, "Only HTTP(S) URLs without userinfo are allowed."),
 });
 export type ApprovedLink = z.infer<typeof ApprovedLinkSchema>;
 
-export const PlaybookInputSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  socialAccountId: z.string().uuid(),
-  triggerType: TriggerTypeSchema,
-  triggerKeywords: z.array(z.string().trim().min(1).max(40)).max(25).default([]),
-  publicReplyTemplates: z
-    .array(z.string().trim().min(1).max(200))
-    .min(1)
-    .max(10),
-  openingDmTemplate: z.string().trim().min(1).max(900),
-  aiCloserGoal: z.string().trim().min(5).max(1000),
-  approvedLinks: z.array(ApprovedLinkSchema).max(10).default([]),
-  safetyMode: SafetyModeSchema.default("draft_approve"),
-});
+export const PlaybookInputSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    socialAccountId: z.string().uuid(),
+    triggerType: TriggerTypeSchema,
+    triggerKeywords: z.array(z.string().trim().min(1).max(40)).max(25).default([]),
+    publicReplyTemplates: z
+      .array(z.string().trim().min(1).max(200))
+      .min(1)
+      .max(10),
+    openingDmTemplate: z.string().trim().min(1).max(900),
+    aiCloserGoal: z.string().trim().min(5).max(1000),
+    approvedLinks: z.array(ApprovedLinkSchema).max(10).default([]),
+    safetyMode: SafetyModeSchema.default("draft_approve"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.triggerType === "keyword" && data.triggerKeywords.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["triggerKeywords"],
+        message: "At least one keyword is required when triggerType is 'keyword'.",
+      });
+    }
+  });
 export type PlaybookInput = z.infer<typeof PlaybookInputSchema>;
+
+const emptyStringToNull = (val: unknown) =>
+  typeof val === "string" && !val.trim() ? null : val;
 
 export const AiCloserOutputSchema = z.object({
   replyText: z.string().trim().min(1).max(500),
-  extractedEmail: z.string().email().nullable(),
-  extractedName: z.string().trim().min(1).max(120).nullable(),
+  extractedEmail: z.preprocess(emptyStringToNull, z.string().email().nullable()),
+  extractedName: z.preprocess(
+    emptyStringToNull,
+    z.string().trim().min(1).max(120).nullable()
+  ),
   intent: LeadIntentSchema,
   shouldPauseForHuman: z.boolean(),
 });
 export type AiCloserOutput = z.infer<typeof AiCloserOutputSchema>;
 
-function normalizeUrl(raw: string): string {
+function normalizeUrl(raw: string): string | null {
   const cleaned = raw.replace(/[),.!?;:'"]+$/g, "");
   try {
-    const parsed = new URL(cleaned);
+    const withScheme = cleaned.startsWith("//") ? `https:${cleaned}` : cleaned;
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
     const pathname =
       parsed.pathname.length > 1
         ? parsed.pathname.replace(/\/+$/, "")
         : parsed.pathname;
-    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}`;
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`;
   } catch {
-    return cleaned.toLowerCase();
+    return null;
   }
 }
 
 /**
- * Anti-hallucination guardrail: checks every HTTP(S) URL in an AI-drafted DM
- * and blocks any URL that is not explicitly present in the Playbook's whitelist.
+ * Anti-hallucination guardrail: checks every HTTP(S), protocol-relative (`//`),
+ * and bare `www.` URL in an AI-drafted DM and blocks any URL that is invalid,
+ * uses userinfo confusion (`@`), or is missing from the Playbook's whitelist.
  */
 export function validateApprovedLinks(
   text: string,
   approvedLinks: ReadonlyArray<{ label: string; url: string }>
 ): { ok: boolean; unauthorizedUrls: string[] } {
-  const matches = text.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
-  if (matches.length === 0) {
+  const urlMatches =
+    text.match(/(?:https?:\/\/|(?<!:)\/\/|(?<!@)\bwww\.)[^\s<>"']+/gi) ?? [];
+  if (urlMatches.length === 0) {
     return { ok: true, unauthorizedUrls: [] };
   }
 
-  const allowedSet = new Set(approvedLinks.map((item) => normalizeUrl(item.url)));
+  const allowedSet = new Set(
+    approvedLinks
+      .map((item) => normalizeUrl(item.url))
+      .filter((u): u is string => u !== null)
+  );
   const unauthorizedUrls: string[] = [];
 
-  for (const rawUrl of matches) {
-    const normalized = normalizeUrl(rawUrl);
-    if (!allowedSet.has(normalized)) {
-      unauthorizedUrls.push(rawUrl.replace(/[),.!?;:'"]+$/g, ""));
+  for (const rawUrl of urlMatches) {
+    const cleaned = rawUrl.replace(/[),.!?;:'"]+$/g, "");
+    const candidate = /^www\./i.test(cleaned) ? `https://${cleaned}` : cleaned;
+    const normalized = normalizeUrl(candidate);
+    if (!normalized || !allowedSet.has(normalized)) {
+      unauthorizedUrls.push(cleaned);
     }
   }
 

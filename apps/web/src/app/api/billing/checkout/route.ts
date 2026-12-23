@@ -1,0 +1,174 @@
+import { z } from "zod";
+import { NextRequest, NextResponse } from "next/server";
+import { DODO_LAUNCH_COUPON } from "@inboxhog/shared";
+import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCanonicalAppUrl } from "@/lib/qstash";
+import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
+import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
+
+const CheckoutSchema = z.object({
+  plan: z.enum(["starter", "pro", "agency"]),
+  applyLaunchCoupon: z.boolean().default(true),
+});
+
+function getDodoBaseUrl(): string {
+  const env = process.env.DODO_PAYMENTS_ENVIRONMENT?.trim().toLowerCase();
+  return env === "live_mode" || env === "live"
+    ? "https://live.dodopayments.com"
+    : "https://test.dodopayments.com";
+}
+
+function getDodoProductId(plan: "starter" | "pro" | "agency"): string {
+  if (plan === "starter") return process.env.DODO_PRODUCT_STARTER_ID?.trim() ?? "";
+  if (plan === "pro") return process.env.DODO_PRODUCT_PRO_ID?.trim() ?? "";
+  return process.env.DODO_PRODUCT_AGENCY_ID?.trim() ?? "";
+}
+
+export async function POST(request: NextRequest) {
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
+    return NextResponse.json(
+      { error: "Cross-origin request denied." },
+      { status: 403 }
+    );
+  }
+
+  const { authenticated, context } = await getActiveWorkspaceContext();
+  if (!authenticated || !context) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+  if (context.role !== "owner" && context.role !== "admin") {
+    return NextResponse.json(
+      { error: "Only workspace owners and admins can manage billing." },
+      { status: 403 }
+    );
+  }
+
+  if (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_APP_URL?.trim()) {
+    return NextResponse.json(
+      { error: "NEXT_PUBLIC_APP_URL must be configured in production." },
+      { status: 503 }
+    );
+  }
+
+  const emailCheck = z.string().email().safeParse(context.email);
+  if (!emailCheck.success) {
+    return NextResponse.json(
+      { error: "A valid workspace account email is required for checkout." },
+      { status: 400 }
+    );
+  }
+
+  const apiKey = process.env.DODO_PAYMENTS_API_KEY?.trim() ?? "";
+  if (!apiKey) {
+    return NextResponse.json(
+      {
+        error:
+          "Dodo Payments checkout is not configured yet. Add DODO_PAYMENTS_API_KEY and product IDs in your environment.",
+      },
+      { status: 503 }
+    );
+  }
+
+  const body = await readBoundedJson(request, 4_096);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+
+  const parsed = CheckoutSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid plan." }, { status: 400 });
+  }
+
+  const productId = getDodoProductId(parsed.data.plan);
+  if (!productId) {
+    return NextResponse.json(
+      {
+        error: `Missing DODO_PRODUCT_${parsed.data.plan.toUpperCase()}_ID environment variable.`,
+      },
+      { status: 503 }
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const subRes = await supabase
+    .from("subscriptions")
+    .select("external_customer_id, external_subscription_id, status")
+    .eq("workspace_id", context.workspaceId)
+    .maybeSingle();
+
+  if (subRes.error) {
+    return NextResponse.json(
+      { error: "Failed to check existing subscription status." },
+      { status: 500 }
+    );
+  }
+
+  if (
+    subRes.data?.external_subscription_id &&
+    (subRes.data.status === "active" || subRes.data.status === "trialing")
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "This workspace already has an active subscription. Use Manage Billing Portal to change plans.",
+      },
+      { status: 409 }
+    );
+  }
+
+  try {
+    const res = await fetch(`${getDodoBaseUrl()}/checkouts`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        product_cart: [{ product_id: productId, quantity: 1 }],
+        customer: subRes.data?.external_customer_id
+          ? { customer_id: subRes.data.external_customer_id }
+          : { email: emailCheck.data },
+        ...(parsed.data.applyLaunchCoupon
+          ? { discount_code: DODO_LAUNCH_COUPON }
+          : {}),
+        return_url: `${canonicalOrigin}/dashboard/billing?checkout=success`,
+        metadata: {
+          workspace_id: context.workspaceId,
+        },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      checkout_url?: string;
+      session_id?: string;
+      message?: string;
+    };
+
+    if (!res.ok || !data.checkout_url) {
+      return NextResponse.json(
+        { error: data.message || `Dodo checkout failed (${res.status}).` },
+        { status: 502 }
+      );
+    }
+
+    if (!isAllowedDodoRedirectUrl(data.checkout_url)) {
+      return NextResponse.json(
+        { error: "Rejected unexpected checkout redirect host." },
+        { status: 502 }
+      );
+    }
+
+    return NextResponse.json({
+      checkoutUrl: data.checkout_url,
+      sessionId: data.session_id ?? null,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to reach Dodo Payments right now." },
+      { status: 502 }
+    );
+  }
+}

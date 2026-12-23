@@ -11,6 +11,11 @@
     "dev": "npm --workspace=@inboxhog/web run dev",
     "build": "npm --workspace=@inboxhog/shared run build && npm --workspace=inboxhog run build && npm --workspace=@inboxhog/web run build",
     "typecheck": "npm --workspace=@inboxhog/shared run typecheck && npm --workspace=inboxhog run typecheck && npm --workspace=@inboxhog/web run typecheck",
-    "test": "npm --workspace=@inboxhog/shared run test"
+    "test": "npm --workspace=@inboxhog/shared run test",
+    "doctor": "node scripts/check-phase0.mjs",
+    "status": "node scripts/founder-status.mjs",
+    "test:rls": "node scripts/test-rls-isolation.mjs",
+    "test:phase2": "node scripts/test-phase2-dedupe.mjs",
+    "security:scan": "node scripts/security-sast-check.mjs"
   }
 }

@@ -1,12 +1,39 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
+const DEFAULT_BASE_URL = "https://inboxhog.com";
+const CREDENTIALS_DIR = path.join(os.homedir(), ".inboxhog");
+const CREDENTIALS_PATH = path.join(CREDENTIALS_DIR, "credentials.json");
+const CLI_CLIENT_ID = "inboxhog-cli";
+const ALL_SCOPES = [
+  "reels:write",
+  "playbooks:write",
+  "inbox:read",
+  "inbox:write",
+  "leads:read",
+  "stats:read",
+  "mcp:tools",
+].join(" ");
+
+interface Credentials {
+  instanceUrl: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  scope: string;
+}
 
 interface CommandDef {
   name: string;
   usage: string;
   summary: string;
-  status: "scaffolded" | "ready";
+  status: "ready";
 }
 
 const COMMANDS: readonly CommandDef[] = [
@@ -14,52 +41,243 @@ const COMMANDS: readonly CommandDef[] = [
     name: "login",
     usage: "inboxhog login [--url https://inboxhog.com]",
     summary:
-      "Authenticate via browser OAuth PKCE so API tokens stay outside LLM chat context.",
-    status: "scaffolded",
+      "Authenticate via browser OAuth 2.1 + PKCE so tokens stay in ~/.inboxhog/credentials.json (0600).",
+    status: "ready",
   },
   {
     name: "reels:schedule",
     usage:
-      'inboxhog reels:schedule --video <path> --caption "<text>" --at <ISO8601> [--playbook <id>]',
+      'inboxhog reels:schedule --video <path.mp4> --caption "<text>" --at <ISO8601> [--playbook <id>] [--json]',
     summary:
-      "Upload a Reel to Cloudflare R2 and schedule publishing with an optional pre-attached Playbook.",
-    status: "scaffolded",
+      "Upload an MP4 Reel to Cloudflare R2 and schedule publishing with an optional Playbook.",
+    status: "ready",
   },
   {
     name: "playbooks:create",
     usage:
-      'inboxhog playbooks:create --keyword <WORD> --offer <url> [--mode draft_approve|auto_send]',
+      'inboxhog playbooks:create --keyword <WORD> --offer <url> [--name "<name>"] [--mode draft_approve|auto_send] [--json]',
     summary:
       "Create a 3-field Comment-to-DM & AI Closer playbook without flowchart boilerplate.",
-    status: "scaffolded",
+    status: "ready",
   },
   {
     name: "inbox:list",
-    usage: "inboxhog inbox:list [--status pending_drafts|open|qualified]",
+    usage:
+      "inboxhog inbox:list [--status all|pending_drafts|unread|paused] [--conversation <id>] [--json]",
     summary: "List live Instagram DM threads and pending AI drafts.",
-    status: "scaffolded",
+    status: "ready",
   },
   {
     name: "inbox:reply",
     usage:
-      'inboxhog inbox:reply --conversation <id> (--approve | --text "<message>")',
-    summary: "Approve a pending AI draft or send a manual DM within the 24h Meta window.",
-    status: "scaffolded",
+      'inboxhog inbox:reply --conversation <id> (--approve | --text "<message>") [--json]',
+    summary:
+      "Approve a pending AI draft or send a manual DM within the 24h Meta window.",
+    status: "ready",
   },
   {
     name: "leads:export",
-    usage: "inboxhog leads:export [--intent hot|warm|cold] [--format json|csv]",
+    usage: "inboxhog leads:export [--intent hot|warm|cold] [--format json|csv] [--json]",
     summary: "Export captured Instagram leads and extracted emails.",
-    status: "scaffolded",
+    status: "ready",
   },
   {
     name: "stats:daily",
     usage: "inboxhog stats:daily [--json]",
     summary:
-      "Fetch daily outcome metrics: comments caught, DMs opened, emails captured, hot leads.",
-    status: "scaffolded",
+      "Fetch daily outcome metrics: inbound caught, DMs sent, emails captured, hot leads.",
+    status: "ready",
   },
 ];
+
+function getFlag(args: string[], name: string): string | undefined {
+  const prefix = `${name}=`;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith(prefix)) {
+      return arg.slice(prefix.length);
+    }
+    if (arg === name) {
+      const next = args[i + 1];
+      if (next === undefined) return undefined;
+      return next;
+    }
+  }
+  return undefined;
+}
+
+function safeJsonParse<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+function toBase64Url(buf: Buffer): string {
+  return buf
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+function saveCredentials(creds: Credentials): void {
+  fs.mkdirSync(CREDENTIALS_DIR, { recursive: true, mode: 0o700 });
+  const tmpPath = path.join(
+    CREDENTIALS_DIR,
+    `.credentials.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`
+  );
+  fs.writeFileSync(tmpPath, JSON.stringify(creds, null, 2), {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  try {
+    fs.chmodSync(CREDENTIALS_DIR, 0o700);
+    fs.chmodSync(tmpPath, 0o600);
+  } catch {
+    // Non-POSIX filesystems may ignore chmod.
+  }
+  fs.renameSync(tmpPath, CREDENTIALS_PATH);
+  try {
+    fs.chmodSync(CREDENTIALS_PATH, 0o600);
+  } catch {
+    // Non-POSIX filesystems may ignore chmod.
+  }
+}
+
+function loadCredentials(): Credentials | null {
+  try {
+    if (!fs.existsSync(CREDENTIALS_PATH)) return null;
+    const raw = fs.readFileSync(CREDENTIALS_PATH, "utf8");
+    const parsed = JSON.parse(raw) as Partial<Credentials>;
+    if (!parsed.instanceUrl || !parsed.accessToken) return null;
+    return {
+      instanceUrl: parsed.instanceUrl.replace(/\/+$/, ""),
+      accessToken: parsed.accessToken,
+      refreshToken: parsed.refreshToken ?? "",
+      expiresAt: typeof parsed.expiresAt === "number" ? parsed.expiresAt : 0,
+      scope: parsed.scope ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function openBrowser(url: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return;
+  }
+  const safeUrl = parsed.toString();
+  const platform = process.platform;
+  const cmd =
+    platform === "darwin"
+      ? "open"
+      : platform === "win32"
+        ? "rundll32"
+        : "xdg-open";
+  const spawnArgs =
+    platform === "win32"
+      ? ["url.dll,FileProtocolHandler", safeUrl]
+      : [safeUrl];
+  try {
+    const child = spawn(cmd, spawnArgs, {
+      stdio: "ignore",
+      detached: true,
+    });
+    child.unref();
+  } catch {
+    // Fallback URL is always printed for manual open.
+  }
+}
+
+async function refreshCredentials(creds: Credentials): Promise<Credentials | null> {
+  if (!creds.refreshToken) return null;
+  const res = await fetch(`${creds.instanceUrl}/oauth/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: creds.refreshToken,
+      client_id: CLI_CLIENT_ID,
+    }).toString(),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) return null;
+  const data = safeJsonParse<{
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    scope?: string;
+  }>(await res.text());
+  if (!data?.access_token) return null;
+  const next: Credentials = {
+    instanceUrl: creds.instanceUrl,
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? creds.refreshToken,
+    expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
+    scope: data.scope ?? creds.scope,
+  };
+  saveCredentials(next);
+  return next;
+}
+
+async function apiRequest(
+  pathname: string,
+  init: { method?: string; body?: unknown; accept?: string } = {}
+): Promise<{ status: number; ok: boolean; text: string; instanceUrl: string }> {
+  let creds = loadCredentials();
+  if (!creds) {
+    throw new Error('Not authenticated. Run "npx inboxhog login" first.');
+  }
+
+  if (creds.expiresAt && creds.expiresAt - Date.now() < 60_000 && creds.refreshToken) {
+    const refreshed = await refreshCredentials(creds);
+    if (refreshed) creds = refreshed;
+  }
+
+  const doFetch = (token: string) =>
+    fetch(`${creds!.instanceUrl}${pathname}`, {
+      method: init.method ?? "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: init.accept ?? "application/json",
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+  let res = await doFetch(creds.accessToken);
+  if (res.status === 401 && creds.refreshToken) {
+    const refreshed = await refreshCredentials(creds);
+    if (refreshed) {
+      creds = refreshed;
+      res = await doFetch(creds.accessToken);
+    }
+  }
+
+  return {
+    status: res.status,
+    ok: res.ok,
+    text: await res.text(),
+    instanceUrl: creds.instanceUrl,
+  };
+}
+
+function printOutput(data: unknown, asJson: boolean, humanText?: string): void {
+  if (asJson || !humanText) {
+    console.log(JSON.stringify(data, null, 2));
+    return;
+  }
+  console.log(humanText);
+}
 
 function printHelp(asJson: boolean): void {
   if (asJson) {
@@ -93,18 +311,393 @@ function printHelp(asJson: boolean): void {
   console.log("  --json             Output machine-readable JSON for AI agents");
 }
 
-function main(): void {
+async function runLogin(args: string[], asJson: boolean): Promise<void> {
+  const rawUrl = (getFlag(args, "--url") ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const parsedBase = new URL(rawUrl);
+  if (
+    parsedBase.protocol !== "https:" &&
+    !(
+      parsedBase.protocol === "http:" &&
+      (parsedBase.hostname === "127.0.0.1" || parsedBase.hostname === "localhost")
+    )
+  ) {
+    throw new Error("Instance URL must use HTTPS (or http://localhost for local dev).");
+  }
+
+  const codeVerifier = toBase64Url(crypto.randomBytes(48));
+  const codeChallenge = toBase64Url(
+    crypto.createHash("sha256").update(codeVerifier, "ascii").digest()
+  );
+  const state = toBase64Url(crypto.randomBytes(24));
+
+  const authResult = await new Promise<{ code: string; redirectUri: string }>(
+    (resolve, reject) => {
+      const server = http.createServer((req, res) => {
+        const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+        if (reqUrl.pathname !== "/callback") {
+          res.writeHead(404);
+          res.end("Not found");
+          return;
+        }
+        const errParam = reqUrl.searchParams.get("error");
+        const code = reqUrl.searchParams.get("code") ?? "";
+        const returnedState = reqUrl.searchParams.get("state") ?? "";
+
+        if (errParam) {
+          res.writeHead(400, { "Content-Type": "text/html" });
+          res.end("<h3>Authorization denied. You can close this tab.</h3>");
+          server.close();
+          reject(new Error(`OAuth denied: ${errParam}`));
+          return;
+        }
+        if (!code || returnedState !== state) {
+          res.writeHead(400, { "Content-Type": "text/html" });
+          res.end("<h3>Invalid OAuth callback state. You can close this tab.</h3>");
+          server.close();
+          reject(new Error("Invalid OAuth state or missing code."));
+          return;
+        }
+
+        const addr = server.address();
+        const port = typeof addr === "object" && addr ? addr.port : 0;
+        res.writeHead(200, { "Content-Type": "text/html" });
+        res.end(
+          "<h3>InboxHog CLI connected!</h3><p>You can close this browser tab and return to your terminal.</p>"
+        );
+        server.close();
+        resolve({ code, redirectUri: `http://127.0.0.1:${port}/callback` });
+      });
+
+      const timeout = setTimeout(() => {
+        server.close();
+        server.closeAllConnections?.();
+        reject(new Error("Login timed out after 3 minutes."));
+      }, 180_000);
+
+      server.on("error", (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      });
+      server.on("close", () => clearTimeout(timeout));
+      server.listen(0, "127.0.0.1", () => {
+        const addr = server.address();
+        const port = typeof addr === "object" && addr ? addr.port : 0;
+        const redirectUri = `http://127.0.0.1:${port}/callback`;
+
+        const authUrl = new URL(`${parsedBase.origin}/oauth/authorize`);
+        authUrl.searchParams.set("client_id", CLI_CLIENT_ID);
+        authUrl.searchParams.set("redirect_uri", redirectUri);
+        authUrl.searchParams.set("response_type", "code");
+        authUrl.searchParams.set("scope", ALL_SCOPES);
+        authUrl.searchParams.set("state", state);
+        authUrl.searchParams.set("code_challenge", codeChallenge);
+        authUrl.searchParams.set("code_challenge_method", "S256");
+
+        if (!asJson) {
+          console.log(`Opening browser to authorize InboxHog CLI:\n  ${authUrl.toString()}\n`);
+        }
+        openBrowser(authUrl.toString());
+      });
+    }
+  );
+
+  const tokenRes = await fetch(`${parsedBase.origin}/oauth/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: authResult.code,
+      client_id: CLI_CLIENT_ID,
+      redirect_uri: authResult.redirectUri,
+      code_verifier: codeVerifier,
+    }).toString(),
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  const tokenJson =
+    safeJsonParse<{
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      scope?: string;
+      error_description?: string;
+      error?: string;
+    }>(await tokenRes.text()) ?? {};
+  if (!tokenRes.ok || !tokenJson.access_token) {
+    throw new Error(
+      tokenJson.error_description || tokenJson.error || `Token exchange failed (${tokenRes.status}).`
+    );
+  }
+
+  saveCredentials({
+    instanceUrl: parsedBase.origin,
+    accessToken: tokenJson.access_token,
+    refreshToken: tokenJson.refresh_token ?? "",
+    expiresAt: Date.now() + (tokenJson.expires_in ?? 3600) * 1000,
+    scope: tokenJson.scope ?? ALL_SCOPES,
+  });
+
+  // Never print raw tokens to stdout.
+  printOutput(
+    {
+      ok: true,
+      instanceUrl: parsedBase.origin,
+      credentialsPath: CREDENTIALS_PATH,
+      scope: tokenJson.scope ?? ALL_SCOPES,
+    },
+    asJson,
+    `Authenticated with ${parsedBase.origin}. Credentials saved securely to ${CREDENTIALS_PATH} (mode 0600).`
+  );
+}
+
+async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> {
+  const videoPath = getFlag(args, "--video");
+  const caption = getFlag(args, "--caption") ?? "";
+  const at = getFlag(args, "--at");
+  const playbookId = getFlag(args, "--playbook");
+
+  if (!videoPath || !at) {
+    throw new Error('Required flags: --video <path.mp4> --at <ISO8601> [--caption "..."] [--playbook <id>]');
+  }
+  const resolved = path.resolve(videoPath);
+  if (!fs.existsSync(resolved)) {
+    throw new Error(`Video file not found: ${resolved}`);
+  }
+  if (!resolved.toLowerCase().endsWith(".mp4")) {
+    throw new Error("Only .mp4 files are supported for Instagram Reels.");
+  }
+
+  const stat = fs.statSync(resolved);
+  const presignRes = await apiRequest("/api/v1/media/presign", {
+    method: "POST",
+    body: { mimeType: "video/mp4", fileSizeBytes: stat.size },
+  });
+  const presignJson = safeJsonParse<{
+    uploadUrl?: string;
+    objectKey?: string;
+    error?: string;
+  }>(presignRes.text);
+  if (!presignRes.ok || !presignJson?.uploadUrl || !presignJson.objectKey) {
+    throw new Error(
+      presignJson?.error || `Presign failed (${presignRes.status}): ${presignRes.text.slice(0, 180)}`
+    );
+  }
+
+  const fileBuf = fs.readFileSync(resolved);
+  const putRes = await fetch(presignJson.uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "video/mp4",
+      "Content-Length": String(fileBuf.byteLength),
+    },
+    body: fileBuf,
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!putRes.ok) {
+    throw new Error(`R2 upload failed (HTTP ${putRes.status}).`);
+  }
+
+  const schedRes = await apiRequest("/api/v1/reels/schedule", {
+    method: "POST",
+    body: {
+      mediaObjectKey: presignJson.objectKey,
+      caption,
+      scheduledFor: at,
+      ...(playbookId ? { playbookId } : {}),
+    },
+  });
+  const schedJson = safeJsonParse<{ post?: unknown; error?: string }>(schedRes.text);
+  if (!schedRes.ok || !schedJson) {
+    throw new Error(
+      schedJson?.error || `Schedule failed (${schedRes.status}): ${schedRes.text.slice(0, 180)}`
+    );
+  }
+
+  printOutput(
+    { ok: true, post: schedJson.post },
+    asJson,
+    `Scheduled Reel successfully for ${at}.`
+  );
+}
+
+async function runPlaybooksCreate(args: string[], asJson: boolean): Promise<void> {
+  const keyword = getFlag(args, "--keyword");
+  const offerUrl = getFlag(args, "--offer");
+  const name = getFlag(args, "--name");
+  const mode = getFlag(args, "--mode") ?? "draft_approve";
+
+  if (!keyword || !offerUrl) {
+    throw new Error(
+      "Required flags: --keyword <WORD> --offer <url> [--name <name>] [--mode draft_approve|auto_send]"
+    );
+  }
+
+  const keywords = keyword
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  const res = await apiRequest("/api/v1/playbooks", {
+    method: "POST",
+    body: {
+      name: name ?? `${keywords[0]} Playbook`,
+      triggerType: "keyword",
+      triggerKeywords: keywords,
+      approvedLinks: [{ label: "Offer Link", url: offerUrl }],
+      safetyMode: mode === "auto_send" ? "auto_send" : "draft_approve",
+    },
+  });
+  const json = safeJsonParse<{ playbook?: { id?: string; name?: string }; error?: string }>(
+    res.text
+  );
+  if (!res.ok || !json) {
+    throw new Error(
+      json?.error || `Playbook creation failed (${res.status}): ${res.text.slice(0, 180)}`
+    );
+  }
+
+  printOutput(
+    { ok: true, playbook: json.playbook },
+    asJson,
+    `Created Playbook "${json.playbook?.name}" (id: ${json.playbook?.id}, mode: ${mode}).`
+  );
+}
+
+async function runInboxList(args: string[], asJson: boolean): Promise<void> {
+  const status = getFlag(args, "--status") ?? "all";
+  const conversationId = getFlag(args, "--conversation");
+  const qs = new URLSearchParams({ status });
+  if (conversationId) qs.set("conversationId", conversationId);
+
+  const res = await apiRequest(`/api/v1/inbox?${qs.toString()}`);
+  const json = safeJsonParse<{
+    conversations?: Array<{
+      id: string;
+      participant_handle: string;
+      ai_paused: boolean;
+      pending_drafts: unknown[];
+      last_message_preview: string;
+    }>;
+    error?: string;
+  }>(res.text);
+  if (!res.ok || !json) {
+    throw new Error(
+      json?.error || `Inbox fetch failed (${res.status}): ${res.text.slice(0, 180)}`
+    );
+  }
+
+  const summary =
+    (json.conversations ?? []).length === 0
+      ? "No conversations match that filter."
+      : (json.conversations ?? [])
+          .map(
+            (c) =>
+              `- @${c.participant_handle} (${c.id}) | drafts=${c.pending_drafts.length} | ai_paused=${c.ai_paused}\n  "${c.last_message_preview}"`
+          )
+          .join("\n");
+  printOutput({ ok: true, ...json }, asJson, summary);
+}
+
+async function runInboxReply(args: string[], asJson: boolean): Promise<void> {
+  const conversationId = getFlag(args, "--conversation");
+  const approve = args.includes("--approve");
+  const text = getFlag(args, "--text");
+
+  if (!conversationId || (!approve && !text)) {
+    throw new Error(
+      'Required flags: --conversation <id> (--approve | --text "<message>")'
+    );
+  }
+
+  const res = await apiRequest(
+    `/api/v1/inbox/${encodeURIComponent(conversationId)}/reply`,
+    {
+      method: "POST",
+      body: { approve, ...(text ? { text } : {}) },
+    }
+  );
+  const json = safeJsonParse<{ mode?: string; message?: unknown; error?: string }>(res.text);
+  if (!res.ok || !json) {
+    throw new Error(
+      json?.error || `Reply failed (${res.status}): ${res.text.slice(0, 180)}`
+    );
+  }
+
+  printOutput(
+    { ok: true, ...json },
+    asJson,
+    `Sent successfully (${json.mode}).`
+  );
+}
+
+async function runLeadsExport(args: string[], asJson: boolean): Promise<void> {
+  const intent = getFlag(args, "--intent");
+  const format = getFlag(args, "--format") ?? "json";
+  const qs = new URLSearchParams({ format });
+  if (intent) qs.set("intent", intent);
+
+  const res = await apiRequest(`/api/v1/leads?${qs.toString()}`, {
+    accept: format === "csv" ? "text/csv" : "application/json",
+  });
+  if (!res.ok) {
+    throw new Error(`Lead export failed (${res.status}): ${res.text.slice(0, 180)}`);
+  }
+
+  if (format === "csv") {
+    console.log(res.text);
+    return;
+  }
+  const json = safeJsonParse<{ leads?: unknown[] }>(res.text);
+  if (!json) {
+    throw new Error(`Lead export returned invalid JSON (${res.status}).`);
+  }
+  printOutput(
+    { ok: true, count: json.leads?.length ?? 0, leads: json.leads ?? [] },
+    true
+  );
+}
+
+async function runStatsDaily(asJson: boolean): Promise<void> {
+  const res = await apiRequest("/api/v1/stats/daily");
+  const json = safeJsonParse<{
+    inboundCaught?: number;
+    dmsSent?: number;
+    pendingDrafts?: number;
+    hotLeadsTotal?: number;
+    emailsCapturedTotal?: number;
+    failedPublishes?: number;
+    error?: string;
+  }>(res.text);
+  if (!res.ok || !json) {
+    throw new Error(
+      json?.error || `Stats fetch failed (${res.status}): ${res.text.slice(0, 180)}`
+    );
+  }
+
+  const summary = [
+    "InboxHog — Daily Outcomes (Last 24h)",
+    `  Inbound caught:  ${json.inboundCaught ?? 0}`,
+    `  DMs sent:        ${json.dmsSent ?? 0}`,
+    `  Pending drafts:  ${json.pendingDrafts ?? 0}`,
+    `  Hot leads total: ${json.hotLeadsTotal ?? 0}`,
+    `  Emails captured: ${json.emailsCapturedTotal ?? 0}`,
+    `  Failed Reels:    ${json.failedPublishes ?? 0}`,
+  ].join("\n");
+
+  printOutput({ ok: true, ...json }, asJson, summary);
+}
+
+async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");
-  const positional = args.filter((arg) => !arg.startsWith("-"));
-  const commandName = positional[0];
+  const commandName = args.find((arg) => !arg.startsWith("-"));
 
   if (args.includes("--version") || args.includes("-v")) {
     console.log(asJson ? JSON.stringify({ version: VERSION }) : VERSION);
     return;
   }
 
-  if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
+  if (!commandName) {
     printHelp(asJson);
     return;
   }
@@ -122,19 +715,44 @@ function main(): void {
     return;
   }
 
-  const output = {
-    ok: true,
-    command: matched.name,
-    status: matched.status,
-    usage: matched.usage,
-    note: "Day 1 CLI command interface ready; live OAuth PKCE & Cloud API endpoints ship in Week 3 (Days 15-16).",
-  };
+  if (args.includes("--help") || args.includes("-h")) {
+    printOutput(
+      { ok: true, ...matched },
+      asJson,
+      `${matched.name}\n  ${matched.summary}\n  Usage: ${matched.usage}`
+    );
+    return;
+  }
 
-  console.log(
-    asJson
-      ? JSON.stringify(output, null, 2)
-      : `[inboxhog] ${matched.name} (${matched.status}): ${output.note}\nUsage: ${matched.usage}`
-  );
+  try {
+    switch (matched.name) {
+      case "login":
+        await runLogin(args, asJson);
+        break;
+      case "reels:schedule":
+        await runReelsSchedule(args, asJson);
+        break;
+      case "playbooks:create":
+        await runPlaybooksCreate(args, asJson);
+        break;
+      case "inbox:list":
+        await runInboxList(args, asJson);
+        break;
+      case "inbox:reply":
+        await runInboxReply(args, asJson);
+        break;
+      case "leads:export":
+        await runLeadsExport(args, asJson);
+        break;
+      case "stats:daily":
+        await runStatsDaily(asJson);
+        break;
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(asJson ? JSON.stringify({ ok: false, error: msg }, null, 2) : `Error: ${msg}`);
+    process.exitCode = 1;
+  }
 }
 
-main();
+void main();

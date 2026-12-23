@@ -1,0 +1,495 @@
+import { z } from "zod";
+import { after, NextRequest, NextResponse } from "next/server";
+import {
+  ApprovedLinkSchema,
+  decryptSecret,
+  SafetyModeSchema,
+  TriggerTypeSchema,
+  type OAuthScope,
+} from "@inboxhog/shared";
+import { authenticateBearerToken, relayToSelfHostedInstance } from "@/lib/oauth";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getCanonicalAppUrl } from "@/lib/qstash";
+import { readBoundedJson } from "@/lib/http-security";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import {
+  approveOrReplyInInboxForWorkspace,
+  createOrUpdatePlaybookForWorkspace,
+  getDailyStatsForWorkspace,
+  listInboxForWorkspace,
+  listPlaybooksForWorkspace,
+  scheduleReelForWorkspace,
+} from "@/lib/inbox-actions";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Mcp-Session-Id",
+  "Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id",
+  "Cache-Control": "no-store",
+};
+
+const TOOL_SCOPES: Record<string, readonly OAuthScope[]> = {
+  list_playbooks: ["playbooks:write", "inbox:read"],
+  create_or_update_playbook: ["playbooks:write"],
+  schedule_instagram_reel: ["reels:write"],
+  list_inbox_conversations: ["inbox:read"],
+  approve_or_send_dm: ["inbox:write"],
+  get_daily_lead_report: ["stats:read"],
+};
+
+const EmptyArgsSchema = z.object({}).strict();
+
+const UpsertPlaybookArgsSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    socialAccountId: z.string().uuid().optional(),
+    name: z.string().trim().min(2).max(100).optional(),
+    triggerType: TriggerTypeSchema.optional(),
+    triggerKeywords: z.array(z.string().trim().min(1).max(40)).max(25).optional(),
+    publicReplyTemplates: z.array(z.string().trim().min(1).max(200)).max(10).optional(),
+    openingDmTemplate: z.string().trim().min(1).max(900).optional(),
+    aiCloserGoal: z.string().trim().min(5).max(1000).optional(),
+    approvedLinks: z.array(ApprovedLinkSchema).max(10).optional(),
+    safetyMode: SafetyModeSchema.optional(),
+  })
+  .strict();
+
+const ScheduleReelArgsSchema = z
+  .object({
+    socialAccountId: z.string().uuid().optional(),
+    playbookId: z.string().uuid().nullable().optional(),
+    mediaObjectKey: z.string().trim().min(10).max(300),
+    caption: z.string().max(2200).optional(),
+    scheduledFor: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+const ListInboxArgsSchema = z
+  .object({
+    status: z.enum(["all", "pending_drafts", "unread", "paused"]).optional(),
+    conversationId: z.string().uuid().optional(),
+  })
+  .strict();
+
+const ApproveOrReplyArgsSchema = z
+  .object({
+    conversationId: z.string().uuid(),
+    approve: z.boolean().optional(),
+    text: z.string().trim().min(1).max(1000).optional(),
+  })
+  .strict()
+  .refine((v) => v.approve === true || Boolean(v.text), {
+    message: "Provide either approve: true or non-empty text.",
+  });
+
+const MCP_TOOLS = [
+  {
+    name: "list_playbooks",
+    description:
+      "List all Instagram Comment-to-DM & AI Closer playbooks in the connected workspace.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "create_or_update_playbook",
+    description:
+      "Create or update a 3-field InboxHog Playbook (trigger & keywords, AI closer goal + approved links, draft_approve vs auto_send).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Optional existing Playbook UUID to update." },
+        name: { type: "string" },
+        triggerType: {
+          type: "string",
+          enum: ["keyword", "any_comment", "story_reply", "dm_inbound"],
+        },
+        triggerKeywords: { type: "array", items: { type: "string" } },
+        publicReplyTemplates: { type: "array", items: { type: "string" } },
+        openingDmTemplate: { type: "string" },
+        aiCloserGoal: { type: "string" },
+        approvedLinks: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              label: { type: "string" },
+              url: { type: "string" },
+            },
+            required: ["label", "url"],
+          },
+        },
+        safetyMode: { type: "string", enum: ["draft_approve", "auto_send"] },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "schedule_instagram_reel",
+    description:
+      "Schedule an uploaded workspace MP4 Reel on Instagram with an optional pre-attached Playbook.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        socialAccountId: { type: "string" },
+        playbookId: { type: "string" },
+        mediaObjectKey: { type: "string" },
+        caption: { type: "string" },
+        scheduledFor: { type: "string", description: "ISO 8601 timestamp with timezone offset." },
+      },
+      required: ["mediaObjectKey", "scheduledFor"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_inbox_conversations",
+    description:
+      "List recent Instagram DM threads and pending AI drafts (filter: all | pending_drafts | unread | paused).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["all", "pending_drafts", "unread", "paused"],
+        },
+        conversationId: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "approve_or_send_dm",
+    description:
+      "Approve and send a pending AI draft (approve: true) or send a manual Instagram DM (text: string, auto-pauses AI).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        conversationId: { type: "string" },
+        approve: { type: "boolean" },
+        text: { type: "string" },
+      },
+      required: ["conversationId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_daily_lead_report",
+    description:
+      "Fetch daily Reel-to-Lead outcome metrics: inbound caught, DMs sent, pending drafts, hot leads, emails captured, and failed publishes.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+] as const;
+
+interface JsonRpcRequest {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+}
+
+function rpcResult(id: string | number | null | undefined, result: unknown) {
+  return NextResponse.json(
+    { jsonrpc: "2.0", id: id ?? null, result },
+    { headers: CORS_HEADERS }
+  );
+}
+
+function rpcError(
+  id: string | number | null | undefined,
+  code: number,
+  message: string,
+  status = 200
+) {
+  return NextResponse.json(
+    { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
+    { status, headers: CORS_HEADERS }
+  );
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function POST(request: NextRequest) {
+  const rl = enforceRateLimit(request, "mcp:rpc", {
+    windowMs: 60_000,
+    maxRequests: 120,
+  });
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, CORS_HEADERS, {
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32029, message: "Rate limit exceeded. Retry shortly." },
+    });
+  }
+
+  const auth = await authenticateBearerToken(request, "mcp:tools");
+  if (!auth.ok) {
+    return NextResponse.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32001, message: auth.error } },
+      {
+        status: auth.status,
+        headers: { ...CORS_HEADERS, "WWW-Authenticate": auth.wwwAuthenticate },
+      }
+    );
+  }
+
+  const body = await readBoundedJson<JsonRpcRequest>(request, 262_144);
+  if (!body.ok) {
+    return rpcError(null, -32700, body.error, body.status);
+  }
+
+  const rpc = body.data;
+  if (!rpc || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") {
+    return rpcError(rpc?.id, -32600, "Invalid JSON-RPC 2.0 request.", 400);
+  }
+
+  const admin = createSupabaseAdminClient();
+
+  // Nevo's Self-Host Cloud MCP Proxy: fail closed whenever targetMode is self_hosted or proxyConnectionId is set.
+  if (auth.agent.targetMode === "self_hosted" || auth.agent.proxyConnectionId) {
+    if (!auth.agent.proxyConnectionId) {
+      return rpcError(
+        rpc.id,
+        -32002,
+        "Linked self-hosted proxy is inactive or removed.",
+        404
+      );
+    }
+
+    const incomingHop = Number(request.headers.get("x-inboxhog-proxy-hop") ?? "0");
+    if (Number.isFinite(incomingHop) && incomingHop >= 1) {
+      return rpcError(rpc.id, -32003, "Proxy relay loop detected.", 508);
+    }
+
+    const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+    if (!/^[0-9a-f]{64}$/i.test(encryptionKey)) {
+      return rpcError(rpc.id, -32603, "Proxy encryption key not configured.", 503);
+    }
+
+    const proxyRes = await admin
+      .from("mcp_proxy_connections")
+      .select("id, instance_url, api_key_enc, is_active")
+      .eq("id", auth.agent.proxyConnectionId)
+      .eq("workspace_id", auth.agent.workspaceId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (proxyRes.error || !proxyRes.data) {
+      return rpcError(rpc.id, -32002, "Linked self-hosted proxy is inactive or removed.", 404);
+    }
+
+    let apiKey: string;
+    try {
+      apiKey = decryptSecret(proxyRes.data.api_key_enc, encryptionKey);
+    } catch {
+      return rpcError(rpc.id, -32603, "Failed to decrypt self-hosted proxy key.", 500);
+    }
+
+    const relay = await relayToSelfHostedInstance({
+      instanceUrl: proxyRes.data.instance_url,
+      apiKey,
+      path: "/api/mcp",
+      method: "POST",
+      body: JSON.stringify(rpc),
+      canonicalOrigin: getCanonicalAppUrl(request.nextUrl.origin),
+      proxyHop: Number.isFinite(incomingHop) && incomingHop >= 0 ? incomingHop : 0,
+    });
+
+    if (!relay.ok) {
+      return rpcError(rpc.id, -32003, relay.error, relay.status);
+    }
+
+    const proxyId = proxyRes.data.id;
+    const workspaceId = auth.agent.workspaceId;
+    const touchProxy = async () => {
+      const { error: pingErr } = await admin
+        .from("mcp_proxy_connections")
+        .update({ last_ping_at: new Date().toISOString() })
+        .eq("id", proxyId)
+        .eq("workspace_id", workspaceId);
+      if (pingErr) {
+        console.error("[mcp] last_ping_at update failed:", pingErr.message);
+      }
+    };
+    try {
+      after(touchProxy);
+    } catch {
+      void touchProxy();
+    }
+
+    if (
+      relay.status === 204 ||
+      relay.status === 304 ||
+      (relay.status === 202 && !relay.body)
+    ) {
+      return new NextResponse(null, {
+        status: relay.status,
+        headers: CORS_HEADERS,
+      });
+    }
+
+    return new NextResponse(relay.body, {
+      status: relay.status,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
+
+  // Native InboxHog Cloud MCP handling
+  if (rpc.method === "initialize") {
+    return rpcResult(rpc.id, {
+      protocolVersion: "2025-03-26",
+      capabilities: { tools: {} },
+      serverInfo: { name: "inboxhog", version: "0.1.0" },
+    });
+  }
+
+  if (rpc.method === "notifications/initialized") {
+    return new NextResponse(null, { status: 202, headers: CORS_HEADERS });
+  }
+
+  if (rpc.method === "ping") {
+    return rpcResult(rpc.id, {});
+  }
+
+  if (rpc.method === "tools/list") {
+    return rpcResult(rpc.id, { tools: MCP_TOOLS });
+  }
+
+  if (rpc.method === "tools/call") {
+    const toolName = String(rpc.params?.name ?? "");
+    const rawArgs =
+      rpc.params?.arguments && typeof rpc.params.arguments === "object" && !Array.isArray(rpc.params.arguments)
+        ? rpc.params.arguments
+        : {};
+
+    const requiredToolScopes = TOOL_SCOPES[toolName];
+    if (!requiredToolScopes) {
+      return rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`);
+    }
+    if (!requiredToolScopes.some((scope) => auth.agent.scopes.includes(scope))) {
+      return rpcError(
+        rpc.id,
+        -32001,
+        `Missing required OAuth scope for ${toolName}: ${requiredToolScopes.join(" or ")}.`,
+        403
+      );
+    }
+
+    const textContent = (data: unknown, isError = false) =>
+      rpcResult(rpc.id, {
+        content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+        isError,
+      });
+
+    try {
+      switch (toolName) {
+        case "list_playbooks": {
+          const parsed = EmptyArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return rpcError(rpc.id, -32602, "list_playbooks accepts no arguments.");
+          }
+          const playbooks = await listPlaybooksForWorkspace(
+            admin,
+            auth.agent.workspaceId
+          );
+          return textContent({ playbooks });
+        }
+
+        case "create_or_update_playbook": {
+          const parsed = UpsertPlaybookArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return rpcError(
+              rpc.id,
+              -32602,
+              parsed.error.issues[0]?.message || "Invalid create_or_update_playbook arguments."
+            );
+          }
+          const res = await createOrUpdatePlaybookForWorkspace(
+            admin,
+            auth.agent.workspaceId,
+            parsed.data
+          );
+          return res.ok ? textContent(res.playbook) : textContent({ error: res.error }, true);
+        }
+
+        case "schedule_instagram_reel": {
+          const parsed = ScheduleReelArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return rpcError(
+              rpc.id,
+              -32602,
+              parsed.error.issues[0]?.message || "Invalid schedule_instagram_reel arguments."
+            );
+          }
+          const res = await scheduleReelForWorkspace(
+            admin,
+            auth.agent.workspaceId,
+            parsed.data,
+            getCanonicalAppUrl(request.nextUrl.origin)
+          );
+          return res.ok ? textContent(res.post) : textContent({ error: res.error }, true);
+        }
+
+        case "list_inbox_conversations": {
+          const parsed = ListInboxArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return rpcError(
+              rpc.id,
+              -32602,
+              parsed.error.issues[0]?.message || "Invalid list_inbox_conversations arguments."
+            );
+          }
+          const data = await listInboxForWorkspace(
+            admin,
+            auth.agent.workspaceId,
+            {
+              status: parsed.data.status ?? "all",
+              conversationId: parsed.data.conversationId,
+            }
+          );
+          return textContent(data);
+        }
+
+        case "approve_or_send_dm": {
+          const parsed = ApproveOrReplyArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return rpcError(
+              rpc.id,
+              -32602,
+              parsed.error.issues[0]?.message || "Invalid approve_or_send_dm arguments."
+            );
+          }
+          const res = await approveOrReplyInInboxForWorkspace(
+            admin,
+            auth.agent.workspaceId,
+            auth.agent.userId,
+            parsed.data
+          );
+          return res.ok ? textContent(res) : textContent({ error: res.error }, true);
+        }
+
+        case "get_daily_lead_report": {
+          const parsed = EmptyArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return rpcError(rpc.id, -32602, "get_daily_lead_report accepts no arguments.");
+          }
+          const stats = await getDailyStatsForWorkspace(
+            admin,
+            auth.agent.workspaceId
+          );
+          return textContent(stats);
+        }
+
+        default:
+          return rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`);
+      }
+    } catch (err) {
+      return textContent(
+        { error: err instanceof Error ? err.message : "Tool execution failed." },
+        true
+      );
+    }
+  }
+
+  return rpcError(rpc.id, -32601, `Method not found: ${rpc.method}`);
+}

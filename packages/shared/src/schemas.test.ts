@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { PlaybookInputSchema, validateApprovedLinks } from "./schemas.js";
+import {
+  AiCloserOutputSchema,
+  PlaybookInputSchema,
+  validateApprovedLinks,
+} from "./schemas.js";
 
 describe("PlaybookInputSchema", () => {
   it("validates a complete 3-field playbook payload", () => {
@@ -20,6 +24,30 @@ describe("PlaybookInputSchema", () => {
     });
 
     expect(result.success).toBe(true);
+  });
+
+  it("rejects dangerous URL schemes and empty keywords on keyword triggers", () => {
+    const badScheme = PlaybookInputSchema.safeParse({
+      name: "Bad Scheme",
+      socialAccountId: "550e8400-e29b-41d4-a716-446655440000",
+      triggerType: "any_comment",
+      publicReplyTemplates: ["Hi!"],
+      openingDmTemplate: "Hello",
+      aiCloserGoal: "Capture email address",
+      approvedLinks: [{ label: "XSS", url: "javascript:alert(1)" }],
+    });
+    expect(badScheme.success).toBe(false);
+
+    const emptyKeywords = PlaybookInputSchema.safeParse({
+      name: "Empty Keywords",
+      socialAccountId: "550e8400-e29b-41d4-a716-446655440000",
+      triggerType: "keyword",
+      triggerKeywords: [],
+      publicReplyTemplates: ["Hi!"],
+      openingDmTemplate: "Hello",
+      aiCloserGoal: "Capture email address",
+    });
+    expect(emptyKeywords.success).toBe(false);
   });
 });
 
@@ -52,5 +80,39 @@ describe("validateApprovedLinks", () => {
     expect(check.unauthorizedUrls).toEqual([
       "https://evil-phishing.example.com/steal",
     ]);
+  });
+
+  it("blocks userinfo confusion (@), protocol-relative, and www. URL bypasses", () => {
+    expect(
+      validateApprovedLinks(
+        "Check https://evil.com@inboxhog.com/guide now",
+        whitelist
+      ).ok
+    ).toBe(false);
+
+    expect(
+      validateApprovedLinks("Click //evil.com/steal", whitelist).ok
+    ).toBe(false);
+
+    expect(
+      validateApprovedLinks("Go to www.evil.com/phish", whitelist).ok
+    ).toBe(false);
+  });
+});
+
+describe("AiCloserOutputSchema", () => {
+  it("normalizes empty or whitespace-only email and name strings to null", () => {
+    const parsed = AiCloserOutputSchema.safeParse({
+      replyText: "Happy to help!",
+      extractedEmail: "   ",
+      extractedName: "",
+      intent: "warm",
+      shouldPauseForHuman: false,
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.extractedEmail).toBeNull();
+      expect(parsed.data.extractedName).toBeNull();
+    }
   });
 });

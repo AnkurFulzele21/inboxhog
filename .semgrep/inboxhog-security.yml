@@ -1,0 +1,46 @@
+rules:
+  - id: inboxhog-no-service-role-in-client
+    languages: [typescript, tsx, javascript, jsx]
+    severity: ERROR
+    message: Never reference SUPABASE_SERVICE_ROLE_KEY or createSupabaseAdminClient inside client code.
+    patterns:
+      - pattern-either:
+          - pattern: process.env.SUPABASE_SERVICE_ROLE_KEY
+          - pattern: createSupabaseAdminClient(...)
+      - pattern-inside: |
+          "use client";
+          ...
+
+  - id: inboxhog-no-client-shared-barrel
+    languages: [typescript, tsx]
+    severity: ERROR
+    message: Client components must not value-import the @inboxhog/shared barrel (pulls in node:crypto/node:net).
+    pattern-regex: ^(?!import\s+type\b).*from\s+["']@inboxhog/shared["']
+
+  - id: inboxhog-no-encrypted-secrets-in-dashboard-rsc
+    languages: [typescript, tsx]
+    severity: ERROR
+    message: Never select encrypted token/secret columns inside dashboard UI pages or components.
+    paths:
+      include:
+        - apps/web/src/app/dashboard/**
+        - apps/web/src/components/dashboard/**
+    pattern-regex: (access_token_enc|byo_llm_key_enc|webhook_secret_enc)
+
+  - id: inboxhog-no-dangerous-html-or-eval
+    languages: [typescript, tsx, javascript, jsx]
+    severity: ERROR
+    message: Avoid dangerouslySetInnerHTML, innerHTML, document.write, eval(), and new Function().
+    pattern-regex: \b(dangerouslySetInnerHTML|innerHTML|document\.write|eval\s*\(|new\s+Function\s*\()
+
+  - id: inboxhog-no-raw-signature-equality
+    languages: [typescript, tsx, javascript, jsx]
+    severity: ERROR
+    message: Use crypto.timingSafeEqual for webhook signature comparisons instead of === or !==.
+    pattern-regex: ((webhookSignature|signatureHeader|x-hub-signature-256|hub\.verify_token)\s*(===|!==)|(===|!==)\s*(webhookSignature|signatureHeader))
+
+  - id: inboxhog-no-next-public-secret
+    languages: [typescript, tsx, javascript, jsx]
+    severity: ERROR
+    message: Server secret accidentally prefixed with NEXT_PUBLIC_.
+    pattern-regex: \bNEXT_PUBLIC_[A-Z0-9_]*(SECRET|SERVICE_ROLE|ENCRYPTION_KEY|API_KEY|TOKEN)\b

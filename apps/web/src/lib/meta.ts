@@ -1,0 +1,627 @@
+export const META_IG_SCOPES = [
+  "instagram_business_basic",
+  "instagram_business_manage_comments",
+  "instagram_business_manage_messages",
+  "instagram_business_content_publish",
+] as const;
+
+const GRAPH_VERSION = "v21.0";
+const UNIFIED_GRAPH_VERSION = "v27.0";
+const RETRYABLE_META_CODES = new Set([4, 17, 32, 613]);
+
+export function isUnifiedLoginMode(): boolean {
+  return Boolean(process.env.META_LOGIN_CONFIG_ID?.trim());
+}
+
+function getGraphApiBase(): string {
+  return isUnifiedLoginMode()
+    ? `https://graph.facebook.com/${UNIFIED_GRAPH_VERSION}`
+    : `https://graph.instagram.com/${GRAPH_VERSION}`;
+}
+
+export class MetaApiError extends Error {
+  public readonly status: number;
+  public readonly code?: number;
+  public readonly isRetryable: boolean;
+
+  constructor(params: {
+    message: string;
+    status: number;
+    code?: number;
+    isRetryable: boolean;
+  }) {
+    super(params.message);
+    this.name = "MetaApiError";
+    this.status = params.status;
+    this.code = params.code;
+    this.isRetryable = params.isRetryable;
+  }
+}
+
+/**
+ * Returns configured Meta signing secret(s) consistently across OAuth,
+ * webhooks, and data deletion callbacks (supports separate Instagram App Secret).
+ */
+export function getMetaSigningSecrets(): string[] {
+  const candidates = [
+    process.env.META_INSTAGRAM_APP_SECRET?.trim() ?? "",
+    process.env.META_APP_SECRET?.trim() ?? "",
+  ].filter(Boolean);
+  return Array.from(new Set(candidates));
+}
+
+function getInstagramAppCredentials(): { appId: string; appSecret: string } {
+  if (isUnifiedLoginMode()) {
+    const appId = process.env.META_APP_ID?.trim() ?? "";
+    const appSecret = process.env.META_APP_SECRET?.trim() ?? "";
+    if (!appId || !appSecret) {
+      throw new Error("META_APP_ID or META_APP_SECRET is not configured.");
+    }
+    return { appId, appSecret };
+  }
+
+  const appId =
+    process.env.META_INSTAGRAM_APP_ID?.trim() ||
+    process.env.META_APP_ID?.trim() ||
+    "";
+  const appSecret = getMetaSigningSecrets()[0] ?? "";
+  if (!appId || !appSecret) {
+    throw new Error("META_APP_ID or META_APP_SECRET is not configured.");
+  }
+  return { appId, appSecret };
+}
+
+function parseMetaJson<T>(text: string, status: number): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new MetaApiError({
+      message: `Malformed JSON response from Meta API (${status}).`,
+      status,
+      isRetryable: true,
+    });
+  }
+}
+
+function buildMetaApiError(status: number, bodyText: string): MetaApiError {
+  let message = `Meta API error (${status})`;
+  let code: number | undefined;
+
+  try {
+    const parsed = JSON.parse(bodyText) as {
+      error?: { message?: string; code?: number };
+      error_message?: string;
+    };
+    if (typeof parsed?.error?.code === "number") {
+      code = parsed.error.code;
+    }
+    if (parsed?.error?.message) {
+      message = parsed.error.message;
+    } else if (parsed?.error_message) {
+      message = parsed.error_message;
+    }
+  } catch {
+    if (bodyText) {
+      message = `${message}: ${bodyText.slice(0, 180)}`;
+    }
+  }
+
+  const isRetryable =
+    status === 429 ||
+    status >= 500 ||
+    (code !== undefined && RETRYABLE_META_CODES.has(code));
+
+  return new MetaApiError({
+    message: message.slice(0, 300),
+    status,
+    code,
+    isRetryable,
+  });
+}
+
+export function buildInstagramAuthorizeUrl(params: {
+  state: string;
+  redirectUri: string;
+}): string {
+  if (isUnifiedLoginMode()) {
+    const appId = process.env.META_APP_ID?.trim() ?? "";
+    const configId = process.env.META_LOGIN_CONFIG_ID?.trim() ?? "";
+    if (!appId || !configId) {
+      throw new Error("META_APP_ID or META_LOGIN_CONFIG_ID is not configured.");
+    }
+
+    const url = new URL("https://www.facebook.com/dialog/oauth");
+    url.searchParams.set("client_id", appId);
+    url.searchParams.set("config_id", configId);
+    url.searchParams.set("redirect_uri", params.redirectUri);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("override_default_response_type", "true");
+    url.searchParams.set("prompt", "login");
+    url.searchParams.set("state", params.state);
+    return url.toString();
+  }
+
+  const appId =
+    process.env.META_INSTAGRAM_APP_ID?.trim() ||
+    process.env.META_APP_ID?.trim() ||
+    "";
+  if (!appId) {
+    throw new Error("META_APP_ID is not configured.");
+  }
+
+  const url = new URL("https://www.instagram.com/oauth/authorize");
+  url.searchParams.set("enable_fb_login", "false");
+  url.searchParams.set("force_reauth", "true");
+  url.searchParams.set("client_id", appId);
+  url.searchParams.set("redirect_uri", params.redirectUri);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("scope", META_IG_SCOPES.join(","));
+  url.searchParams.set("state", params.state);
+  return url.toString();
+}
+
+/**
+ * Exchanges an OAuth authorization code for a token:
+ * - Unified Login (`META_LOGIN_CONFIG_ID`): single server-to-server call returning a
+ *   Business Integration System User Access Token (often non-expiring, `expiresIn: null`).
+ * - Legacy Instagram Login: short-lived token immediately upgraded to a 60-day token.
+ */
+export async function exchangeCodeForLongLivedToken(params: {
+  code: string;
+  redirectUri: string;
+}): Promise<{ accessToken: string; expiresIn: number | null }> {
+  const { appId, appSecret } = getInstagramAppCredentials();
+
+  if (isUnifiedLoginMode()) {
+    const tokenEndpoint = `https://graph.facebook.com/${UNIFIED_GRAPH_VERSION}/oauth/access_token`;
+    const postTokenExchange = async (includeRedirectUri: boolean) => {
+      const form = new URLSearchParams({
+        client_id: appId,
+        client_secret: appSecret,
+        code: params.code,
+      });
+      if (includeRedirectUri) {
+        form.set("redirect_uri", params.redirectUri);
+      }
+      return fetch(tokenEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString(),
+        signal: AbortSignal.timeout(15_000),
+      });
+    };
+
+    let res = await postTokenExchange(true);
+    let text = await res.text();
+    if (!res.ok && res.status === 400 && /redirect_uri/i.test(text)) {
+      res = await postTokenExchange(false);
+      text = await res.text();
+    }
+    if (!res.ok) {
+      throw buildMetaApiError(res.status, text);
+    }
+
+    const json = parseMetaJson<{ access_token?: string; expires_in?: number }>(
+      text,
+      res.status
+    );
+    if (!json.access_token) {
+      throw new Error("Meta Unified Login did not return an access token.");
+    }
+
+    return {
+      accessToken: json.access_token,
+      expiresIn:
+        typeof json.expires_in === "number" && json.expires_in > 0
+          ? json.expires_in
+          : null,
+    };
+  }
+
+  const form = new URLSearchParams({
+    client_id: appId,
+    client_secret: appSecret,
+    grant_type: "authorization_code",
+    redirect_uri: params.redirectUri,
+    code: params.code,
+  });
+
+  const shortRes = await fetch("https://api.instagram.com/oauth/access_token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const shortText = await shortRes.text();
+  if (!shortRes.ok) {
+    throw buildMetaApiError(shortRes.status, shortText);
+  }
+  const shortJson = parseMetaJson<{
+    access_token?: string;
+    data?: Array<{ access_token?: string }>;
+  }>(shortText, shortRes.status);
+  const shortLivedToken =
+    shortJson.access_token ?? shortJson.data?.[0]?.access_token;
+  if (!shortLivedToken) {
+    throw new Error("Instagram OAuth did not return a short-lived access token.");
+  }
+
+  const exchangeUrl = new URL("https://graph.instagram.com/access_token");
+  exchangeUrl.searchParams.set("grant_type", "ig_exchange_token");
+  exchangeUrl.searchParams.set("client_secret", appSecret);
+  exchangeUrl.searchParams.set("access_token", shortLivedToken);
+
+  const longRes = await fetch(exchangeUrl.toString(), {
+    method: "GET",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const longText = await longRes.text();
+  if (!longRes.ok) {
+    throw buildMetaApiError(longRes.status, longText);
+  }
+  const longJson = parseMetaJson<{ access_token?: string; expires_in?: number }>(
+    longText,
+    longRes.status
+  );
+  if (!longJson.access_token) {
+    throw new Error("Instagram token exchange did not return a long-lived token.");
+  }
+
+  return {
+    accessToken: longJson.access_token,
+    expiresIn:
+      typeof longJson.expires_in === "number" && longJson.expires_in > 0
+        ? longJson.expires_in
+        : 60 * 24 * 60 * 60,
+  };
+}
+
+/**
+ * Refreshes an active long-lived Instagram token (extends expiry by ~60 days).
+ */
+export async function refreshLongLivedToken(
+  accessToken: string
+): Promise<{ accessToken: string; expiresIn: number }> {
+  let res: Response;
+  if (isUnifiedLoginMode()) {
+    const { appId, appSecret } = getInstagramAppCredentials();
+    const form = new URLSearchParams({
+      grant_type: "fb_exchange_token",
+      client_id: appId,
+      client_secret: appSecret,
+      fb_exchange_token: accessToken,
+    });
+    res = await fetch(
+      `https://graph.facebook.com/${UNIFIED_GRAPH_VERSION}/oauth/access_token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString(),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+  } else {
+    const url = new URL("https://graph.instagram.com/refresh_access_token");
+    url.searchParams.set("grant_type", "ig_refresh_token");
+    url.searchParams.set("access_token", accessToken);
+    res = await fetch(url.toString(), {
+      method: "GET",
+      signal: AbortSignal.timeout(15_000),
+    });
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ access_token?: string; expires_in?: number }>(
+    text,
+    res.status
+  );
+  if (!json.access_token) {
+    throw new Error("Instagram token refresh did not return a new access token.");
+  }
+
+  return {
+    accessToken: json.access_token,
+    expiresIn:
+      typeof json.expires_in === "number" && json.expires_in > 0
+        ? json.expires_in
+        : 60 * 24 * 60 * 60,
+  };
+}
+
+/**
+ * Fetches the connected Instagram Professional profile using Authorization Bearer header.
+ */
+export async function fetchInstagramProfile(accessToken: string): Promise<{
+  externalAccountId: string;
+  handle: string;
+  avatarUrl: string | null;
+}> {
+  if (isUnifiedLoginMode()) {
+    const base = `https://graph.facebook.com/${UNIFIED_GRAPH_VERSION}/me/assigned_instagram_accounts`;
+    let res = await fetch(`${base}?fields=id,username,profile_picture_url`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      await res.body?.cancel();
+      res = await fetch(`${base}?fields=id,username`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+    }
+    const text = await res.text();
+    if (!res.ok) {
+      throw buildMetaApiError(res.status, text);
+    }
+
+    const json = parseMetaJson<{
+      data?: Array<{
+        id?: string;
+        username?: string;
+        profile_picture_url?: string;
+      }>;
+    }>(text, res.status);
+    const account = json.data?.[0];
+    const externalAccountId = String(account?.id || "").trim();
+    if (!externalAccountId) {
+      throw new Error(
+        "No Instagram Professional account was shared during Unified Login."
+      );
+    }
+
+    return {
+      externalAccountId,
+      handle: (account?.username || externalAccountId).replace(/^@+/, ""),
+      avatarUrl: account?.profile_picture_url || null,
+    };
+  }
+
+  const res = await fetch(
+    `https://graph.instagram.com/${GRAPH_VERSION}/me?fields=user_id,id,username,profile_picture_url`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+
+  const json = parseMetaJson<{
+    user_id?: string;
+    id?: string;
+    username?: string;
+    profile_picture_url?: string;
+  }>(text, res.status);
+  const externalAccountId = String(json.user_id || json.id || "").trim();
+  if (!externalAccountId) {
+    throw new Error("Instagram profile response is missing user_id/id.");
+  }
+
+  return {
+    externalAccountId,
+    handle: (json.username || externalAccountId).replace(/^@+/, ""),
+    avatarUrl: json.profile_picture_url || null,
+  };
+}
+
+/**
+ * Subscribes a connected Instagram Professional account to comment and DM webhooks.
+ */
+export async function subscribeInstagramAccountWebhooks(params: {
+  igAccountId: string;
+  accessToken: string;
+}): Promise<void> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/subscribed_apps?subscribed_fields=messages,comments`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw buildMetaApiError(res.status, text);
+  }
+}
+
+export async function replyToInstagramComment(params: {
+  commentId: string;
+  message: string;
+  accessToken: string;
+}): Promise<{ id: string | null }> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.commentId)}/replies`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message: params.message }),
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ id?: string }>(text, res.status);
+  return { id: json.id ?? null };
+}
+
+export async function sendInstagramPrivateReply(params: {
+  igAccountId: string;
+  commentId: string;
+  text: string;
+  accessToken: string;
+}): Promise<{ messageId: string | null }> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/messages`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        recipient: { comment_id: params.commentId },
+        message: { text: params.text },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ message_id?: string; id?: string }>(
+    text,
+    res.status
+  );
+  return { messageId: json.message_id ?? json.id ?? null };
+}
+
+export async function sendInstagramDirectMessage(params: {
+  igAccountId: string;
+  recipientId: string;
+  text: string;
+  accessToken: string;
+}): Promise<{ messageId: string | null }> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/messages`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        recipient: { id: params.recipientId },
+        message: { text: params.text },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ message_id?: string; id?: string }>(
+    text,
+    res.status
+  );
+  return { messageId: json.message_id ?? json.id ?? null };
+}
+
+/**
+ * Creates an Instagram Reels media container (Step 1 of Reel publishing).
+ */
+export async function createInstagramReelContainer(params: {
+  igAccountId: string;
+  videoUrl: string;
+  caption: string;
+  accessToken: string;
+}): Promise<{ containerId: string }> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/media`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        media_type: "REELS",
+        video_url: params.videoUrl,
+        caption: params.caption,
+        share_to_feed: true,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ id?: string }>(text, res.status);
+  if (!json.id) {
+    throw new MetaApiError({
+      message: "Instagram media container response did not include an id.",
+      status: res.status,
+      isRetryable: true,
+    });
+  }
+  return { containerId: String(json.id) };
+}
+
+/**
+ * Checks Instagram media container transcode status (`FINISHED` | `ERROR` | `IN_PROGRESS` | `EXPIRED`).
+ */
+export async function getInstagramContainerStatus(params: {
+  containerId: string;
+  accessToken: string;
+}): Promise<{ statusCode: string; status?: string }> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.containerId)}?fields=status_code,status`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ status_code?: string; status?: string }>(
+    text,
+    res.status
+  );
+  return {
+    statusCode: String(json.status_code || "IN_PROGRESS").toUpperCase(),
+    status: json.status,
+  };
+}
+
+/**
+ * Publishes a `FINISHED` Instagram Reels media container (Step 2 of Reel publishing).
+ */
+export async function publishInstagramContainer(params: {
+  igAccountId: string;
+  containerId: string;
+  accessToken: string;
+}): Promise<{ mediaId: string }> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/media_publish`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ creation_id: params.containerId }),
+      signal: AbortSignal.timeout(20_000),
+    }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+  const json = parseMetaJson<{ id?: string }>(text, res.status);
+  if (!json.id) {
+    throw new MetaApiError({
+      message: "Instagram media_publish response did not include an id.",
+      status: res.status,
+      isRetryable: true,
+    });
+  }
+  return { mediaId: String(json.id) };
+}

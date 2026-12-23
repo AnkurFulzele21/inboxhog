@@ -1,41 +1,65 @@
 ---
 name: inboxhog
-description: Schedule Instagram Reels, attach Comment-to-DM AI Closer playbooks, review draft DMs, and export captured leads using the 1-line inboxhog CLI.
+description: Schedule Instagram Reels, manage Comment-to-DM AI Closer playbooks, review draft DMs, and export captured leads using the npx inboxhog CLI or Remote MCP server.
 ---
 
 # InboxHog Agent Workflow Skill
 
-Use the `npx inboxhog` CLI instead of crafting raw HTTP JSON requests.
-Never paste or request raw API tokens inside chat — authenticate once with browser OAuth (`npx inboxhog login`).
+Use the `npx inboxhog` CLI (or the Remote MCP endpoint `/api/mcp`) instead of crafting raw HTTP requests.
+Never paste or request raw API tokens in chat — authenticate once via browser OAuth 2.1 + PKCE (`npx inboxhog login`). Credentials stay inside `~/.inboxhog/credentials.json` (`0600`).
 
-## Core Daily Outcome Workflow
+## Local CLI Workflow (Claude Code, Cursor, OpenClaw, Codex)
 
-1. **Discover available commands & flags:**
+1. **Authenticate once (Cloud or self-hosted):**
+   ```bash
+   npx inboxhog login
+   # or self-hosted: npx inboxhog login --url https://hog.yourdomain.com
+   ```
+2. **Discover available commands & flags:**
    ```bash
    npx inboxhog --help
+   npx inboxhog reels:schedule --help
    ```
-2. **Review yesterday's Reel-to-Lead outcomes:**
+3. **Check daily Reel-to-Lead outcomes:**
    ```bash
    npx inboxhog stats:daily --json
    ```
-3. **Check pending AI DM drafts awaiting founder approval:**
+4. **Review pending AI DM drafts:**
    ```bash
    npx inboxhog inbox:list --status pending_drafts --json
    ```
-4. **Approve a safe draft or reply inside the 24h Meta window:**
+5. **Approve a draft or reply inside the 24h Meta window (7d for comments):**
    ```bash
-   npx inboxhog inbox:reply --conversation <conversation_id> --approve
+   npx inboxhog inbox:reply --conversation <conversation_id> --approve --json
+   npx inboxhog inbox:reply --conversation <conversation_id> --text "Happy to help!" --json
    ```
-5. **Create a 3-field Playbook and pre-attach it to a scheduled Reel:**
+6. **Create a 3-field Playbook and schedule a Reel with it attached:**
    ```bash
-   npx inboxhog playbooks:create --keyword VIBE --offer "https://inboxhog.com" --mode draft_approve
-   npx inboxhog reels:schedule --video ./reel.mp4 --caption "Comment VIBE below" --at "2026-12-20T14:00:00Z" --playbook <playbook_id>
+   npx inboxhog playbooks:create --keyword GUIDE --offer "https://inboxhog.com" --mode draft_approve --json
+   npx inboxhog reels:schedule --video ./reel.mp4 --caption "Comment GUIDE below" --at "2026-12-25T14:00:00Z" --playbook <playbook_id> --json
    ```
-6. **Export qualified leads:**
+7. **Export qualified leads:**
    ```bash
    npx inboxhog leads:export --intent hot --format json
+   npx inboxhog leads:export --intent warm --format csv
    ```
 
+## Remote MCP Server (ChatGPT, Claude Web, Perplexity)
+
+Point any OAuth 2.1-capable MCP client to:
+`https://inboxhog.com/api/mcp`
+
+Available tools (6):
+- `list_playbooks`
+- `create_or_update_playbook`
+- `schedule_instagram_reel`
+- `list_inbox_conversations`
+- `approve_or_send_dm`
+- `get_daily_lead_report`
+
+During OAuth consent, choose **Connect InboxHog Cloud** or **Use my self-hosted instance** to relay calls through the encrypted Cloud MCP Proxy.
+
 ## Safety Rules
-- Only share URLs explicitly approved inside the Playbook's whitelist.
-- Start new offers in `--mode draft_approve` before enabling `--mode auto_send`.
+- Only share URLs explicitly approved in the Playbook's `approvedLinks`.
+- Start new offers in `--mode draft_approve` before switching to `--mode auto_send`.
+- Manual replies automatically pause AI for that thread so humans stay in control.
