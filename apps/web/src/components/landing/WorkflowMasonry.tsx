@@ -58,16 +58,16 @@ export function WorkflowMasonry() {
   const isSent = approved.includes(current.id);
 
   return (
-    <section className="overflow-x-clip bg-white px-5 py-20 md:px-8 md:py-28">
+    <section className="overflow-x-clip bg-white px-4 py-14 sm:px-5 md:px-8 md:py-28">
       <div className="mx-auto max-w-[1260px]">
-        <div className="mb-12 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-          <h2 className="font-display text-[clamp(2.5rem,4.8vw,4rem)] font-medium tracking-[-0.035em] text-[#0B0D12]">
+        <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:mb-12 sm:flex-row sm:items-end">
+          <h2 className="font-display text-[2.05rem] font-medium leading-[1.08] tracking-[-0.035em] text-[#0B0D12] sm:text-[clamp(2.5rem,4.8vw,4rem)]">
             Built for real workflows.
           </h2>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0D12] shadow-sm transition-all hover:bg-[#F8FAFC]"
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0B0D12] shadow-sm transition-all hover:bg-[#F8FAFC]"
           >
             <Play className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
             <span>Try interactive Inbox</span>
@@ -75,9 +75,15 @@ export function WorkflowMasonry() {
         </div>
 
         {/* Staggered 4-Column Editorial Grid */}
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4 lg:items-start">
+        <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-4 lg:items-start">
           {/* Column 1 */}
-          <div className="space-y-5">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.48, ease: EDITORIAL_EASE }}
+            className="space-y-4 sm:space-y-5"
+          >
             <div className="rounded-[24px] border border-[#E4E7EC]/80 bg-white p-6 shadow-[0_12px_34px_rgba(15,23,42,0.06)]">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-2.5 py-1 font-mono text-[0.68rem] font-semibold text-[#1E40AF]">
                 <ShieldCheck className="h-3.5 w-3.5" weight="fill" />
@@ -114,7 +120,7 @@ export function WorkflowMasonry() {
               <img
                 src="/images/creator-card-1.jpg"
                 alt="Creator lead magnet workflow"
-                className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 ease-[var(--ease-editorial)] group-hover:scale-[1.03]"
+                className="aspect-[16/10] w-full object-cover object-top transition-transform duration-700 ease-[var(--ease-editorial)] group-hover:scale-[1.03] sm:aspect-[3/4]"
               />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
               <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-2 text-white">
@@ -131,15 +137,21 @@ export function WorkflowMasonry() {
                 </span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Column 2 (offset down for Fruitful staggered rhythm) */}
-          <div className="space-y-5 lg:pt-10">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.48, delay: 0.05, ease: EDITORIAL_EASE }}
+            className="space-y-4 sm:space-y-5 lg:pt-10"
+          >
             <div className="group relative overflow-hidden rounded-[24px] bg-[#FEF3C7] shadow-[0_14px_38px_rgba(15,23,42,0.08)]">
               <img
                 src="/images/video-hero-poster.jpg"
                 alt="Founder Reel launch walkthrough"
-                className="aspect-[4/5] w-full object-cover object-center transition-transform duration-700 ease-[var(--ease-editorial)] group-hover:scale-[1.03]"
+                className="aspect-[16/10] w-full object-cover object-center transition-transform duration-700 ease-[var(--ease-editorial)] group-hover:scale-[1.03] sm:aspect-[4/5]"
               />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
               <div className="absolute inset-x-4 bottom-4 text-white">
@@ -165,10 +177,16 @@ export function WorkflowMasonry() {
                 sudden Reel spikes look genuinely human.
               </p>
             </div>
-          </div>
+          </motion.div>
 
           {/* Column 3 */}
-          <div className="space-y-5">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.48, delay: 0.1, ease: EDITORIAL_EASE }}
+            className="space-y-4 sm:space-y-5"
+          >
             <div className="rounded-[24px] border border-[#E4E7EC]/80 bg-white p-6 shadow-[0_12px_34px_rgba(15,23,42,0.06)]">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F9] px-2.5 py-1 font-mono text-[0.68rem] font-semibold text-[#0B0D12]">
                 <TerminalWindow className="h-3.5 w-3.5 text-[#1D4ED8]" />
@@ -193,7 +211,7 @@ export function WorkflowMasonry() {
               <img
                 src="/images/creator-card-2.jpg"
                 alt="Indie developer self-hosting InboxHog"
-                className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 ease-[var(--ease-editorial)] group-hover:scale-[1.03]"
+                className="aspect-[16/10] w-full object-cover object-top transition-transform duration-700 ease-[var(--ease-editorial)] group-hover:scale-[1.03] sm:aspect-[3/4]"
               />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
               <div className="absolute inset-x-4 bottom-4 text-white">
@@ -205,10 +223,16 @@ export function WorkflowMasonry() {
                 </p>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Column 4 (offset down) */}
-          <div className="space-y-5 lg:pt-14">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.48, delay: 0.15, ease: EDITORIAL_EASE }}
+            className="space-y-4 sm:space-y-5 lg:pt-14"
+          >
             <div className="rounded-[24px] border border-[#E4E7EC]/80 bg-[#0F1117] p-6 text-white shadow-[0_18px_46px_rgba(15,17,23,0.18)]">
               <span className="inline-flex items-center gap-1.5 font-mono text-[0.7rem] font-semibold text-[#60A5FA]">
                 <Robot className="h-4 w-4" weight="fill" />
@@ -235,13 +259,13 @@ export function WorkflowMasonry() {
                 or your custom CRM the second a DM converts.
               </p>
             </div>
-          </div>
+          </motion.div>
         </div>
 
-        <div className="mt-12 text-center">
+        <div className="mt-10 text-center sm:mt-12">
           <a
             href="#pricing"
-            className="inline-flex items-center justify-center rounded-full bg-[#1D4ED8] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.24)] transition-all duration-200 hover:bg-[#1E40AF] active:scale-[0.98]"
+            className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[#1D4ED8] px-7 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.24)] transition-all duration-200 hover:bg-[#1E40AF] active:scale-[0.98] sm:w-auto"
           >
             Start your 7-day trial
           </a>
@@ -256,7 +280,7 @@ export function WorkflowMasonry() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D12]/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D12]/55 p-3 backdrop-blur-sm sm:p-4"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 18 }}
@@ -264,7 +288,7 @@ export function WorkflowMasonry() {
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl overflow-hidden rounded-[28px] border border-[#E4E7EC] bg-white shadow-2xl"
+              className="max-h-[88dvh] w-full max-w-3xl overflow-y-auto rounded-[24px] border border-[#E4E7EC] bg-white shadow-2xl sm:rounded-[28px]"
             >
               <div className="flex items-center justify-between border-b border-[#E4E7EC] px-6 py-4">
                 <div>

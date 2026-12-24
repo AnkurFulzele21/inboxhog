@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowUp, Robot, ShieldCheck, TerminalWindow } from "@phosphor-icons/react";
 import { InboxHogLogo } from "./InboxHogLogo";
+
+const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const ECOSYSTEM = [
   "Meta Graph API",
@@ -21,6 +23,7 @@ const ECOSYSTEM = [
  */
 export function DreamMachineGrid() {
   const sectionRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -42,7 +45,7 @@ export function DreamMachineGrid() {
     <section
       id="system"
       ref={sectionRef}
-      className="relative overflow-x-clip bg-white px-5 pt-20 md:px-8 md:pt-28"
+      className="relative overflow-x-clip bg-white px-4 pt-14 sm:px-5 md:px-8 md:pt-28"
     >
       {/* Ecosystem Strip (Frame 20) */}
       <div className="mx-auto max-w-4xl text-center">
@@ -62,8 +65,8 @@ export function DreamMachineGrid() {
       </div>
 
       {/* Centered Scroll-Lit Statement */}
-      <div className="mx-auto mt-24 max-w-4xl text-center md:mt-32">
-        <h2 className="font-display text-[clamp(2.65rem,5.2vw,4.4rem)] font-medium leading-[1.05] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance]">
+      <div className="mx-auto mt-14 max-w-4xl text-center md:mt-32">
+        <h2 className="font-display text-[2.05rem] font-medium leading-[1.05] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:text-[clamp(2.65rem,5.2vw,4.4rem)]">
           This is your Instagram
           <motion.span
             style={{ opacity: secondLineOpacity }}
@@ -108,11 +111,17 @@ export function DreamMachineGrid() {
       </div>
 
       {/* 2x2 Large White Bento Grid (Frames 21–22) */}
-      <div className="mx-auto mt-10 max-w-[1180px] md:mt-0">
-        <div className="grid gap-7 md:grid-cols-2 md:gap-8">
+      <div className="mx-auto mt-8 max-w-[1180px] md:mt-0">
+        <div className="grid gap-5 md:grid-cols-2 md:gap-8">
           {/* Card 1: Built for you */}
-          <article className="overflow-hidden rounded-[28px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)]">
-            <div className="relative flex h-[270px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#EAF3FB] via-[#DCEBF9] to-[#F4F8FD] p-6">
+          <motion.article
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.18 }}
+            transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+            className="overflow-hidden rounded-[24px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)] sm:rounded-[28px]"
+          >
+            <div className="relative flex h-[220px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#EAF3FB] via-[#DCEBF9] to-[#F4F8FD] p-4 sm:h-[270px] sm:p-6">
               <div className="-rotate-3 w-[230px] rounded-2xl border border-white bg-white p-4 shadow-[0_16px_36px_rgba(15,23,42,0.08)]">
                 <p className="text-[0.68rem] font-semibold text-[#0B0D12]">
                   What should this Reel do?
@@ -146,20 +155,26 @@ export function DreamMachineGrid() {
                 />
               </div>
             </div>
-            <div className="p-8 text-center">
-              <h3 className="font-display text-[1.85rem] font-medium tracking-[-0.03em] text-[#0B0D12]">
+            <div className="p-6 text-center sm:p-8">
+              <h3 className="font-display text-[1.5rem] font-medium tracking-[-0.03em] text-[#0B0D12] sm:text-[1.85rem]">
                 Built for you
               </h3>
-              <p className="mx-auto mt-2.5 max-w-sm text-[1.03125rem] leading-[1.58] text-[#475569]">
+              <p className="mx-auto mt-2 max-w-sm text-[0.95rem] leading-[1.58] text-[#475569] sm:mt-2.5 sm:text-[1.03125rem]">
                 Tailored to your Reels, offers, and safety rules. Set up your
-                first 3-field Playbook in under 90 seconds.
+                first 3-field automation in under 90 seconds.
               </p>
             </div>
-          </article>
+          </motion.article>
 
           {/* Card 2: Full Picture */}
-          <article className="overflow-hidden rounded-[28px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)]">
-            <div className="relative flex h-[270px] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#F5F9FF] via-[#E8F1FD] to-white p-6">
+          <motion.article
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.18 }}
+            transition={{ duration: 0.5, delay: 0.05, ease: EDITORIAL_EASE }}
+            className="overflow-hidden rounded-[24px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)] sm:rounded-[28px]"
+          >
+            <div className="relative flex h-[220px] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#F5F9FF] via-[#E8F1FD] to-white p-4 sm:h-[270px] sm:p-6">
               <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#BFDBFE] bg-white shadow-[0_12px_30px_rgba(29,78,216,0.16)]">
                 <InboxHogLogo size={28} withWordmark={false} accentMark />
               </div>
@@ -180,16 +195,16 @@ export function DreamMachineGrid() {
                 </div>
               </div>
             </div>
-            <div className="p-8 text-center">
-              <h3 className="font-display text-[1.85rem] font-medium tracking-[-0.03em] text-[#0B0D12]">
+            <div className="p-6 text-center sm:p-8">
+              <h3 className="font-display text-[1.5rem] font-medium tracking-[-0.03em] text-[#0B0D12] sm:text-[1.85rem]">
                 Full Picture
               </h3>
-              <p className="mx-auto mt-2.5 max-w-sm text-[1.03125rem] leading-[1.58] text-[#475569]">
+              <p className="mx-auto mt-2 max-w-sm text-[0.95rem] leading-[1.58] text-[#475569] sm:mt-2.5 sm:text-[1.03125rem]">
                 Covers your entire Instagram funnel — direct publishing, comment
                 triggers, AI drafts, and CRM lead capture.
               </p>
             </div>
-          </article>
+          </motion.article>
         </div>
 
         {/* Subtle Vertical Connectors between Row 1 and Row 2 */}
@@ -212,10 +227,16 @@ export function DreamMachineGrid() {
           </div>
         </div>
 
-        <div className="mt-7 grid gap-7 md:mt-0 md:grid-cols-2 md:gap-8">
+        <div className="mt-5 grid gap-5 md:mt-0 md:grid-cols-2 md:gap-8">
           {/* Card 3: Effortless */}
-          <article className="overflow-hidden rounded-[28px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)]">
-            <div className="relative flex h-[270px] items-center justify-center overflow-hidden bg-[#F8FAFC] p-6">
+          <motion.article
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.18 }}
+            transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+            className="overflow-hidden rounded-[24px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)] sm:rounded-[28px]"
+          >
+            <div className="relative flex h-[220px] items-center justify-center overflow-hidden bg-[#F8FAFC] p-4 sm:h-[270px] sm:p-6">
               <div className="-rotate-12 space-y-2.5">
                 <div className="flex items-center gap-3">
                   <span className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2 text-xs font-semibold text-[#1E40AF] shadow-sm">
@@ -241,20 +262,26 @@ export function DreamMachineGrid() {
                 </div>
               </div>
             </div>
-            <div className="p-8 text-center">
-              <h3 className="font-display text-[1.85rem] font-medium tracking-[-0.03em] text-[#0B0D12]">
+            <div className="p-6 text-center sm:p-8">
+              <h3 className="font-display text-[1.5rem] font-medium tracking-[-0.03em] text-[#0B0D12] sm:text-[1.85rem]">
                 Effortless
               </h3>
-              <p className="mx-auto mt-2.5 max-w-sm text-[1.03125rem] leading-[1.58] text-[#475569]">
+              <p className="mx-auto mt-2 max-w-sm text-[0.95rem] leading-[1.58] text-[#475569] sm:mt-2.5 sm:text-[1.03125rem]">
                 Automates where every comment and DM goes with clarity about
                 why. Steady progress without account bans.
               </p>
             </div>
-          </article>
+          </motion.article>
 
           {/* Card 4: Agent-native */}
-          <article className="overflow-hidden rounded-[28px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)]">
-            <div className="relative flex h-[270px] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#EFF6FF] via-[#F4F8FE] to-white p-6">
+          <motion.article
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.18 }}
+            transition={{ duration: 0.5, delay: 0.05, ease: EDITORIAL_EASE }}
+            className="overflow-hidden rounded-[24px] border border-[#E4E7EC]/80 bg-white shadow-[0_14px_42px_rgba(15,23,42,0.06)] sm:rounded-[28px]"
+          >
+            <div className="relative flex h-[220px] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#EFF6FF] via-[#F4F8FE] to-white p-4 sm:h-[270px] sm:p-6">
               <div className="w-full max-w-[290px] rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-[0_16px_38px_rgba(15,23,42,0.08)]">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#1E40AF]">
@@ -290,16 +317,16 @@ export function DreamMachineGrid() {
                 </div>
               </div>
             </div>
-            <div className="p-8 text-center">
-              <h3 className="font-display text-[1.85rem] font-medium tracking-[-0.03em] text-[#0B0D12]">
+            <div className="p-6 text-center sm:p-8">
+              <h3 className="font-display text-[1.5rem] font-medium tracking-[-0.03em] text-[#0B0D12] sm:text-[1.85rem]">
                 Agent-native
               </h3>
-              <p className="mx-auto mt-2.5 max-w-sm text-[1.03125rem] leading-[1.58] text-[#475569]">
+              <p className="mx-auto mt-2 max-w-sm text-[0.95rem] leading-[1.58] text-[#475569] sm:mt-2.5 sm:text-[1.03125rem]">
                 Control everything from a calm studio or hand the keys to Claude
                 and ChatGPT over CLI and Remote MCP.
               </p>
             </div>
-          </article>
+          </motion.article>
         </div>
       </div>
 

@@ -149,12 +149,12 @@ export function TurnItOnTimeline() {
   return (
     <section
       ref={ref}
-      className="relative overflow-x-clip bg-white px-5 pb-24 pt-12 md:px-8 md:pb-32 md:pt-16"
+      className="relative overflow-x-clip bg-white px-4 pb-16 pt-12 sm:px-5 md:px-8 md:pb-32 md:pt-16"
     >
-      <div className="mx-auto grid max-w-[1220px] gap-12 lg:grid-cols-12 lg:items-start lg:gap-10">
+      <div className="mx-auto grid max-w-[1220px] gap-10 lg:grid-cols-12 lg:items-start lg:gap-10">
         {/* Sticky Left Column */}
         <div className="lg:sticky lg:top-32 lg:col-span-5">
-          <h2 className="font-display text-[clamp(2.5rem,4.4vw,3.65rem)] font-medium leading-[1.06] tracking-[-0.035em] text-[#0B0D12]">
+          <h2 className="font-display text-[2.1rem] font-medium leading-[1.06] tracking-[-0.035em] text-[#0B0D12] sm:text-[clamp(2.5rem,4.4vw,3.65rem)]">
             It&apos;s all built for you.
             <span className="block text-[#64748B]">
               Just turn it on,
@@ -164,17 +164,17 @@ export function TurnItOnTimeline() {
           </h2>
           <a
             href="#pricing"
-            className="mt-7 inline-flex items-center justify-center rounded-full bg-[#1D4ED8] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.24)] transition-all duration-200 hover:bg-[#1E40AF] active:scale-[0.98]"
+            className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-[#1D4ED8] px-7 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.24)] transition-all duration-200 hover:bg-[#1E40AF] active:scale-[0.98] sm:mt-7 sm:w-auto"
           >
-            Get Started
+            Get started
           </a>
         </div>
 
-        {/* Center Cobalt Vertical Line + Right Cards */}
+        {/* Center Cobalt Vertical Line + Right Cards (visible on mobile & desktop!) */}
         <div className="relative lg:col-span-7">
           <div
             aria-hidden="true"
-            className="absolute bottom-8 left-[17px] top-4 hidden w-[3px] overflow-hidden rounded-full bg-[#E4E7EC] sm:block"
+            className="absolute bottom-8 left-[15px] top-4 w-[3px] overflow-hidden rounded-full bg-[#E4E7EC] sm:left-[17px]"
           >
             <motion.div
               style={{ scaleY: lineScaleY, transformOrigin: "top" }}
@@ -182,37 +182,34 @@ export function TurnItOnTimeline() {
             />
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             {STEPS.map((step) => (
               <motion.div
                 key={step.num}
-                initial={{ opacity: 0, y: 24 }}
+                initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.35 }}
-                transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
-                className="relative flex items-start gap-6 sm:pl-14"
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.52, ease: EDITORIAL_EASE }}
+                className="relative flex items-start pl-11 sm:pl-14"
               >
                 {/* Numbered Node */}
                 <motion.span
                   initial={{ backgroundColor: "#E2E8F0", color: "#475569" }}
                   whileInView={{ backgroundColor: "#1D4ED8", color: "#FFFFFF" }}
-                  viewport={{ once: true, amount: 0.5 }}
-                  transition={{ duration: 0.45 }}
-                  className="left-0 top-8 hidden h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold shadow-sm sm:absolute sm:flex"
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.4 }}
+                  className="absolute left-0 top-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold shadow-sm sm:top-8 sm:h-9 sm:w-9 sm:text-xs"
                 >
                   {step.num}
                 </motion.span>
 
                 {/* White Elevated Step Card */}
-                <div className="w-full rounded-[26px] border border-[#E4E7EC]/80 bg-white p-8 shadow-[0_12px_38px_rgba(15,23,42,0.06)]">
-                  <span className="mb-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1D4ED8] font-mono text-[0.68rem] font-bold text-white sm:hidden">
-                    {step.num}
-                  </span>
+                <div className="w-full rounded-[22px] border border-[#E4E7EC]/80 bg-white p-5 shadow-[0_12px_38px_rgba(15,23,42,0.06)] sm:rounded-[26px] sm:p-8">
                   <StepGraphic kind={step.graphic} />
-                  <h3 className="font-display text-[1.65rem] font-medium tracking-[-0.025em] text-[#0B0D12]">
+                  <h3 className="font-display text-[1.4rem] font-medium tracking-[-0.025em] text-[#0B0D12] sm:text-[1.65rem]">
                     {step.title}
                   </h3>
-                  <p className="mt-2 max-w-md text-[1.03125rem] leading-[1.6] text-[#475569]">
+                  <p className="mt-1.5 max-w-md text-[0.95rem] leading-[1.58] text-[#475569] sm:mt-2 sm:text-[1.03125rem] sm:leading-[1.6]">
                     {step.body}
                   </p>
                 </div>

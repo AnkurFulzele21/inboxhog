@@ -101,32 +101,32 @@ interface TutorialTab {
 const TUTORIAL_TABS: TutorialTab[] = [
   {
     id: "playbooks",
-    label: "Playbooks",
-    url: "app.inboxhog.com/dashboard/playbooks",
+    label: "Automations",
+    url: "inboxhog.com/dashboard/schedule",
     icon: Lightning,
   },
   {
     id: "schedule",
     label: "Schedule",
-    url: "app.inboxhog.com/dashboard/reels",
+    url: "inboxhog.com/dashboard/schedule",
     icon: CalendarBlank,
   },
   {
     id: "inbox",
     label: "Inbox",
-    url: "app.inboxhog.com/dashboard/inbox",
+    url: "inboxhog.com/dashboard/inbox",
     icon: ChatCircleDots,
   },
   {
     id: "leads",
     label: "Leads",
-    url: "app.inboxhog.com/dashboard/leads",
+    url: "inboxhog.com/dashboard/leads",
     icon: ChartLineUp,
   },
   {
     id: "agents",
     label: "Agents & MCP",
-    url: "app.inboxhog.com/dashboard/agents",
+    url: "inboxhog.com/dashboard/agents",
     icon: Robot,
   },
 ];
@@ -385,7 +385,7 @@ export function ScrollInsetHero() {
   return (
     <div id="hero" ref={heroRef} className="relative overflow-x-clip bg-white">
       <section
-        className="relative px-4 pb-12 pt-28 sm:pt-32 md:px-8 md:pb-16 md:pt-36"
+        className="relative px-3.5 pb-10 pt-24 sm:px-4 sm:pb-12 sm:pt-32 md:px-8 md:pb-16 md:pt-36"
         style={{
           background:
             "linear-gradient(180deg, #EAF3FB 0%, #D9EBF9 42%, #EEF5FC 74%, #FFFFFF 100%)",
@@ -451,21 +451,21 @@ export function ScrollInsetHero() {
         </div>
 
         {/* Top Editorial Header */}
-        <div className="relative z-10 mx-auto max-w-5xl px-2 text-center sm:px-6">
-          <Link
-            href="/docs#self-hosting"
-            className="inline-flex items-center gap-2 rounded-full border border-[#DBEAFE] bg-white/85 px-3.5 py-1.5 text-xs font-medium text-[#1E40AF] shadow-[0_2px_10px_rgba(29,78,216,0.06)] backdrop-blur-sm transition-colors hover:bg-white"
+        <div className="relative z-10 mx-auto max-w-5xl px-1 text-center sm:px-6">
+          <a
+            href="#pricing"
+            className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#DBEAFE] bg-white/88 px-3 py-1.5 text-[11.5px] font-medium text-[#1E40AF] shadow-[0_2px_10px_rgba(29,78,216,0.06)] backdrop-blur-sm transition-colors hover:bg-white sm:px-3.5 sm:text-xs"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
-            <span>Open-Source GNU AGPL-3.0 · Official Meta Graph API</span>
-            <ArrowRight className="h-3 w-3" weight="bold" />
-          </Link>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+            <span className="truncate">Instagram Platform API · Unlimited contacts</span>
+            <ArrowRight className="h-3 w-3 shrink-0" weight="bold" />
+          </a>
 
-          <h1 className="font-display mt-6 text-[clamp(2.35rem,4.9vw,4.35rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12]">
+          <h1 className="font-display mt-5 text-[2.15rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] sm:mt-6 sm:text-[3.1rem] lg:text-[4.25rem]">
             <span className="block">Run your Instagram DMs</span>
 
             <span
-              className="mt-1 flex min-h-[1.22em] cursor-pointer select-none items-center justify-center sm:mt-0.5"
+              className="mt-1 flex min-h-[2.35em] cursor-pointer select-none items-center justify-center sm:mt-0.5 sm:min-h-[1.22em]"
               onMouseEnter={() => setHeadlinePaused(true)}
               onMouseLeave={() => setHeadlinePaused(false)}
               onFocus={() => setHeadlinePaused(true)}
@@ -487,19 +487,19 @@ export function ScrollInsetHero() {
                   initial={
                     prefersReducedMotion
                       ? { opacity: 1 }
-                      : { opacity: 0, y: 12, filter: "blur(8px)" }
+                      : { opacity: 0, y: 10 }
                   }
                   animate={
                     prefersReducedMotion
                       ? { opacity: 1 }
-                      : { opacity: 1, y: 0, filter: "blur(0px)" }
+                      : { opacity: 1, y: 0 }
                   }
                   exit={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: -12, filter: "blur(8px)" }
+                      : { opacity: 0, y: -10 }
                   }
-                  transition={{ duration: 0.48, ease: EDITORIAL_EASE }}
+                  transition={{ duration: 0.34, ease: EDITORIAL_EASE }}
                   className="inline-flex flex-wrap items-center justify-center gap-x-[0.22em] gap-y-1"
                 >
                   <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
@@ -533,33 +533,33 @@ export function ScrollInsetHero() {
             </span>
           </h1>
 
-          <p className="mx-auto mt-5 max-w-[580px] text-[1.05rem] leading-[1.55] text-[#475569] sm:text-[1.125rem]">
-            Schedule Reels, auto-reply to comments, and close DMs with AI. Flat pricing from $29/mo with unlimited contacts — or self-host free forever.
+          <p className="mx-auto mt-4 max-w-[560px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.125rem]">
+            Schedule Reels, auto-reply to comments, and close DMs with AI. Flat pricing from $29/mo with unlimited contacts — zero viral overage bills.
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mx-auto mt-6 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
             <Link
-              href="/login"
-              className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.28)] transition-all hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+              href="/login?mode=signup"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-[0.95rem] font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.24)] transition-all hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
             >
               <span>Get started</span>
               <ArrowRight className="h-4 w-4" weight="bold" />
             </Link>
-            <Link
-              href="/compare"
-              className="inline-flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-5 py-3 text-[0.95rem] font-medium text-[#0B0D12] shadow-[0_2px_8px_rgba(11,13,18,0.04)] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+            <a
+              href="#pricing"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-5 text-[0.95rem] font-medium text-[#0B0D12] shadow-[0_2px_8px_rgba(11,13,18,0.04)] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
             >
-              Compare plans
-            </Link>
+              See pricing
+            </a>
           </div>
         </div>
 
-        {/* Folio-Topaz Scenic Cobalt Meadow Showcase Frame + MailCheap Interactive Browser Window */}
+        {/* Folio-Topaz Scenic Cobalt Meadow Showcase Frame + Interactive Browser Window */}
         <div
           ref={stageRef}
-          className="relative z-10 mx-auto mt-10 max-w-[1220px] px-4 sm:mt-12 sm:px-6"
+          className="relative z-10 mx-auto mt-8 max-w-[1220px] px-0 sm:mt-12 sm:px-6"
         >
-          <div className="relative overflow-hidden rounded-[26px] border border-[#DBEAFE] bg-[#0B132B] px-3 pb-8 pt-6 shadow-[0_28px_80px_-24px_rgba(11,19,43,0.28)] sm:rounded-[34px] sm:px-8 sm:pb-12 sm:pt-8 md:px-12 md:pb-14 md:pt-10">
+          <div className="relative overflow-hidden rounded-[22px] border border-[#DBEAFE] bg-[#0B132B] px-2.5 pb-5 pt-4 shadow-[0_24px_64px_-20px_rgba(11,19,43,0.26)] sm:rounded-[34px] sm:px-8 sm:pb-12 sm:pt-8 md:px-12 md:pb-14 md:pt-10">
             {/* Bespoke Painterly Cobalt Hills & Wildflower Meadow Backdrop */}
             <motion.img
               style={prefersReducedMotion ? undefined : { y: backdropY, scale: 1.06 }}
@@ -579,11 +579,11 @@ export function ScrollInsetHero() {
               className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-[#0B132B]/45 via-transparent to-transparent"
             />
 
-            {/* MailCheap-style 5-button interactive tab bar */}
+            {/* Single-row swipeable mobile pill tab bar */}
             <div
               role="tablist"
               aria-label="Interactive product walkthrough"
-              className="relative z-10 mx-auto mb-6 flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-white/85 bg-white/86 p-1.5 shadow-[0_12px_32px_rgba(11,19,43,0.12)] backdrop-blur-md"
+              className="no-scrollbar relative z-10 mx-auto mb-4 flex max-w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-full border border-white/85 bg-white/88 p-1 shadow-[0_10px_28px_rgba(11,19,43,0.12)] backdrop-blur-md sm:mb-6 sm:w-fit sm:justify-center sm:p-1.5"
             >
               {TUTORIAL_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -596,7 +596,7 @@ export function ScrollInsetHero() {
                     aria-selected={isActive}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-[0.8125rem]",
+                      "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-[0.8125rem]",
                       isActive ? "text-white" : "text-[#334155] hover:text-[#0B0D12]"
                     )}
                   >
@@ -620,14 +620,14 @@ export function ScrollInsetHero() {
             {/* Elevated Interactive Browser Window */}
             <div className="relative z-10 mx-auto max-w-[980px] overflow-hidden rounded-[20px] border border-white/85 bg-white shadow-[0_32px_90px_-14px_rgba(11,19,43,0.48)]">
               {/* Browser Top Bar */}
-              <div className="flex items-center justify-between gap-3 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2.5">
-                <div className="flex items-center gap-1.5" aria-hidden="true">
+              <div className="flex items-center justify-center gap-3 border-b border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 sm:justify-between sm:px-4 sm:py-2.5">
+                <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
                 </div>
 
-                <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-1 font-mono text-[11px] text-[#475569] sm:text-xs">
+                <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 font-mono text-[11px] text-[#475569] sm:px-3.5 sm:text-xs">
                   <LockKey className="h-3 w-3 shrink-0 text-[#047857]" weight="fill" />
                   <span className="truncate">{currentTab.url}</span>
                 </div>
@@ -695,8 +695,8 @@ export function ScrollInsetHero() {
                 </aside>
 
                 {/* Right Interactive Canvas */}
-                <div className="flex min-h-[430px] flex-col justify-between bg-white sm:min-h-[450px]">
-                  <div className="flex-1 p-5 sm:p-6">
+                <div className="flex min-h-[340px] flex-col justify-between bg-white sm:min-h-[450px]">
+                  <div className="flex-1 p-4 sm:p-6">
                     <AnimatePresence mode="wait">
                       {activeTab === "playbooks" && (
                         <motion.div
@@ -874,7 +874,7 @@ export function ScrollInsetHero() {
 
                             <div className="mt-4">
                               <p className="text-[11px] font-semibold text-[#525866]">Day</p>
-                              <div className="mt-2 flex flex-wrap gap-1.5">
+                              <div className="mt-2 grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap">
                                 {DAYS.map((day) => {
                                   const active = selectedDay === day;
                                   return (
@@ -886,7 +886,7 @@ export function ScrollInsetHero() {
                                         setScheduled(false);
                                       }}
                                       className={cn(
-                                        "rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                                        "rounded-lg border px-2 py-2 text-xs font-semibold transition-colors sm:px-2.5 sm:py-1.5",
                                         active
                                           ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
                                           : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#94A3B8]"
@@ -901,7 +901,7 @@ export function ScrollInsetHero() {
 
                             <div className="mt-4">
                               <p className="text-[11px] font-semibold text-[#525866]">Time</p>
-                              <div className="mt-2 flex flex-wrap gap-1.5">
+                              <div className="mt-2 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
                                 {TIMES.map((time) => {
                                   const active = selectedTime === time;
                                   return (
@@ -913,7 +913,7 @@ export function ScrollInsetHero() {
                                         setScheduled(false);
                                       }}
                                       className={cn(
-                                        "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                                        "rounded-lg border px-3 py-2 text-xs font-semibold transition-colors sm:py-1.5",
                                         active
                                           ? "border-[#0B0D12] bg-[#0B0D12] text-white"
                                           : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#94A3B8]"
@@ -1280,7 +1280,7 @@ export function ScrollInsetHero() {
                               <span>{AGENT_SNIPPETS[agentMode].caption}</span>
                               <span>Live</span>
                             </div>
-                            <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-[#E2E8F0]">
+                            <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[#E2E8F0] sm:text-xs">
                               <code>{AGENT_SNIPPETS[agentMode].command}</code>
                             </pre>
                           </div>
@@ -1326,10 +1326,10 @@ export function ScrollInsetHero() {
       </section>
 
       {/* Monochrome Laurel Proof Strip */}
-      <section className="bg-white px-5 pb-16 pt-10 md:px-10 md:pb-20 md:pt-12">
-        <div className="mx-auto grid w-full max-w-5xl gap-10 sm:grid-cols-3">
+      <section className="bg-white px-5 pb-12 pt-8 md:px-10 md:pb-20 md:pt-12">
+        <div className="mx-auto grid w-full max-w-5xl gap-6 sm:grid-cols-3 sm:gap-10">
           {[
-            { top: "Official", mid: "Meta Graph API", sub: "24h Window Safe" },
+            { top: "Built on", mid: "Instagram API", sub: "24h Window Safe" },
             { top: "Flat Pricing", mid: "Unlimited Contacts", sub: "Zero Viral Overage" },
             { top: "Agent-First", mid: "CLI + Remote MCP", sub: "Open Source AGPL" },
           ].map((badge) => (

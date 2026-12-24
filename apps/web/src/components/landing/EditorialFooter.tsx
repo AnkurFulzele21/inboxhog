@@ -17,7 +17,7 @@ export function EditorialFooter() {
         logo={<InboxHogLogo size={28} withWordmark={false} inverted />}
         heading={"Turn your *next Reel*\ninto InboxHog leads."}
         subheading="Self-host free under GNU AGPL-3.0, or launch on Cloud with a 7-day trial."
-        cta={{ label: "Start your 7-day trial", href: "#pricing" }}
+        cta={{ label: "Start your 7-day trial", href: "/login?mode=signup" }}
         tagline="Open-source, agent-first Instagram Reel publisher and AI DM closer."
         newsletter={false}
         columns={[
@@ -51,7 +51,7 @@ export function EditorialFooter() {
           },
         ]}
         socials={[]}
-        copyright="© 2026 InboxHog · Official Meta Instagram Graph API · GNU AGPL-3.0"
+        copyright="© 2026 InboxHog · Buildkar Media · Not affiliated with Meta or Instagram · GNU AGPL-3.0"
         legal={[
           { label: "Privacy Policy", href: "/privacy" },
           { label: "Terms of Service", href: "/terms" },
@@ -61,8 +61,8 @@ export function EditorialFooter() {
         ]}
         fontFamily="var(--font-display)"
         serifFamily="var(--font-serif)"
-        height="760px"
-        heroHeight="clamp(360px, 47svh, 450px)"
+        height="clamp(660px, 85svh, 760px)"
+        heroHeight="clamp(310px, 42svh, 450px)"
         palette={{
           sky: ["#FFFFFF", "#E6F1FC"],
           haze: "#DCEBF8",

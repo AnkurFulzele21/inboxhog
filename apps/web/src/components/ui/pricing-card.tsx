@@ -270,6 +270,13 @@ export function PricingComponent({
   ...props
 }: PricingComponentProps) {
   const [copiedDocker, setCopiedDocker] = React.useState(false);
+  const [expandedPlanIds, setExpandedPlanIds] = React.useState<string[]>([]);
+
+  const togglePlanFeatures = (planId: string) => {
+    setExpandedPlanIds((prev) =>
+      prev.includes(planId) ? prev.filter((id) => id !== planId) : [...prev, planId]
+    );
+  };
 
   const allFeatures = React.useMemo(
     () => Array.from(new Set(plans.flatMap((p) => p.features.map((f) => f.name)))),
@@ -376,12 +383,17 @@ export function PricingComponent({
                 : plan.monthlyEquivalentAnnually;
             const suffix = "/mo";
             const extraCount = Math.max(0, plan.features.length - 6);
+            const isExpanded = expandedPlanIds.includes(plan.id);
 
             return (
-              <div
+              <motion.div
                 key={plan.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 className={cn(
-                  "relative flex flex-col rounded-[24px] bg-white p-6 transition-all duration-300 sm:p-7",
+                  "relative flex flex-col rounded-[24px] bg-white p-5 transition-all duration-300 sm:p-7",
                   isFeatured
                     ? "border-2 border-[#1D4ED8] shadow-[0_24px_64px_-16px_rgba(29,78,216,0.24)] md:scale-[1.02]"
                     : "border border-[#E4E7EC] shadow-[0_8px_30px_rgba(11,13,18,0.05)] hover:shadow-[0_16px_42px_rgba(11,13,18,0.08)]"
@@ -437,17 +449,28 @@ export function PricingComponent({
                     Key Features
                   </p>
                   <ul className="space-y-0.5">
-                    {plan.features.slice(0, 6).map((feature) => (
+                    {(isExpanded ? plan.features : plan.features.slice(0, 6)).map((feature) => (
                       <FeatureItem key={feature.name} feature={feature} />
                     ))}
                   </ul>
                   {extraCount > 0 && (
-                    <a
-                      href="#detailed-comparison"
-                      className="mt-3 inline-block text-xs font-semibold text-[#1D4ED8] hover:underline"
-                    >
-                      + {extraCount} more in comparison table ↓
-                    </a>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => togglePlanFeatures(plan.id)}
+                        className="mt-3 inline-block text-xs font-semibold text-[#1D4ED8] hover:underline md:hidden"
+                      >
+                        {isExpanded
+                          ? "Show fewer features ↑"
+                          : `+ ${extraCount} more features ↓`}
+                      </button>
+                      <a
+                        href="#detailed-comparison"
+                        className="mt-3 hidden text-xs font-semibold text-[#1D4ED8] hover:underline md:inline-block"
+                      >
+                        + {extraCount} more in comparison table ↓
+                      </a>
+                    </>
                   )}
                 </div>
 
@@ -468,7 +491,7 @@ export function PricingComponent({
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
@@ -478,7 +501,7 @@ export function PricingComponent({
       <section
         id="detailed-comparison"
         aria-label="Detailed feature comparison"
-        className="mt-16 scroll-mt-24"
+        className="mt-16 hidden scroll-mt-24 md:block"
       >
         <div className="mb-7 text-center">
           <h3 className="font-display text-[clamp(1.75rem,3vw,2.4rem)] font-semibold tracking-[-0.03em] text-[#0B0D12]">
@@ -611,7 +634,7 @@ export default function InboxHogPricingCard() {
   const [cycle, setCycle] = React.useState<BillingCycle>("annually");
 
   const handlePlanSelect = (planId: string, currentCycle: BillingCycle) => {
-    window.location.href = `/login?plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(currentCycle)}`;
+    window.location.href = `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(currentCycle)}`;
   };
 
   return (

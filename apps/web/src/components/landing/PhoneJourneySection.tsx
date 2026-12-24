@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AnimatePresence,
   motion,
   useMotionValueEvent,
+  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
@@ -271,8 +272,18 @@ function PhoneScreenPipeline() {
 export function PhoneJourneySection() {
   const introRef = useRef<HTMLDivElement>(null);
   const splitRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const [isDesktop, setIsDesktop] = useState(false);
   const [selectedOption, setSelectedOption] = useState(0);
   const [activeView, setActiveView] = useState<0 | 1 | 2>(0);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const { scrollYProgress: introProgress } = useScroll({
     target: introRef,
@@ -285,6 +296,7 @@ export function PhoneJourneySection() {
   });
   const statementAccentOpacity = useTransform(introSmooth, [0.15, 0.75], [0.42, 1]);
   const introPhoneY = useTransform(introSmooth, [0, 1], [110, -24]);
+  const mobilePhoneY = useTransform(introSmooth, [0, 1], [28, -10]);
 
   const { scrollYProgress: splitProgress } = useScroll({
     target: splitRef,
@@ -298,6 +310,7 @@ export function PhoneJourneySection() {
   const trackScaleY = useTransform(splitSmooth, [0, 1], [0.18, 1]);
 
   useMotionValueEvent(splitSmooth, "change", (latest) => {
+    if (!isDesktop) return;
     const next: 0 | 1 | 2 = latest < 0.34 ? 0 : latest < 0.68 ? 1 : 2;
     if (next !== activeView) {
       setActiveView(next);
@@ -315,19 +328,26 @@ export function PhoneJourneySection() {
       {/* Part A: Centered Two-Tone Statement + Rising iPhone Overlap */}
       <div
         ref={introRef}
-        className="mx-auto flex max-w-5xl flex-col items-center px-5 pb-16 pt-20 text-center md:px-8 md:pb-24 md:pt-28"
+        className="mx-auto flex max-w-5xl flex-col items-center px-4 pb-12 pt-14 text-center sm:px-5 md:px-8 md:pb-24 md:pt-28"
       >
-        <h2 className="font-display max-w-4xl text-[clamp(2.65rem,5.2vw,4.5rem)] font-medium leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance]">
+        <h2 className="font-display max-w-4xl text-[2.1rem] font-medium leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:text-[clamp(2.65rem,5.2vw,4.5rem)]">
           We don&apos;t just schedule your Reels.{" "}
           <motion.span
-            style={{ opacity: statementAccentOpacity }}
+            style={prefersReducedMotion ? undefined : { opacity: statementAccentOpacity }}
             className="block text-[#64748B]"
           >
             We close the inbox.
           </motion.span>
         </h2>
 
-        <motion.div style={{ y: introPhoneY }} className="relative z-10 -mt-2 md:mt-2">
+        <motion.div
+          style={
+            prefersReducedMotion
+              ? undefined
+              : { y: isDesktop ? introPhoneY : mobilePhoneY }
+          }
+          className="relative z-10 mt-5 md:mt-2"
+        >
           <div className="mx-auto h-[500px] w-[262px] overflow-hidden rounded-[44px] border-[7px] border-[#111318] bg-[#FBFDFE] shadow-[24px_34px_70px_rgba(15,23,42,0.16)] sm:h-[528px] sm:w-[276px]">
             <div className="mx-auto mt-2.5 h-1.5 w-16 rounded-full bg-[#CBD5E1]/80" />
             <div className="h-[calc(100%-16px)]">
@@ -344,9 +364,9 @@ export function PhoneJourneySection() {
       <div
         id="how-it-works"
         ref={splitRef}
-        className="relative px-5 py-16 md:px-8 lg:min-h-[220vh] lg:py-0"
+        className="relative px-4 py-12 sm:px-5 md:px-8 lg:min-h-[220vh] lg:py-0"
       >
-        <div className="mx-auto grid max-w-[1280px] items-center gap-12 lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] lg:grid-cols-12 lg:gap-16">
+        <div className="mx-auto grid max-w-[1280px] items-center gap-9 lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] lg:grid-cols-12 lg:gap-16">
           {/* Left Column: Progress Bar + Heading + 2x2 Selector Card */}
           <div className="flex gap-6 lg:col-span-6">
             <div className="relative hidden w-[3px] shrink-0 overflow-hidden rounded-full bg-[#E4E7EC] sm:block">
@@ -357,25 +377,25 @@ export function PhoneJourneySection() {
             </div>
 
             <div className="w-full max-w-lg">
-              <h2 className="font-display text-[clamp(2.5rem,4.2vw,3.65rem)] font-medium leading-[1.06] tracking-[-0.035em] text-[#0B0D12]">
+              <h2 className="font-display text-[2.05rem] font-medium leading-[1.06] tracking-[-0.035em] text-[#0B0D12] sm:text-[clamp(2.5rem,4.2vw,3.65rem)]">
                 Never miss a DM again.
               </h2>
-              <p className="mt-4 text-[1.125rem] leading-[1.6] text-[#475569]">
+              <p className="mt-3 text-[1rem] leading-[1.58] text-[#475569] sm:mt-4 sm:text-[1.125rem] sm:leading-[1.6]">
                 Instead of juggling 40-box flowcharts and late-night replies,
-                every Reel gets a 3-field Playbook that handles comments, AI
-                drafts, and CRM leads automatically.
+                every Reel gets a simple 3-field automation that handles comments, AI
+                drafts, and leads automatically.
               </p>
 
               {/* Elevated White 2x2 Selector Card */}
-              <div className="mt-8 rounded-[26px] border border-[#E4E7EC]/80 bg-white p-6 shadow-[0_14px_42px_rgba(15,23,42,0.06)]">
-                <p className="font-display text-[1.125rem] font-medium tracking-[-0.02em] text-[#0B0D12]">
+              <div className="mt-6 rounded-[24px] border border-[#E4E7EC]/80 bg-white p-4 shadow-[0_14px_42px_rgba(15,23,42,0.06)] sm:mt-8 sm:rounded-[26px] sm:p-6">
+                <p className="font-display text-[1.05rem] font-medium tracking-[-0.02em] text-[#0B0D12] sm:text-[1.125rem]">
                   Made for your workflow.
                 </p>
-                <p className="mt-0.5 text-sm text-[#64748B]">
-                  Real triggers. Calm Instagram automation.
+                <p className="mt-0.5 text-xs text-[#64748B] sm:text-sm">
+                  Tap to preview each stage live.
                 </p>
 
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
                   {WORKFLOW_OPTIONS.map((opt) => {
                     const Icon = opt.icon;
                     const active = selectedOption === opt.id;
@@ -421,17 +441,23 @@ export function PhoneJourneySection() {
           </div>
 
           {/* Right Column: Morphing iPhone */}
-          <div className="flex flex-col items-center lg:col-span-6">
-            <div className="mx-auto h-[540px] w-[286px] overflow-hidden rounded-[46px] border-[7px] border-[#111318] bg-[#FBFDFE] shadow-[26px_36px_74px_rgba(15,23,42,0.16)] sm:h-[580px] sm:w-[306px]">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
+            className="flex flex-col items-center lg:col-span-6"
+          >
+            <div className="mx-auto h-[520px] w-[274px] overflow-hidden rounded-[44px] border-[7px] border-[#111318] bg-[#FBFDFE] shadow-[20px_30px_64px_rgba(15,23,42,0.15)] sm:h-[580px] sm:w-[306px] sm:rounded-[46px] sm:shadow-[26px_36px_74px_rgba(15,23,42,0.16)]">
               <div className="mx-auto mt-2.5 h-1.5 w-16 rounded-full bg-[#CBD5E1]/80" />
               <div className="h-[calc(100%-16px)]">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeView}
-                    initial={{ opacity: 0, y: 14 }}
+                    initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.36, ease: EDITORIAL_EASE }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
                     className="h-full"
                   >
                     {activeView === 0 && <PhoneScreenSplit />}
@@ -444,7 +470,7 @@ export function PhoneJourneySection() {
             <p className="mt-4 text-[0.72rem] text-[#64748B]">
               Examples shown for illustrative purposes only.
             </p>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

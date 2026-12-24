@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ interface NavBarProps {
 
 /**
  * Centered glowing Tubelight Navbar adapted to InboxHog's Monid Cobalt Clean palette.
+ * Uses Next.js <Link> for route transitions and <a> for hash anchors.
  */
 export function NavBar({ items, activeTab: controlledActive, onSelect, className }: NavBarProps) {
   const [internalActive, setInternalActive] = useState(items[0]?.name ?? "");
@@ -46,19 +48,16 @@ export function NavBar({ items, activeTab: controlledActive, onSelect, className
       {items.map((item) => {
         const Icon = item.icon;
         const isActive = activeTab === item.name;
+        const isHash = item.url.startsWith("#");
+        const linkClasses = cn(
+          "relative cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 text-[0.9375rem] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] md:px-5",
+          isActive
+            ? "text-[#1E40AF]"
+            : "text-[#475569] hover:text-[#0B0D12]"
+        );
 
-        return (
-          <a
-            key={item.name}
-            href={item.url}
-            onClick={() => handleClick(item)}
-            className={cn(
-              "relative cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 text-[0.9375rem] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] md:px-5",
-              isActive
-                ? "text-[#1E40AF]"
-                : "text-[#475569] hover:text-[#0B0D12]"
-            )}
-          >
+        const content = (
+          <>
             <span className="relative z-10 hidden md:inline">{item.name}</span>
             <span className="relative z-10 flex items-center justify-center md:hidden" title={item.name}>
               <Icon className="h-[18px] w-[18px]" strokeWidth={2.2} />
@@ -83,7 +82,27 @@ export function NavBar({ items, activeTab: controlledActive, onSelect, className
                 </div>
               </motion.div>
             )}
+          </>
+        );
+
+        return isHash ? (
+          <a
+            key={item.name}
+            href={item.url}
+            onClick={() => handleClick(item)}
+            className={linkClasses}
+          >
+            {content}
           </a>
+        ) : (
+          <Link
+            key={item.name}
+            href={item.url}
+            onClick={() => handleClick(item)}
+            className={linkClasses}
+          >
+            {content}
+          </Link>
         );
       })}
     </nav>
