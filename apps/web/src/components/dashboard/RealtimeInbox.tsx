@@ -191,6 +191,7 @@ export function RealtimeInbox({
   const [notice, setNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [realtimeLive, setRealtimeLive] = useState(false);
+  const [reconnectNonce, setReconnectNonce] = useState(0);
   const [showInspector, setShowInspector] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<"profile" | "history">("profile");
 
@@ -214,7 +215,29 @@ export function RealtimeInbox({
   const selectedIdRef = useRef(selectedId);
   const sendingRef = useRef(sending);
   const reqSeqRef = useRef(0);
+  const msgReqSeqRef = useRef(0);
+  const reconnectAttemptRef = useRef(0);
+  const pendingDraftTransitionsRef = useRef<Set<string>>(new Set());
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const setCachedThread = useCallback((convId: string, list: InboxMessage[]) => {
+    const cache = messagesCacheRef.current;
+    if (!cache.has(convId) && cache.size >= 25) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+    cache.set(convId, list);
+  }, []);
+
+  const mergeFetchedWithTemp = useCallback(
+    (convId: string, fetched: InboxMessage[]): InboxMessage[] => {
+      const existing = messagesCacheRef.current.get(convId) ?? [];
+      const temps = existing.filter((m) => m.id.startsWith("temp-"));
+      if (temps.length === 0) return fetched;
+      return [...fetched, ...temps];
+    },
+    []
+  );
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -262,9 +285,10 @@ export function RealtimeInbox({
       setConversations(data.conversations);
       setDraftCounts(data.draftCountsByConversation);
       if (convId) {
-        messagesCacheRef.current.set(convId, data.messages);
+        const merged = mergeFetchedWithTemp(convId, data.messages);
+        setCachedThread(convId, merged);
         if (selectedIdRef.current === convId) {
-          setMessages(data.messages);
+          setMessages(merged);
         }
       } else if (data.conversations.length > 0 && !selectedIdRef.current) {
         setSelectedId(data.conversations[0].id);
@@ -272,9 +296,35 @@ export function RealtimeInbox({
     } catch {
       // Keep current cached view during transient reconnects.
     }
-  }, []);
+  }, [mergeFetchedWithTemp, setCachedThread]);
 
-  // 0ms thread switch using client-side message cache + background revalidate.
+  // 1-RTT thread-messages fetch (skips loading 50 conversations & workspace drafts).
+  const loadThreadMessages = useCallback(async (convId: string, silent = false) => {
+    const seq = ++msgReqSeqRef.current;
+    try {
+      const url = new URL("/api/inbox", window.location.origin);
+      url.searchParams.set("conversationId", convId);
+      url.searchParams.set("messagesOnly", "1");
+      const res = await fetch(url.toString(), { cache: "no-store" });
+      if (!res.ok) {
+        if (!silent && seq === msgReqSeqRef.current && res.status === 401) {
+          setError("Session expired. Please sign in again.");
+        }
+        return;
+      }
+      const data = (await res.json()) as { messages: InboxMessage[] };
+      if (seq !== msgReqSeqRef.current) return;
+      const merged = mergeFetchedWithTemp(convId, data.messages);
+      setCachedThread(convId, merged);
+      if (selectedIdRef.current === convId) {
+        setMessages(merged);
+      }
+    } catch {
+      // Keep cached thread messages during transient reconnects.
+    }
+  }, [mergeFetchedWithTemp, setCachedThread]);
+
+  // 0ms thread switch using client-side message cache + 1-RTT background revalidate.
   const handleSelectThread = useCallback(
     (convId: string) => {
       if (convId === selectedIdRef.current) return;
@@ -292,23 +342,40 @@ export function RealtimeInbox({
       if (cached) {
         setMessages(cached);
         setLoadingMsgs(false);
-        void loadInbox(convId, true);
+        void loadThreadMessages(convId, true);
       } else {
         setMessages([]);
         setLoadingMsgs(true);
-        void loadInbox(convId).finally(() => {
+        void loadThreadMessages(convId).finally(() => {
           if (selectedIdRef.current === convId) setLoadingMsgs(false);
         });
       }
     },
-    [loadInbox]
+    [loadThreadMessages]
   );
 
-  // Instant <100ms Supabase Realtime subscription (direct INSERT/UPDATE patching).
+  // Instant <100ms Supabase Realtime subscription with exponential auto-reconnect
+  // and zero-refetch draft count & optimistic message reconciliation.
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
+    let disposed = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer || document.visibilityState === "hidden") return;
+      const delays = [2_000, 5_000, 10_000, 15_000];
+      const delay = delays[Math.min(reconnectAttemptRef.current, delays.length - 1)];
+      reconnectAttemptRef.current += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!disposed && document.visibilityState === "visible") {
+          setReconnectNonce((n) => n + 1);
+        }
+      }, delay);
+    };
+
     const channel = supabase
-      .channel(`inbox-${workspaceId}`)
+      .channel(`inbox-${workspaceId}-${reconnectNonce}`)
       .on(
         "postgres_changes",
         {
@@ -345,9 +412,35 @@ export function RealtimeInbox({
           filter: `workspace_id=eq.${workspaceId}`,
         },
         (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedOld = payload.old as
+              | { id?: string; conversation_id?: string; delivery_state?: string }
+              | undefined;
+            if (!deletedOld?.id || !deletedOld.conversation_id) return;
+            const cached = messagesCacheRef.current.get(deletedOld.conversation_id);
+            if (cached) {
+              const filtered = cached.filter((m) => m.id !== deletedOld.id);
+              setCachedThread(deletedOld.conversation_id, filtered);
+              if (deletedOld.conversation_id === selectedIdRef.current) {
+                setMessages(filtered);
+              }
+            }
+            if (deletedOld.delivery_state === "draft_pending") {
+              setDraftCounts((prev) => ({
+                ...prev,
+                [deletedOld.conversation_id!]: Math.max(
+                  0,
+                  (prev[deletedOld.conversation_id!] ?? 0) - 1
+                ),
+              }));
+            }
+            return;
+          }
+
           const raw = payload.new as
             | (InboxMessage & { external_message_id?: string | null })
             | undefined;
+          const oldRaw = payload.old as { delivery_state?: string } | undefined;
           if (!raw?.id || !raw.conversation_id) return;
 
           const normalized: InboxMessage = {
@@ -373,10 +466,36 @@ export function RealtimeInbox({
             const cached =
               messagesCacheRef.current.get(raw.conversation_id) ?? [];
             alreadyKnown = cached.some((m) => m.id === normalized.id);
-            const nextCached = alreadyKnown
-              ? cached.map((m) => (m.id === normalized.id ? normalized : m))
-              : [...cached, normalized];
-            messagesCacheRef.current.set(raw.conversation_id, nextCached);
+            let nextCached: InboxMessage[];
+            if (alreadyKnown) {
+              nextCached = cached.map((m) =>
+                m.id === normalized.id ? normalized : m
+              );
+            } else {
+              // Strictly reconcile only matching non-AI, non-echo queued/sent outbound bubbles.
+              const nowMsLocal = Date.now();
+              const matchTempIdx =
+                normalized.direction === "outbound" &&
+                !normalized.is_echo &&
+                !normalized.is_ai_generated &&
+                (normalized.delivery_state === "queued" ||
+                  normalized.delivery_state === "sent")
+                  ? cached.findIndex(
+                      (m) =>
+                        m.id.startsWith("temp-") &&
+                        m.body.trim() === normalized.body.trim() &&
+                        nowMsLocal - new Date(m.created_at).getTime() < 15_000
+                    )
+                  : -1;
+              if (matchTempIdx >= 0) {
+                nextCached = cached.map((m, idx) =>
+                  idx === matchTempIdx ? normalized : m
+                );
+              } else {
+                nextCached = [...cached, normalized];
+              }
+            }
+            setCachedThread(raw.conversation_id, nextCached);
 
             if (raw.conversation_id === selectedIdRef.current) {
               setMessages(nextCached);
@@ -393,22 +512,73 @@ export function RealtimeInbox({
               [raw.conversation_id]: (prev[raw.conversation_id] ?? 0) + 1,
             }));
           } else if (payload.eventType === "UPDATE") {
-            void loadInbox(selectedIdRef.current || undefined, true);
+            if (pendingDraftTransitionsRef.current.has(normalized.id)) {
+              pendingDraftTransitionsRef.current.delete(normalized.id);
+              return;
+            }
+            const prevState = oldRaw?.delivery_state;
+            if (prevState) {
+              if (
+                prevState === "draft_pending" &&
+                normalized.delivery_state !== "draft_pending"
+              ) {
+                setDraftCounts((prev) => ({
+                  ...prev,
+                  [raw.conversation_id]: Math.max(
+                    0,
+                    (prev[raw.conversation_id] ?? 0) - 1
+                  ),
+                }));
+              } else if (
+                prevState !== "draft_pending" &&
+                normalized.delivery_state === "draft_pending"
+              ) {
+                setDraftCounts((prev) => ({
+                  ...prev,
+                  [raw.conversation_id]: (prev[raw.conversation_id] ?? 0) + 1,
+                }));
+              }
+            } else {
+              // Pre-0008 fallback when replica identity full isn't applied yet.
+              void loadInbox(selectedIdRef.current || undefined, true);
+            }
           }
         }
       )
       .subscribe((status) => {
-        setRealtimeLive(status === "SUBSCRIBED");
+        if (disposed) return;
+        if (status === "SUBSCRIBED") {
+          reconnectAttemptRef.current = 0;
+          setRealtimeLive(true);
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          setRealtimeLive(false);
+          scheduleReconnect();
+        }
       });
 
+    const onOnline = () => {
+      if (!disposed) {
+        reconnectAttemptRef.current = 0;
+        setReconnectNonce((n) => n + 1);
+      }
+    };
+    window.addEventListener("online", onOnline);
+
     return () => {
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
     };
-  }, [workspaceId, loadInbox]);
+  }, [workspaceId, reconnectNonce, loadInbox]);
 
-  // Light fallback polling (slower when Realtime is live).
+  // Adaptive fallback polling: quiet 30s when WebSocket is live, brisk 4s while recovering.
   useEffect(() => {
-    const intervalMs = realtimeLive ? 15_000 : 5_000;
+    const intervalMs = realtimeLive ? 30_000 : 4_000;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible" && !sendingRef.current) {
         void loadInbox(selectedIdRef.current || undefined, true);
@@ -575,6 +745,7 @@ export function RealtimeInbox({
       ...prev,
       [targetConvId]: Math.max(0, (prev[targetConvId] ?? 0) - 1),
     }));
+    pendingDraftTransitionsRef.current.add(msg.id);
     setEditingDraftId(null);
     setEditedDraftText("");
 
@@ -624,6 +795,7 @@ export function RealtimeInbox({
         ...prev,
         [targetConvId]: (prev[targetConvId] ?? 0) + 1,
       }));
+      pendingDraftTransitionsRef.current.delete(msg.id);
     } finally {
       setSending(false);
     }
@@ -845,7 +1017,10 @@ export function RealtimeInbox({
     setSending(true);
     setReplyText("");
 
-    const tempId = `temp-${Date.now()}`;
+    const tempId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `temp-${crypto.randomUUID()}`
+        : `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const optimistic: InboxMessage = {
       id: tempId,
       conversation_id: targetConvId,

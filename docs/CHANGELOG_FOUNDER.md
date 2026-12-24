@@ -4,6 +4,20 @@ A simple log of every change made to InboxHog so you can track what was built, w
 
 ---
 
+## 2026-12-24 · Stage 4 — QStash + Realtime Latency Optimization (`PASS`)
+- **What changed:**
+  - **Committed & Pushed Stage 3 to GitHub (`8c4e031`):** Backed up all 20 Stage 3 files cleanly to `origin/main` (zero secret files staged).
+  - **Faster Compliant Human Pacing ([`meta-compliance.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/packages/shared/src/meta-compliance.ts), [`meta-compliance.test.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/packages/shared/src/meta-compliance.test.ts)):** Tuned randomized jitter to feel live (`dm_echo`: `1s`, `dm_inbound`: `1–3s`, `story_reply`: `2–5s`, `comment`: `3–9s`), while preserving adaptive `+12s`/`+30s` Meta usage backoff.
+  - **Realtime Replica Identity, Atomic Unread & Hot-Path Indexes ([`0008_realtime_and_indexes.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0008_realtime_and_indexes.sql)):** Enabled `replica identity full` on `messages`, added `webhook_events.processing_started_at` lease column, added `service_role`-only `increment_conversation_unread` atomic RPC, and added 6 composite indexes for Inbox & worker lookups.
+  - **Instant Inbound Pre-Ingestion & Batched Webhook Gate ([`meta-ingest.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/meta-ingest.ts), [`webhooks/meta/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/webhooks/meta/route.ts)):** Shared idempotent ingestion inserts new comments/DMs **before** QStash enqueue so the creator's Realtime Inbox updates in `<400ms`, processes viral bursts in bounded chunks of `8`, and adds `Server-Timing` headers.
+  - **Zero-Waterfall Worker & Echo Race Fix ([`workers/process-event/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/workers/process-event/route.ts)):** Parallelized 4 DB round-trip waterfalls via `Promise.all`, inserted outbound `"queued"` placeholders **before** calling Meta (stopping 1s `dm_echo` races from falsely pausing AI), and enforced soft 60s lease claims.
+  - **Singleton WebSocket & 1-RTT Inbox Switching ([`browser.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/supabase/browser.ts), [`api/inbox/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/inbox/route.ts), [`RealtimeInbox.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/RealtimeInbox.tsx)):** Single shared WebSocket client with `resetSupabaseBrowserClient()`, 1-RTT `messagesOnly=1` thread endpoint, zero-refetch draft-count patching (`pendingDraftTransitionsRef`), strict `temp-*` reconciliation, Realtime `DELETE` support, 25-thread LRU cache, exponential auto-reconnect (paused while hidden), and 30s/4s adaptive polling.
+  - **Security & QA Audit #19 (`PASS`):** Fixed all `5` HIGH, `5` MEDIUM, and key LOW findings; verified `0` uppercase/rainbow classes, `security:scan` (`189` files, `0` violations), `next build` (`65/65` pages), Vitest (`15/15` files, `91/91` tests), Docker Tunnel rebuild, and live `https://inboxhog.com` latency checks.
+- **Important action:** Run [`0006_usage_quotas.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0006_usage_quotas.sql), [`0007_meta_compliance.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0007_meta_compliance.sql), and [`0008_realtime_and_indexes.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0008_realtime_and_indexes.sql) in the Supabase SQL Editor (`labpcqioaisxrlwyyyab`).
+- **Status:** All **4 Production Hardening Stages** are complete! Ready to commit Stage 4 when you confirm.
+
+---
+
 ## 2026-12-24 · Stage 3 — Meta Anti-Ban & Compliance Engine (`PASS`)
 - **What changed:**
   - **Committed & Pushed Stage 2 to GitHub (`6426c41`):** Backed up all 25 Stage 2 files cleanly to `origin/main` (zero secret files staged).

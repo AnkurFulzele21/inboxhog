@@ -2,7 +2,31 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Audit #18 — `0` CRITICAL, `6` HIGH, `5` MEDIUM, and key LOW findings resolved; Stage 3 Meta Anti-Ban & Compliance Engine verified)
+**Latest Verdict:** `PASS` (Audit #19 — `0` CRITICAL, `5` HIGH, `5` MEDIUM, and key LOW findings resolved; Stage 4 QStash + Realtime Latency Optimization verified)
+
+---
+
+## Audit #19 · 2026-12-24 · Stage 4 QStash + Realtime Latency Optimization (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `5` (resolved) · **MEDIUM:** `5` (resolved) · **LOW:** `6` (key items resolved)
+
+### Baseline Verified
+- Tenant isolation in `preIngestInboundEvent` scoped by `workspace_id` + `social_account_id` after raw-body HMAC-SHA256 verification.
+- `messagesOnly=1` enforces auth, UUID validation, user-scoped SSR client + `.eq("workspace_id", ...)`, and `Cache-Control: no-store`.
+- `Server-Timing` headers emit only `total;dur=<ms>` (zero PII/secrets).
+- Zero `uppercase` classes or rainbow colors in `RealtimeInbox.tsx`.
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Non-atomic `unread_count` + double-increment on pre-ingest partial failure/retry (`0008_realtime_and_indexes.sql`, `meta-ingest.ts`, `process-event/route.ts`):** Added `service_role`-only `increment_conversation_unread` atomic RPC; inserted inbound messages **first** (`insertMessageIdempotent` returning `{ inserted, id }`), incrementing `unread_count` **only** when newly inserted — eliminating lost concurrent updates, partial-failure double increments, and retry inflation.
+2. **`HIGH` 1s `dm_echo` race falsely pausing AI (`process-event/route.ts`):** Inserted outbound `delivery_state: "queued"` placeholder rows **before** calling Meta in both AI Closer and opening-template branches so fast `dm_echo` webhooks match Check C and never falsely pause AI.
+3. **`HIGH` Deleted `webhook_events` bypass & duplicate worker concurrency (`0008_realtime_and_indexes.sql`, `process-event/route.ts`):** Returned `ignored: "event_missing"` when `webhookEventId` is absent from DB (after publish timeout rollback), and added soft atomic `processing_started_at` 60-second lease claim (gracefully skipped pre-`0008`).
+4. **`HIGH` Optimistic `temp-*` reconciliation hijack (`RealtimeInbox.tsx`):** Tightened predicate strictly to `outbound && !is_echo && !is_ai_generated && (queued || sent)` and switched `tempId` to `crypto.randomUUID()`.
+5. **`HIGH` `draftCounts` double-decrement with Realtime live (`RealtimeInbox.tsx`):** Added `pendingDraftTransitionsRef` so the matching Realtime `UPDATE` does not decrement a second time after an optimistic draft approve/dismiss.
+6. **`MEDIUM` `last_message_preview` race & chunk `try/catch` (`meta-ingest.ts`, `webhooks/meta/route.ts`):** Guarded `last_message_preview` with `eventMs >= storedMs`, capped `23505` recursion to `attempt < 2`, stripped leading `@` in `hasRealHandle` and self-comment checks, and wrapped chunk callbacks in `try/catch`.
+7. **`MEDIUM` Unnecessary `conversations` WAL footprint & missing index (`0008_realtime_and_indexes.sql`, `api/inbox/route.ts`):** Dropped `replica identity full` from `conversations` (kept on `messages` for `old.delivery_state`), added `idx_messages_ws_conv_created_id` + `idx_messages_ws_draft_pending`, added `.order("id", { ascending: false })` tie-breakers, and returned `400` on `messagesOnly=1` without `conversationId`.
+8. **`MEDIUM` `QSTASH_URL` HTTPS guard (`qstash.ts`):** Enforced valid URL without credentials and `https:` in production.
+9. **`MEDIUM` Singleton & Realtime lifecycle hardening (`browser.ts`, `RealtimeInbox.tsx`):** Added `resetSupabaseBrowserClient()`, capped `messagesCacheRef` at 25 threads, merged GET responses with in-flight `temp-*` bubbles, paused WS reconnects while hidden, and handled Realtime `DELETE` events.
 
 ---
 

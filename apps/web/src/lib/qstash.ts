@@ -55,9 +55,25 @@ export async function publishQstashJob(
     throw new Error("QSTASH_TOKEN is not configured.");
   }
 
-  const baseUrl =
+  const rawBaseUrl =
     process.env.QSTASH_URL?.trim().replace(/\/+$/, "") ||
     "https://qstash.upstash.io";
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL(rawBaseUrl);
+  } catch {
+    throw new Error("QSTASH_URL must be a valid URL.");
+  }
+  if (
+    parsedBase.username ||
+    parsedBase.password ||
+    (process.env.NODE_ENV === "production"
+      ? parsedBase.protocol !== "https:"
+      : parsedBase.protocol !== "https:" && parsedBase.protocol !== "http:")
+  ) {
+    throw new Error("QSTASH_URL must use https:// in production without credentials.");
+  }
+  const baseUrl = parsedBase.toString().replace(/\/+$/, "");
   const normalizedPath = params.path.startsWith("/")
     ? params.path
     : `/${params.path}`;

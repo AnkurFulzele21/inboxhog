@@ -29,6 +29,15 @@ import {
   handleMetaComplianceError,
   recordMetaUsageTelemetry,
 } from "@/lib/meta-compliance-runtime";
+import {
+  getInboundExternalMessageId,
+  hasRealHandle,
+  incrementConversationUnreadAtomic,
+  insertMessageIdempotent,
+  normalizeEventInboundIso,
+  stripLeadingAt,
+  upsertConversationSafe,
+} from "@/lib/meta-ingest";
 import { runAiCloser } from "@/lib/ai-closer";
 import {
   recordAiSpend,
@@ -48,6 +57,7 @@ const MAX_WORKER_BYTES = 1_048_576;
 interface WorkerBody {
   webhookEventId?: string;
   event?: NormalizedMetaEvent;
+  preIngested?: boolean;
 }
 
 interface WebhookProgressPayload {
@@ -95,20 +105,6 @@ function isValidNormalizedEvent(ev: unknown): ev is NormalizedMetaEvent {
   );
 }
 
-function hasRealHandle(event: NormalizedMetaEvent): boolean {
-  const h = event.participantHandle.trim();
-  return Boolean(h && h !== event.participantId);
-}
-
-function normalizeEventInboundIso(timestamp: number): string {
-  if (!Number.isFinite(timestamp) || timestamp <= 0) {
-    return new Date().toISOString();
-  }
-  // Meta sends `entry.time` in seconds (~1e9) and `messaging[].timestamp` in ms (~1e12).
-  const ms = timestamp < 10_000_000_000 ? timestamp * 1000 : timestamp;
-  return new Date(ms).toISOString();
-}
-
 async function markProcessed(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   webhookEventId: string | undefined,
@@ -121,7 +117,10 @@ async function markProcessed(
   if (payloadPatch) {
     update.payload = payloadPatch;
   }
-  await admin.from("webhook_events").update(update).eq("id", webhookEventId);
+  const { error } = await admin.from("webhook_events").update(update).eq("id", webhookEventId);
+  if (error) {
+    console.error("[process-event] failed to mark processed:", error.message);
+  }
 }
 
 async function saveEventProgress(
@@ -139,152 +138,11 @@ async function saveEventProgress(
   }
 }
 
-async function insertMessageIdempotent(
-  admin: ReturnType<typeof createSupabaseAdminClient>,
-  row: {
-    workspace_id: string;
-    conversation_id: string;
-    direction: "inbound" | "outbound";
-    delivery_state: "received" | "draft_pending" | "queued" | "sent" | "failed" | "blocked";
-    body: string;
-    external_message_id?: string | null;
-    is_ai_generated?: boolean;
-    is_echo?: boolean;
-    error_message?: string | null;
-  }
-) {
-  const res = await admin.from("messages").insert({
-    workspace_id: row.workspace_id,
-    conversation_id: row.conversation_id,
-    direction: row.direction,
-    delivery_state: row.delivery_state,
-    body: row.body,
-    external_message_id: row.external_message_id ?? null,
-    is_ai_generated: row.is_ai_generated ?? false,
-    is_echo: row.is_echo ?? false,
-    error_message: row.error_message ?? null,
-  });
-  if (res.error && res.error.code !== "23505") {
-    throw new Error(`Message insert failed: ${res.error.message}`);
-  }
-}
-
-async function upsertConversationSafe(
-  admin: ReturnType<typeof createSupabaseAdminClient>,
-  params: {
-    workspaceId: string;
-    socialAccountId: string;
-    event: NormalizedMetaEvent;
-    eventInboundIso: string;
-    preview: string;
-    playbookId?: string | null;
-    sourcePostId?: string | null;
-    forceAiPaused?: boolean;
-    incrementUnread?: boolean;
-  }
-): Promise<{
-  id: string;
-  aiPaused: boolean;
-  existingPlaybookId: string | null;
-  sourcePostId: string | null;
-  participantHandle: string;
-  lastInboundAt: string;
-}> {
-  const existing = await admin
-    .from("conversations")
-    .select(
-      "id, ai_paused, playbook_id, source_post_id, participant_handle, unread_count, last_inbound_at"
-    )
-    .eq("workspace_id", params.workspaceId)
-    .eq("social_account_id", params.socialAccountId)
-    .eq("participant_external_id", params.event.participantId)
-    .maybeSingle();
-
-  if (existing.error) {
-    throw new Error(`Conversation lookup failed: ${existing.error.message}`);
-  }
-
-  const updateHandle = hasRealHandle(params.event)
-    ? params.event.participantHandle.trim()
-    : undefined;
-
-  if (existing.data) {
-    const storedMs = new Date(existing.data.last_inbound_at).getTime();
-    const eventMs = new Date(params.eventInboundIso).getTime();
-    const nextInboundIso =
-      Number.isFinite(eventMs) && (!Number.isFinite(storedMs) || eventMs > storedMs)
-        ? params.eventInboundIso
-        : existing.data.last_inbound_at;
-
-    const updPayload: Record<string, unknown> = {
-      last_message_preview: params.preview,
-      ...(params.forceAiPaused ? { ai_paused: true } : {}),
-      ...(params.forceAiPaused ? {} : { last_inbound_at: nextInboundIso }),
-      ...(updateHandle ? { participant_handle: updateHandle } : {}),
-      ...(params.playbookId ? { playbook_id: params.playbookId } : {}),
-      ...(params.sourcePostId ? { source_post_id: params.sourcePostId } : {}),
-      ...(params.incrementUnread
-        ? { unread_count: (existing.data.unread_count ?? 0) + 1 }
-        : {}),
-    };
-
-    const upd = await admin
-      .from("conversations")
-      .update(updPayload)
-      .eq("id", existing.data.id)
-      .eq("workspace_id", params.workspaceId);
-
-    if (upd.error) {
-      throw new Error(`Conversation update failed: ${upd.error.message}`);
-    }
-
-    return {
-      id: existing.data.id,
-      aiPaused: params.forceAiPaused ? true : existing.data.ai_paused,
-      existingPlaybookId: existing.data.playbook_id ?? null,
-      sourcePostId: params.sourcePostId ?? existing.data.source_post_id ?? null,
-      participantHandle: updateHandle ?? existing.data.participant_handle,
-      lastInboundAt: params.forceAiPaused
-        ? existing.data.last_inbound_at
-        : nextInboundIso,
-    };
-  }
-
-  const inserted = await admin
-    .from("conversations")
-    .insert({
-      workspace_id: params.workspaceId,
-      social_account_id: params.socialAccountId,
-      playbook_id: params.playbookId ?? null,
-      source_post_id: params.sourcePostId ?? null,
-      participant_external_id: params.event.participantId,
-      participant_handle: updateHandle ?? params.event.participantId,
-      ai_paused: Boolean(params.forceAiPaused),
-      last_inbound_at: params.eventInboundIso,
-      last_message_preview: params.preview,
-      unread_count: params.incrementUnread ? 1 : 0,
-    })
-    .select("id, ai_paused, playbook_id, source_post_id, participant_handle, last_inbound_at")
-    .single();
-
-  if (inserted.error) {
-    if (inserted.error.code === "23505") {
-      return upsertConversationSafe(admin, params);
-    }
-    throw new Error(`Conversation insert failed: ${inserted.error.message}`);
-  }
-
-  return {
-    id: inserted.data.id,
-    aiPaused: inserted.data.ai_paused,
-    existingPlaybookId: inserted.data.playbook_id ?? null,
-    sourcePostId: inserted.data.source_post_id ?? null,
-    participantHandle: inserted.data.participant_handle,
-    lastInboundAt: inserted.data.last_inbound_at,
-  };
-}
-
 export async function POST(request: NextRequest) {
+  const startedAt = performance.now();
+  const timingHeader = () => ({
+    "Server-Timing": `total;dur=${Math.max(0, performance.now() - startedAt).toFixed(1)}`,
+  });
   const currentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY?.trim() ?? "";
   const nextSigningKey = process.env.QSTASH_NEXT_SIGNING_KEY?.trim() ?? "";
   const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
@@ -338,45 +196,79 @@ export async function POST(request: NextRequest) {
   }
 
   const { webhookEventId, event } = body;
+  const preIngested = Boolean(body.preIngested);
   const eventInboundIso = normalizeEventInboundIso(event.timestamp);
   const admin = createSupabaseAdminClient();
 
   let progress: WebhookProgressPayload = { ...event };
+
+  // Parallel #1: Load idempotency row and Instagram account concurrently.
+  const [evRow, acctRes] = await Promise.all([
+    webhookEventId
+      ? admin
+          .from("webhook_events")
+          .select("payload, processed_at")
+          .eq("id", webhookEventId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    admin
+      .from("social_accounts")
+      .select(
+        "id, workspace_id, external_account_id, handle, access_token_enc, is_active"
+      )
+      .eq("channel", "instagram")
+      .eq("external_account_id", event.igAccountId)
+      .eq("is_active", true)
+      .maybeSingle(),
+  ]);
+
+  if (evRow.error || acctRes.error) {
+    return NextResponse.json(
+      { error: "Database error." },
+      { status: 500, headers: timingHeader() }
+    );
+  }
+  if (evRow.data?.processed_at) {
+    return NextResponse.json(
+      { ok: true, action: "already_processed" },
+      { headers: timingHeader() }
+    );
+  }
+  if (webhookEventId && !evRow.data) {
+    // Row was rolled back on a publish timeout; fail safe without sending duplicate DMs.
+    return NextResponse.json(
+      { ok: true, ignored: "event_missing" },
+      { headers: timingHeader() }
+    );
+  }
   if (webhookEventId) {
-    const evRow = await admin
+    // Soft atomic lease via Stage 4 column (gracefully skipped pre-0008).
+    const leaseCutoffIso = new Date(Date.now() - 60_000).toISOString();
+    const leaseRes = await admin
       .from("webhook_events")
-      .select("payload, processed_at")
+      .update({ processing_started_at: new Date().toISOString() })
       .eq("id", webhookEventId)
-      .maybeSingle();
-
-    if (evRow.error) {
-      return NextResponse.json({ error: "Database error." }, { status: 500 });
-    }
-    if (evRow.data?.processed_at) {
-      return NextResponse.json({ ok: true, action: "already_processed" });
-    }
-    if (evRow.data?.payload && typeof evRow.data.payload === "object") {
-      progress = { ...(evRow.data.payload as WebhookProgressPayload) };
+      .is("processed_at", null)
+      .or(`processing_started_at.is.null,processing_started_at.lt.${leaseCutoffIso}`)
+      .select("id");
+    if (!leaseRes.error && (!leaseRes.data || leaseRes.data.length === 0)) {
+      return NextResponse.json(
+        { ok: true, action: "in_flight_duplicate" },
+        { headers: timingHeader() }
+      );
     }
   }
-
-  const acctRes = await admin
-    .from("social_accounts")
-    .select(
-      "id, workspace_id, external_account_id, handle, access_token_enc, is_active"
-    )
-    .eq("channel", "instagram")
-    .eq("external_account_id", event.igAccountId)
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (acctRes.error) {
-    return NextResponse.json({ error: "Database error." }, { status: 500 });
+  if (evRow.data?.payload && typeof evRow.data.payload === "object") {
+    progress = { ...(evRow.data.payload as WebhookProgressPayload) };
   }
+
   const account = acctRes.data;
   if (!account) {
     await markProcessed(admin, webhookEventId);
-    return NextResponse.json({ ignored: "account_not_found" });
+    return NextResponse.json(
+      { ignored: "account_not_found" },
+      { headers: timingHeader() }
+    );
   }
 
   const preview = event.text.slice(0, 200);
@@ -518,8 +410,8 @@ export async function POST(request: NextRequest) {
     if (
       event.isEcho ||
       (event.eventType === "comment" &&
-        event.participantHandle.trim().toLowerCase() ===
-          account.handle.trim().toLowerCase())
+        stripLeadingAt(event.participantHandle).toLowerCase() ===
+          stripLeadingAt(account.handle).toLowerCase())
     ) {
       await markProcessed(admin, webhookEventId);
       return NextResponse.json({ ignored: "self_comment" });
@@ -529,20 +421,32 @@ export async function POST(request: NextRequest) {
     let sourcePostId: string | null = null;
     let boundPlaybookId: string | null = null;
 
-    if (event.mediaId) {
-      const postRes = await admin
-        .from("scheduled_posts")
-        .select("id, playbook_id")
+    // Parallel #2: Load bound scheduled post (if mediaId) and active playbooks concurrently.
+    const [postRes, pbFullRes] = await Promise.all([
+      event.mediaId
+        ? admin
+            .from("scheduled_posts")
+            .select("id, playbook_id")
+            .eq("workspace_id", account.workspace_id)
+            .eq("social_account_id", account.id)
+            .eq("external_media_id", event.mediaId)
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      admin
+        .from("playbooks")
+        .select(
+          "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, target_scope, target_media_id, follow_gate_enabled, follow_gate_message"
+        )
         .eq("workspace_id", account.workspace_id)
         .eq("social_account_id", account.id)
-        .eq("external_media_id", event.mediaId)
-        .limit(1)
-        .maybeSingle();
+        .eq("is_active", true)
+        .order("created_at", { ascending: true }),
+    ]);
 
-      if (postRes.data) {
-        sourcePostId = postRes.data.id;
-        boundPlaybookId = postRes.data.playbook_id;
-      }
+    if (postRes.data) {
+      sourcePostId = postRes.data.id;
+      boundPlaybookId = postRes.data.playbook_id;
     }
 
     let rawPlaybooks: Array<{
@@ -560,16 +464,6 @@ export async function POST(request: NextRequest) {
       follow_gate_enabled?: boolean;
       follow_gate_message?: string | null;
     }> = [];
-
-    const pbFullRes = await admin
-      .from("playbooks")
-      .select(
-        "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, target_scope, target_media_id, follow_gate_enabled, follow_gate_message"
-      )
-      .eq("workspace_id", account.workspace_id)
-      .eq("social_account_id", account.id)
-      .eq("is_active", true)
-      .order("created_at", { ascending: true });
 
     if (pbFullRes.error && isMissingColumnError(pbFullRes.error)) {
       const pbBaseRes = await admin
@@ -629,11 +523,11 @@ export async function POST(request: NextRequest) {
       preview,
       playbookId: matched?.id ?? null,
       sourcePostId,
-      incrementUnread: true,
+      incrementUnread: false,
     });
 
-    const currentExtId = event.externalMessageId || event.commentId;
-    await insertMessageIdempotent(admin, {
+    const currentExtId = getInboundExternalMessageId(event);
+    const inboundInsertRes = await insertMessageIdempotent(admin, {
       workspace_id: account.workspace_id,
       conversation_id: conv.id,
       direction: "inbound",
@@ -643,6 +537,12 @@ export async function POST(request: NextRequest) {
       is_ai_generated: false,
       is_echo: false,
     });
+    if (inboundInsertRes.inserted && !preIngested) {
+      await incrementConversationUnreadAtomic(admin, {
+        conversationId: conv.id,
+        workspaceId: account.workspace_id,
+      });
+    }
 
     // Respect per-contact opt-out / re-opt-in keywords (STOP / START) BEFORE
     // checking paused state so unsubscribed users can always opt back in.
@@ -659,40 +559,40 @@ export async function POST(request: NextRequest) {
       automations_paused?: boolean | null;
     } | null = null;
 
+    // Parallel #3: Look up lead by BOTH conversation_id AND ig_handle concurrently.
     {
-      const leadRes = await admin
-        .from("leads")
-        .select("id, status, automations_paused")
-        .eq("workspace_id", account.workspace_id)
-        .eq("conversation_id", conv.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (leadRes.error && !isMissingColumnError(leadRes.error)) {
-        return NextResponse.json(
-          { error: "Failed to verify contact automation status." },
-          { status: 500 }
-        );
-      }
-
-      if (!leadRes.error && leadRes.data) {
-        existingLeadRow = leadRes.data;
-      } else if (normalizedContactHandle) {
-        const byHandleRes = await admin
+      const [leadByConvRes, leadByHandleRes] = await Promise.all([
+        admin
           .from("leads")
           .select("id, status, automations_paused")
           .eq("workspace_id", account.workspace_id)
-          .eq("ig_handle", normalizedContactHandle)
-          .maybeSingle();
-        if (byHandleRes.error && !isMissingColumnError(byHandleRes.error)) {
-          return NextResponse.json(
-            { error: "Failed to verify contact automation status." },
-            { status: 500 }
-          );
-        }
-        if (!byHandleRes.error && byHandleRes.data) {
-          existingLeadRow = byHandleRes.data;
-        }
+          .eq("conversation_id", conv.id)
+          .limit(1)
+          .maybeSingle(),
+        normalizedContactHandle
+          ? admin
+              .from("leads")
+              .select("id, status, automations_paused")
+              .eq("workspace_id", account.workspace_id)
+              .eq("ig_handle", normalizedContactHandle)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+
+      if (
+        (leadByConvRes.error && !isMissingColumnError(leadByConvRes.error)) ||
+        (leadByHandleRes.error && !isMissingColumnError(leadByHandleRes.error))
+      ) {
+        return NextResponse.json(
+          { error: "Failed to verify contact automation status." },
+          { status: 500, headers: timingHeader() }
+        );
+      }
+
+      if (!leadByConvRes.error && leadByConvRes.data) {
+        existingLeadRow = leadByConvRes.data;
+      } else if (!leadByHandleRes.error && leadByHandleRes.data) {
+        existingLeadRow = leadByHandleRes.data;
       }
     }
 
@@ -867,23 +767,31 @@ export async function POST(request: NextRequest) {
         ? playbooks.find((p) => p.id === conv.existingPlaybookId) ?? null
         : null);
 
-    const historyRes =
+    // Parallel #4: Fetch conversation history and workspace AI config concurrently on inbound DMs.
+    const [historyRes, wsRes] =
       event.eventType === "dm_inbound" && activePlaybook
-        ? await admin
-            .from("messages")
-            .select("direction, body, external_message_id")
-            .eq("workspace_id", account.workspace_id)
-            .eq("conversation_id", conv.id)
-            .in("delivery_state", ["received", "sent"])
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .limit(12)
-        : { data: null, error: null };
+        ? await Promise.all([
+            admin
+              .from("messages")
+              .select("direction, body, external_message_id")
+              .eq("workspace_id", account.workspace_id)
+              .eq("conversation_id", conv.id)
+              .in("delivery_state", ["received", "sent"])
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: false })
+              .limit(12),
+            admin
+              .from("workspaces")
+              .select("byo_llm_provider, byo_llm_key_enc")
+              .eq("id", account.workspace_id)
+              .maybeSingle(),
+          ])
+        : [{ data: null, error: null }, { data: null, error: null }];
 
     if (historyRes.error) {
       return NextResponse.json(
         { error: "Failed to load conversation history." },
-        { status: 500 }
+        { status: 500, headers: timingHeader() }
       );
     }
 
@@ -899,24 +807,21 @@ export async function POST(request: NextRequest) {
 
     if (!activePlaybook || conv.aiPaused) {
       await markProcessed(admin, webhookEventId);
-      return NextResponse.json({
-        ok: true,
-        action: conv.aiPaused ? "paused" : "no_playbook",
-      });
+      return NextResponse.json(
+        {
+          ok: true,
+          action: conv.aiPaused ? "paused" : "no_playbook",
+        },
+        { headers: timingHeader() }
+      );
     }
 
     // ── Phase 3 Branch: AI Closer on Follow-Up DMs ────────────────────────────
     if (isAiFollowUp) {
-      const wsRes = await admin
-        .from("workspaces")
-        .select("byo_llm_provider, byo_llm_key_enc")
-        .eq("id", account.workspace_id)
-        .maybeSingle();
-
       if (wsRes.error) {
         return NextResponse.json(
           { error: "Failed to verify workspace AI configuration." },
-          { status: 500 }
+          { status: 500, headers: timingHeader() }
         );
       }
 
@@ -1167,36 +1072,69 @@ export async function POST(request: NextRequest) {
         await saveEventProgress(admin, webhookEventId, progress);
       }
 
+      const aiPlaceholderExtId = `ai:${event.externalEventId}`;
       try {
         if (!progress.dm_sent) {
+          // Insert queued placeholder BEFORE calling Meta so fast 1s dm_echo webhooks
+          // match Check C and never falsely pause AI.
+          const placeholderRes = await insertMessageIdempotent(admin, {
+            workspace_id: account.workspace_id,
+            conversation_id: conv.id,
+            direction: "outbound",
+            delivery_state: "queued",
+            body: safeAiText,
+            external_message_id: aiPlaceholderExtId,
+            is_ai_generated: true,
+          });
           const dmRes = await sendInstagramDirectMessage({
             igAccountId: account.external_account_id,
             recipientId: event.participantId,
             text: safeAiText,
             accessToken,
           });
-          await recordMetaUsageTelemetry(admin, {
-            accountId: account.id,
-            workspaceId: account.workspace_id,
-            usage: dmRes.usage,
-          });
           progress.dm_sent = true;
           progress.dm_message_id = dmRes.messageId;
-          await saveEventProgress(admin, webhookEventId, progress);
+          await Promise.allSettled([
+            recordMetaUsageTelemetry(admin, {
+              accountId: account.id,
+              workspaceId: account.workspace_id,
+              usage: dmRes.usage,
+            }),
+            saveEventProgress(admin, webhookEventId, progress),
+            placeholderRes.id
+              ? admin
+                  .from("messages")
+                  .update({
+                    delivery_state: "sent",
+                    external_message_id: dmRes.messageId ?? aiPlaceholderExtId,
+                  })
+                  .eq("id", placeholderRes.id)
+              : admin
+                  .from("messages")
+                  .update({
+                    delivery_state: "sent",
+                    external_message_id: dmRes.messageId ?? aiPlaceholderExtId,
+                  })
+                  .eq("conversation_id", conv.id)
+                  .eq("external_message_id", aiPlaceholderExtId),
+          ]);
+        } else {
+          await insertMessageIdempotent(admin, {
+            workspace_id: account.workspace_id,
+            conversation_id: conv.id,
+            direction: "outbound",
+            delivery_state: "sent",
+            body: safeAiText,
+            external_message_id: progress.dm_message_id ?? aiPlaceholderExtId,
+            is_ai_generated: true,
+          });
         }
 
-        await insertMessageIdempotent(admin, {
-          workspace_id: account.workspace_id,
-          conversation_id: conv.id,
-          direction: "outbound",
-          delivery_state: "sent",
-          body: safeAiText,
-          external_message_id: progress.dm_message_id ?? `ai:${event.externalEventId}`,
-          is_ai_generated: true,
-        });
-
         await markProcessed(admin, webhookEventId, progress);
-        return NextResponse.json({ ok: true, action: "ai_replied" });
+        return NextResponse.json(
+          { ok: true, action: "ai_replied" },
+          { headers: timingHeader() }
+        );
       } catch (err) {
         await handleMetaComplianceError(admin, {
           workspaceId: account.workspace_id,
@@ -1207,7 +1145,7 @@ export async function POST(request: NextRequest) {
         if (err instanceof MetaApiError && err.isRetryable) {
           return NextResponse.json(
             { error: "Retryable Meta API failure." },
-            { status: 500 }
+            { status: 500, headers: timingHeader() }
           );
         }
         if (progress.daily_slot_claimed && !progress.dm_sent) {
@@ -1218,12 +1156,18 @@ export async function POST(request: NextRequest) {
         }
         const errMsg =
           err instanceof Error ? err.message.slice(0, 240) : "Permanent Meta API failure";
+        await admin
+          .from("messages")
+          .update({ delivery_state: "failed", error_message: errMsg })
+          .eq("conversation_id", conv.id)
+          .eq("external_message_id", aiPlaceholderExtId);
         await insertMessageIdempotent(admin, {
           workspace_id: account.workspace_id,
           conversation_id: conv.id,
           direction: "outbound",
           delivery_state: "failed",
           body: safeAiText,
+          external_message_id: aiPlaceholderExtId,
           is_ai_generated: true,
           error_message: errMsg,
         });
@@ -1466,7 +1410,20 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      const openingPlaceholderExtId = `sent:${event.externalEventId}`;
       if (!progress.dm_sent) {
+        // Insert queued placeholder BEFORE calling Meta so fast 1s dm_echo webhooks
+        // match Check C and never falsely pause AI.
+        const placeholderRes = await insertMessageIdempotent(admin, {
+          workspace_id: account.workspace_id,
+          conversation_id: conv.id,
+          direction: "outbound",
+          delivery_state: "queued",
+          body: openingDm,
+          external_message_id: openingPlaceholderExtId,
+          is_ai_generated: false,
+        });
+
         let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
         if (event.eventType === "comment" && event.commentId) {
           try {
@@ -1479,12 +1436,22 @@ export async function POST(request: NextRequest) {
           } catch (privateReplyErr) {
             if (privateReplyErr instanceof MetaApiError) {
               if (privateReplyErr.classification.category === "already_replied") {
+                if (placeholderRes.id) {
+                  await admin
+                    .from("messages")
+                    .delete()
+                    .eq("id", placeholderRes.id)
+                    .eq("delivery_state", "queued");
+                }
                 await releaseAccountDmBudget(admin, account.id, {
                   hourlyResetAt: progress.hourly_reset_at,
                   dailyResetAt: progress.daily_reset_at,
                 });
                 await markProcessed(admin, webhookEventId, progress);
-                return NextResponse.json({ ok: true, action: "already_private_replied" });
+                return NextResponse.json(
+                  { ok: true, action: "already_private_replied" },
+                  { headers: timingHeader() }
+                );
               }
               if (
                 privateReplyErr.classification.tripCircuitBreaker ||
@@ -1528,28 +1495,49 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        await recordMetaUsageTelemetry(admin, {
-          accountId: account.id,
-          workspaceId: account.workspace_id,
-          usage: dmRes.usage,
-        });
         progress.dm_sent = true;
         progress.dm_message_id = dmRes.messageId;
-        await saveEventProgress(admin, webhookEventId, progress);
+        await Promise.allSettled([
+          recordMetaUsageTelemetry(admin, {
+            accountId: account.id,
+            workspaceId: account.workspace_id,
+            usage: dmRes.usage,
+          }),
+          saveEventProgress(admin, webhookEventId, progress),
+          placeholderRes.id
+            ? admin
+                .from("messages")
+                .update({
+                  delivery_state: "sent",
+                  external_message_id: dmRes.messageId ?? openingPlaceholderExtId,
+                })
+                .eq("id", placeholderRes.id)
+            : admin
+                .from("messages")
+                .update({
+                  delivery_state: "sent",
+                  external_message_id: dmRes.messageId ?? openingPlaceholderExtId,
+                })
+                .eq("conversation_id", conv.id)
+                .eq("external_message_id", openingPlaceholderExtId),
+        ]);
+      } else {
+        await insertMessageIdempotent(admin, {
+          workspace_id: account.workspace_id,
+          conversation_id: conv.id,
+          direction: "outbound",
+          delivery_state: "sent",
+          body: openingDm,
+          external_message_id: progress.dm_message_id ?? openingPlaceholderExtId,
+          is_ai_generated: false,
+        });
       }
 
-      await insertMessageIdempotent(admin, {
-        workspace_id: account.workspace_id,
-        conversation_id: conv.id,
-        direction: "outbound",
-        delivery_state: "sent",
-        body: openingDm,
-        external_message_id: progress.dm_message_id ?? `sent:${event.externalEventId}`,
-        is_ai_generated: false,
-      });
-
       await markProcessed(admin, webhookEventId, progress);
-      return NextResponse.json({ ok: true, action: "replied" });
+      return NextResponse.json(
+        { ok: true, action: "replied" },
+        { headers: timingHeader() }
+      );
     } catch (err) {
       await handleMetaComplianceError(admin, {
         workspaceId: account.workspace_id,
@@ -1560,7 +1548,7 @@ export async function POST(request: NextRequest) {
       if (err instanceof MetaApiError && err.isRetryable) {
         return NextResponse.json(
           { error: "Retryable Meta API failure." },
-          { status: 500 }
+          { status: 500, headers: timingHeader() }
         );
       }
       if (progress.daily_slot_claimed && !progress.dm_sent) {
@@ -1572,12 +1560,18 @@ export async function POST(request: NextRequest) {
 
       const errMsg =
         err instanceof Error ? err.message.slice(0, 240) : "Permanent Meta API failure";
+      await admin
+        .from("messages")
+        .update({ delivery_state: "failed", error_message: errMsg })
+        .eq("conversation_id", conv.id)
+        .eq("external_message_id", `sent:${event.externalEventId}`);
       await insertMessageIdempotent(admin, {
         workspace_id: account.workspace_id,
         conversation_id: conv.id,
         direction: "outbound",
         delivery_state: "failed",
         body: openingDm,
+        external_message_id: `sent:${event.externalEventId}`,
         error_message: errMsg,
       });
       await admin.from("audit_logs").insert({

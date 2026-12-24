@@ -383,20 +383,20 @@ export function computeComplianceDelaySeconds(params: {
       min + Math.floor(Math.random() * Math.max(1, maxExclusive - min)));
 
   if (params.eventType === "dm_echo") {
-    return 2;
+    return 1;
   }
 
   let delay: number;
   switch (params.eventType) {
     case "dm_inbound":
-      delay = rng(2, 7);
+      delay = rng(1, 4);
       break;
     case "story_reply":
-      delay = rng(3, 10);
+      delay = rng(2, 6);
       break;
     case "comment":
     default:
-      delay = rng(5, 17);
+      delay = rng(3, 10);
       break;
   }
 

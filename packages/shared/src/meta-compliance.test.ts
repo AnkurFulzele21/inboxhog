@@ -184,10 +184,17 @@ describe("computeComplianceDelaySeconds", () => {
         metaUsagePct: 99,
         randomInt: fixed,
       })
-    ).toBe(2);
+    ).toBe(1);
     expect(
       computeComplianceDelaySeconds({
         eventType: "dm_inbound",
+        metaUsagePct: 20,
+        randomInt: fixed,
+      })
+    ).toBe(1);
+    expect(
+      computeComplianceDelaySeconds({
+        eventType: "story_reply",
         metaUsagePct: 20,
         randomInt: fixed,
       })
@@ -198,13 +205,13 @@ describe("computeComplianceDelaySeconds", () => {
         metaUsagePct: 80,
         randomInt: fixed,
       })
-    ).toBe(17);
+    ).toBe(15);
     expect(
       computeComplianceDelaySeconds({
         eventType: "comment",
         metaUsagePct: 95,
         randomInt: fixed,
       })
-    ).toBe(35);
+    ).toBe(33);
   });
 });
