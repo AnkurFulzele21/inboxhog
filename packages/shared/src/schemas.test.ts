@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AiCloserOutputSchema,
   PlaybookInputSchema,
+  ReelPublishOptionsSchema,
   validateApprovedLinks,
 } from "./schemas.js";
 
@@ -114,5 +115,31 @@ describe("AiCloserOutputSchema", () => {
       expect(parsed.data.extractedEmail).toBeNull();
       expect(parsed.data.extractedName).toBeNull();
     }
+  });
+});
+
+describe("ReelPublishOptionsSchema", () => {
+  it("strips @ from collaborators, enforces max 3, and validates thumbOffsetMs", () => {
+    const ok = ReelPublishOptionsSchema.safeParse({
+      shareToFeed: false,
+      thumbOffsetMs: 2500,
+      audioName: "Studio Beats",
+      collaborators: ["@ankur_mp4", "gaj8_geek"],
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.collaborators).toEqual(["ankur_mp4", "gaj8_geek"]);
+      expect(ok.data.shareToFeed).toBe(false);
+    }
+
+    const tooMany = ReelPublishOptionsSchema.safeParse({
+      collaborators: ["a", "b", "c", "d"],
+    });
+    expect(tooMany.success).toBe(false);
+
+    const badHandle = ReelPublishOptionsSchema.safeParse({
+      collaborators: ["bad handle!"],
+    });
+    expect(badHandle.success).toBe(false);
   });
 });

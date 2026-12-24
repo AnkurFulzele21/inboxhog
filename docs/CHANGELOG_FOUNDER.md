@@ -4,6 +4,16 @@ A simple log of every change made to InboxHog so you can track what was built, w
 
 ---
 
+## 2026-12-24 · Reel Scheduler v2 — Local Timezone, Edit/Reschedule/Delete & Instagram-Native Options (`PASS`)
+- **What changed:**
+  - **100% Local Timezone:** Replaced every UTC calendar day, label, and input with the user's real browser timezone (e.g., `Asia/Kolkata · GMT+5:30`), added quick presets (`+15m`, `+1h`, `Today 8 PM`, `Tomorrow 10 AM`), blocked scheduling past timestamps, and disabled `+` on past calendar days.
+  - **Full Edit / Reschedule / Post Now / Delete:** Added `PATCH /api/reels/schedule/[id]` (safe publish-new-before-cancel-old QStash rescheduling + status-guarded anti-double-publish + `Post now` / `Retry now`), upgraded `DELETE /api/reels/schedule` (cancels QStash job, cleans up R2 video + cover, allows deleting failed/published/stuck rows), and added `containerId` + `upstash-message-id` stale-job guards in `publish-reel`.
+  - **Instagram-Native Reel Composer (`ReelComposerDrawer.tsx`):** Upgraded to a 2-column studio with live 9:16 video preview, cover frame scrubber (`thumb_offset`), custom JPG/PNG cover upload (`cover_url`), `Share to Feed` toggle, up to 3 `@collaborators` chips, custom `audio_name`, caption `/2200` + hashtag `/30` counters, and live R2 cleanup for both video and cover after publish.
+  - **Migration `0009_reel_scheduler_options.sql`:** Adds `scheduled_posts.publish_options`, `scheduled_posts.cover_object_key`, and unique subscription binding index `idx_subscriptions_provider_ext_sub` (safe pre-`0009` fallback warns via `migrationRequired: true` until run in Supabase SQL Editor).
+  - **Security & QA Audit #22 (`PASS`):** All `2` HIGH, `7` MEDIUM, and `5` LOW findings fixed and verified (`16/16` test files, `97/97` tests, `202` files SAST `0` violations, `72/72` routes built).
+
+---
+
 ## 2026-12-24 · Sprint A Complete — Razorpay Subscriptions, KYC Legal Pages, AI Failover & QStash Token-Refresh Cron (`PASS`)
 - **What changed:**
   - **KYC Legal Pages:** Added `/refund` (Refund, Cancellation & Instant Digital Delivery Policy) and `/contact` (Buildkar Media / Ankur Fulzele, Grievance Officer, support SLA & email); updated `/terms` (both Dodo & Razorpay + `/privacy` + India governing law) and linked all legal pages in `EditorialFooter`.

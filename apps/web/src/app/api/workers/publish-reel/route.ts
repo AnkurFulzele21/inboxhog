@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decryptSecret, verifyQstashSignature } from "@inboxhog/shared";
+import {
+  decryptSecret,
+  isWorkspaceMediaKey,
+  ReelPublishOptionsSchema,
+  verifyQstashSignature,
+} from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl, publishQstashJob } from "@/lib/qstash";
 import { deleteR2Object, getPublicMediaUrl } from "@/lib/r2";
@@ -22,6 +27,29 @@ interface PublishReelBody {
   postId?: string;
   stage?: "create" | "poll";
   attempt?: number;
+  containerId?: string;
+}
+
+async function deleteReelR2Assets(params: {
+  workspaceId: string;
+  mediaObjectKey: string | null | undefined;
+  coverObjectKey: string | null | undefined;
+}): Promise<boolean> {
+  let mediaDeleted = false;
+  if (
+    params.mediaObjectKey &&
+    isWorkspaceMediaKey(params.mediaObjectKey, params.workspaceId)
+  ) {
+    const delRes = await deleteR2Object(params.mediaObjectKey);
+    mediaDeleted = delRes.ok;
+  }
+  if (
+    params.coverObjectKey &&
+    isWorkspaceMediaKey(params.coverObjectKey, params.workspaceId)
+  ) {
+    await deleteR2Object(params.coverObjectKey).catch(() => undefined);
+  }
+  return mediaDeleted;
 }
 
 async function markPostFailed(
@@ -133,21 +161,75 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
-  const postRes = await admin
+  const fullPostRes = await admin
     .from("scheduled_posts")
     .select(
-      "id, workspace_id, social_account_id, media_object_key, caption, status, container_id, external_media_id"
+      "id, workspace_id, social_account_id, media_object_key, cover_object_key, publish_options, qstash_message_id, caption, status, container_id, external_media_id"
     )
     .eq("id", postId)
     .maybeSingle();
 
-  if (postRes.error) {
+  let post: {
+    id: string;
+    workspace_id: string;
+    social_account_id: string;
+    media_object_key: string;
+    cover_object_key?: string | null;
+    publish_options?: unknown;
+    qstash_message_id?: string | null;
+    caption: string | null;
+    status: string;
+    container_id: string | null;
+    external_media_id: string | null;
+  } | null = null;
+
+  if (
+    fullPostRes.error &&
+    (fullPostRes.error.code === "42703" || fullPostRes.error.code === "PGRST204")
+  ) {
+    const basePostRes = await admin
+      .from("scheduled_posts")
+      .select(
+        "id, workspace_id, social_account_id, media_object_key, qstash_message_id, caption, status, container_id, external_media_id"
+      )
+      .eq("id", postId)
+      .maybeSingle();
+    if (basePostRes.error) {
+      return NextResponse.json({ error: "Database error." }, { status: 500 });
+    }
+    post = basePostRes.data;
+  } else if (fullPostRes.error) {
     return NextResponse.json({ error: "Database error." }, { status: 500 });
+  } else {
+    post = fullPostRes.data;
   }
-  const post = postRes.data;
+
   if (!post || post.status === "published" || post.status === "failed") {
     return NextResponse.json({ ok: true, action: "noop" });
   }
+
+  const expectedContainerId =
+    typeof body.containerId === "string" && body.containerId.trim()
+      ? body.containerId.trim()
+      : null;
+
+  // Guard against stale QStash jobs firing after a user rescheduled/edited this Reel.
+  const incomingQstashMsgId = request.headers.get("upstash-message-id")?.trim();
+  if (
+    stage === "create" &&
+    incomingQstashMsgId &&
+    post.qstash_message_id &&
+    incomingQstashMsgId !== post.qstash_message_id
+  ) {
+    return NextResponse.json({ ok: true, action: "stale_rescheduled_job" });
+  }
+  if (stage === "poll" && expectedContainerId && post.container_id !== expectedContainerId) {
+    return NextResponse.json({ ok: true, action: "stale_poll_job" });
+  }
+
+  const parsedOpts = ReelPublishOptionsSchema.safeParse(post.publish_options ?? {});
+  const opts = parsedOpts.success ? parsedOpts.data : undefined;
+  const coverKey = post.cover_object_key ?? opts?.coverObjectKey ?? null;
 
   const acctRes = await admin
     .from("social_accounts")
@@ -210,13 +292,25 @@ export async function POST(request: NextRequest) {
       3600,
       Math.max(60, Math.ceil((breakerUntilMs - Date.now()) / 1000))
     );
-    await publishQstashJob({
+    const cbJob = await publishQstashJob({
       path: "/api/workers/publish-reel",
-      body: { postId: post.id, stage, attempt },
+      body: {
+        postId: post.id,
+        stage,
+        attempt,
+        ...(expectedContainerId ? { containerId: expectedContainerId } : {}),
+      },
       delaySeconds: retryDelaySec,
       deduplicationId: `reel-${post.id}-cb-${Math.floor(Date.now() / 60_000)}`,
       fallbackOrigin: getCanonicalAppUrl(request.nextUrl.origin),
     });
+    if (stage === "create") {
+      await admin
+        .from("scheduled_posts")
+        .update({ qstash_message_id: cbJob.messageId })
+        .eq("id", post.id)
+        .eq("workspace_id", post.workspace_id);
+    }
     return NextResponse.json({ ok: true, action: "delayed_by_circuit_breaker" });
   }
 
@@ -259,6 +353,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, action: "missing_media_url" });
       }
 
+      const coverUrl =
+        coverKey && isWorkspaceMediaKey(coverKey, post.workspace_id)
+          ? (getPublicMediaUrl(coverKey) ?? undefined)
+          : undefined;
+
       let containerId: string;
       try {
         const created = await createInstagramReelContainer({
@@ -266,6 +365,11 @@ export async function POST(request: NextRequest) {
           videoUrl,
           caption: post.caption ?? "",
           accessToken,
+          shareToFeed: opts?.shareToFeed,
+          thumbOffsetMs: opts?.thumbOffsetMs,
+          coverUrl,
+          audioName: opts?.audioName,
+          collaborators: opts?.collaborators,
         });
         await recordMetaUsageTelemetry(admin, {
           accountId: acctData.id,
@@ -301,9 +405,9 @@ export async function POST(request: NextRequest) {
       try {
         await publishQstashJob({
           path: "/api/workers/publish-reel",
-          body: { postId: post.id, stage: "poll", attempt: 0 },
+          body: { postId: post.id, stage: "poll", attempt: 0, containerId },
           delaySeconds: POLL_DELAYS_SECONDS[0],
-          deduplicationId: `reel-${post.id}-poll-0`,
+          deduplicationId: `reel-${post.id}-${containerId}-poll-0`,
           fallbackOrigin: getCanonicalAppUrl(request.nextUrl.origin),
         });
       } catch {
@@ -319,6 +423,9 @@ export async function POST(request: NextRequest) {
     // ── Stage 2: Poll container status and publish when FINISHED ──────────────
     const containerId = post.container_id;
     if (!containerId) {
+      if (post.status === "scheduled" || post.status === "draft") {
+        return NextResponse.json({ ok: true, action: "stale_poll_job" });
+      }
       await markPostFailed(admin, {
         postId: post.id,
         workspaceId: post.workspace_id,
@@ -347,6 +454,9 @@ export async function POST(request: NextRequest) {
         })
         .eq("id", post.id);
       const delRes = await deleteR2Object(post.media_object_key);
+      if (post.cover_object_key && isWorkspaceMediaKey(post.cover_object_key, post.workspace_id)) {
+        await deleteR2Object(post.cover_object_key).catch(() => undefined);
+      }
       return NextResponse.json({
         ok: true,
         action: "already_published",
@@ -419,7 +529,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const delRes = await deleteR2Object(post.media_object_key);
+      const mediaDeleted = await deleteReelR2Assets({
+        workspaceId: post.workspace_id,
+        mediaObjectKey: post.media_object_key,
+        coverObjectKey: coverKey,
+      });
 
       await admin.from("audit_logs").insert({
         workspace_id: post.workspace_id,
@@ -428,7 +542,7 @@ export async function POST(request: NextRequest) {
         resource_id: post.id,
         metadata: {
           external_media_id: published.mediaId,
-          media_deleted: delRes.ok,
+          media_deleted: mediaDeleted,
         },
       });
 
@@ -436,7 +550,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         action: "published",
         externalMediaId: published.mediaId,
-        mediaDeleted: delRes.ok,
+        mediaDeleted,
       });
     }
 
@@ -462,9 +576,9 @@ export async function POST(request: NextRequest) {
     try {
       await publishQstashJob({
         path: "/api/workers/publish-reel",
-        body: { postId: post.id, stage: "poll", attempt: nextAttempt },
+        body: { postId: post.id, stage: "poll", attempt: nextAttempt, containerId },
         delaySeconds: POLL_DELAYS_SECONDS[nextAttempt],
-        deduplicationId: `reel-${post.id}-poll-${nextAttempt}`,
+        deduplicationId: `reel-${post.id}-${containerId}-poll-${nextAttempt}`,
         fallbackOrigin: getCanonicalAppUrl(request.nextUrl.origin),
       });
     } catch {

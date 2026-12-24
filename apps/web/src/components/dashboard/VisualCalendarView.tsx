@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CaretLeft,
   CaretRight,
+  PaperPlaneTilt,
+  PencilSimple,
   Plus,
+  Trash,
   X,
 } from "@phosphor-icons/react";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -13,29 +16,24 @@ import type { StudioPlaybook, StudioPost } from "./SchedulePlaybookStudio";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-const UTC_TIME_ONLY = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-const UTC_MONTH_YEAR = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  month: "long",
-  year: "numeric",
-});
-
-const UTC_SHORT_DATE = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  month: "short",
-  day: "numeric",
-});
-
-function dayKeyUtc(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
+function dayKeyLocal(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function getLocalTzLabel(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZoneName: "shortOffset",
+    }).formatToParts(new Date());
+    const offset = parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+    return offset ? `${tz} (${offset})` : tz;
+  } catch {
+    return "Local time";
+  }
 }
 
 function statusStyle(status: string): {
@@ -52,8 +50,8 @@ function statusStyle(status: string): {
       };
     case "failed":
       return {
-        dot: "bg-red-500",
-        pill: "border-red-200 bg-red-50 text-red-800 hover:bg-red-100",
+        dot: "bg-[#0B0D12]",
+        pill: "border-[#D0D5DD] bg-[#F2F4F7] text-[#0B0D12] hover:bg-[#E4E7EC]",
         label: "Failed",
       };
     case "publishing":
@@ -75,28 +73,74 @@ export function VisualCalendarView({
   posts,
   playbooks,
   onSelectDate,
+  onEditPost,
+  onPostNow,
+  onDeletePost,
 }: {
   posts: StudioPost[];
   playbooks: StudioPlaybook[];
-  onSelectDate: (isoDate: string) => void;
+  onSelectDate: (localDayKey: string) => void;
+  onEditPost: (post: StudioPost) => void;
+  onPostNow: (post: StudioPost) => Promise<void>;
+  onDeletePost: (post: StudioPost) => Promise<boolean>;
 }) {
+  const [mounted, setMounted] = useState(false);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [cursor, setCursor] = useState<Date>(() => {
     const now = new Date();
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   });
-  const [activePost, setActivePost] = useState<StudioPost | null>(null);
+  const [tzLabel, setTzLabel] = useState("Local time");
+  const [activePostId, setActivePostId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<"now" | "delete" | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    setTzLabel(getLocalTzLabel());
+    const now = new Date();
+    setCursor(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  }, []);
+
+  const activePost = useMemo(
+    () => (activePostId ? posts.find((p) => p.id === activePostId) ?? null : null),
+    [posts, activePostId]
+  );
 
   useEffect(() => {
     if (!activePost) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActivePost(null);
+      if (e.key === "Escape") setActivePostId(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activePost]);
 
-  const todayKey = useMemo(() => dayKeyUtc(new Date()), []);
+  const timeFmt = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    []
+  );
+  const monthYearFmt = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        month: "long",
+        year: "numeric",
+      }),
+    []
+  );
+  const shortDateFmt = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+      }),
+    []
+  );
+
+  const todayKey = useMemo(() => (mounted ? dayKeyLocal(new Date()) : ""), [mounted]);
   const playbookMap = useMemo(
     () => new Map(playbooks.map((p) => [p.id, p])),
     [playbooks]
@@ -104,10 +148,11 @@ export function VisualCalendarView({
 
   const postsByDay = useMemo(() => {
     const map = new Map<string, StudioPost[]>();
+    if (!mounted) return map;
     for (const post of posts) {
       const d = new Date(post.scheduled_for);
       if (Number.isNaN(d.getTime())) continue;
-      const key = dayKeyUtc(d);
+      const key = dayKeyLocal(d);
       const list = map.get(key) ?? [];
       list.push(post);
       map.set(key, list);
@@ -119,54 +164,68 @@ export function VisualCalendarView({
       );
     }
     return map;
-  }, [posts]);
+  }, [posts, mounted]);
 
   const cells = useMemo(() => {
     if (viewMode === "week") {
-      const start = new Date(cursor);
-      start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+      const start = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+      start.setDate(start.getDate() - start.getDay());
       return Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(start);
-        d.setUTCDate(start.getUTCDate() + i);
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
         return { date: d, inCurrentMonth: true };
       });
     }
 
-    const firstOfMonth = new Date(
-      Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), 1)
+    const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    const gridStart = new Date(
+      firstOfMonth.getFullYear(),
+      firstOfMonth.getMonth(),
+      1 - firstOfMonth.getDay()
     );
-    const gridStart = new Date(firstOfMonth);
-    gridStart.setUTCDate(1 - firstOfMonth.getUTCDay());
 
     return Array.from({ length: 42 }, (_, i) => {
-      const d = new Date(gridStart);
-      d.setUTCDate(gridStart.getUTCDate() + i);
+      const d = new Date(
+        gridStart.getFullYear(),
+        gridStart.getMonth(),
+        gridStart.getDate() + i
+      );
       return {
         date: d,
-        inCurrentMonth: d.getUTCMonth() === cursor.getUTCMonth(),
+        inCurrentMonth: d.getMonth() === cursor.getMonth(),
       };
     });
   }, [cursor, viewMode]);
 
   const shiftPeriod = (dir: -1 | 1) => {
-    const next = new Date(cursor);
+    const next = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
     if (viewMode === "week") {
-      next.setUTCDate(next.getUTCDate() + dir * 7);
+      next.setDate(next.getDate() + dir * 7);
     } else {
-      next.setUTCMonth(next.getUTCMonth() + dir);
+      next.setMonth(next.getMonth() + dir);
     }
     setCursor(next);
   };
 
   const resetToday = () => {
     const now = new Date();
-    setCursor(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+    setCursor(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
   };
 
   const headerTitle =
     viewMode === "month"
-      ? UTC_MONTH_YEAR.format(cursor)
-      : `Week of ${UTC_SHORT_DATE.format(cells[0].date)} – ${UTC_SHORT_DATE.format(cells[6].date)}`;
+      ? monthYearFmt.format(cursor)
+      : `Week of ${shortDateFmt.format(cells[0].date)} – ${shortDateFmt.format(cells[6].date)}`;
+
+  const canEdit =
+    activePost &&
+    (activePost.status === "scheduled" ||
+      activePost.status === "draft" ||
+      activePost.status === "failed");
+
+  const activeOpts =
+    activePost?.publish_options && typeof activePost.publish_options === "object"
+      ? activePost.publish_options
+      : null;
 
   return (
     <div className="space-y-4">
@@ -208,8 +267,11 @@ export function VisualCalendarView({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-[#667085] sm:inline">
-              Times shown in UTC
+            <span
+              suppressHydrationWarning
+              className="hidden font-mono text-[11px] text-[#667085] sm:inline"
+            >
+              {tzLabel}
             </span>
             <div className="inline-flex rounded-full border border-[#E4E7EC] bg-[#F2F4F7] p-0.5 text-xs font-semibold">
               <button
@@ -257,9 +319,10 @@ export function VisualCalendarView({
         {/* Grid Cells */}
         <div className="grid grid-cols-7 divide-x divide-y divide-[#F2F4F7]">
           {cells.map(({ date, inCurrentMonth }) => {
-            const key = dayKeyUtc(date);
+            const key = dayKeyLocal(date);
             const dayPosts = postsByDay.get(key) ?? [];
-            const isToday = key === todayKey;
+            const isToday = Boolean(todayKey) && key === todayKey;
+            const isPastDay = Boolean(todayKey) && key < todayKey;
 
             return (
               <div
@@ -282,17 +345,19 @@ export function VisualCalendarView({
                           : "text-[#98A2B3]"
                     )}
                   >
-                    {date.getUTCDate()}
+                    {date.getDate()}
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectDate(key)}
-                    aria-label={`Schedule Reel on ${key}`}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#667085] opacity-100 transition-all hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                  >
-                    <Plus className="h-3.5 w-3.5" weight="bold" />
-                  </button>
+                  {!isPastDay && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectDate(key)}
+                      aria-label={`Schedule Reel on ${key}`}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#667085] opacity-100 transition-all hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                    >
+                      <Plus className="h-3.5 w-3.5" weight="bold" />
+                    </button>
+                  )}
                 </div>
 
                 <div className="mt-1.5 space-y-1">
@@ -301,13 +366,15 @@ export function VisualCalendarView({
                     const pb = post.playbook_id
                       ? playbookMap.get(post.playbook_id)
                       : undefined;
-                    const tLabel = UTC_TIME_ONLY.format(new Date(post.scheduled_for));
+                    const tLabel = mounted
+                      ? timeFmt.format(new Date(post.scheduled_for))
+                      : "--:--";
 
                     return (
                       <button
                         key={post.id}
                         type="button"
-                        onClick={() => setActivePost(post)}
+                        onClick={() => setActivePostId(post.id)}
                         className={cn(
                           "w-full rounded-lg border px-1.5 py-1 text-left transition-colors",
                           st.pill
@@ -315,7 +382,10 @@ export function VisualCalendarView({
                       >
                         <div className="flex items-center gap-1">
                           <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", st.dot)} />
-                          <span className="truncate text-[10px] font-semibold tabular-nums">
+                          <span
+                            suppressHydrationWarning
+                            className="truncate text-[10px] font-semibold tabular-nums"
+                          >
                             {tLabel}
                           </span>
                         </div>
@@ -343,7 +413,7 @@ export function VisualCalendarView({
         </div>
       </div>
 
-      {/* Selected Post Detail Card */}
+      {/* Selected Post Detail Card with Edit / Post Now / Delete */}
       {activePost && (
         <div
           role="dialog"
@@ -351,7 +421,7 @@ export function VisualCalendarView({
           className="rounded-2xl border border-[#DBEAFE] bg-white p-5 shadow-[0_12px_32px_rgba(29,78,216,0.08)]"
         >
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <span
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
@@ -369,20 +439,51 @@ export function VisualCalendarView({
               <h3 className="font-display mt-2 text-base font-semibold text-[#0B0D12]">
                 {activePost.caption || "Untitled Reel"}
               </h3>
-              <p className="mt-1 text-xs text-[#525866]">
-                Scheduled for{" "}
+              <p
+                suppressHydrationWarning
+                className="mt-1 text-xs text-[#525866]"
+              >
+                {activePost.status === "published" ? "Published " : "Scheduled for "}
                 <strong className="font-medium text-[#0B0D12]">
-                  {UTC_SHORT_DATE.format(new Date(activePost.scheduled_for))},{" "}
-                  {UTC_TIME_ONLY.format(new Date(activePost.scheduled_for))} UTC
-                </strong>
+                  {shortDateFmt.format(new Date(activePost.scheduled_for))},{" "}
+                  {timeFmt.format(new Date(activePost.scheduled_for))}
+                </strong>{" "}
+                <span className="font-mono text-[11px] text-[#667085]">({tzLabel})</span>
                 {activePost.playbook_id && playbookMap.has(activePost.playbook_id)
-                  ? ` · Attached Playbook: ${playbookMap.get(activePost.playbook_id)?.name}`
+                  ? ` · Playbook: ${playbookMap.get(activePost.playbook_id)?.name}`
                   : ""}
               </p>
+
+              {/* Instagram Option Pills */}
+              <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
+                <span className="rounded-full border border-[#EAECEF] bg-[#FAFAFB] px-2.5 py-0.5 text-[#344054]">
+                  {activeOpts?.shareToFeed === false ? "Reels tab only" : "Feed + Reels"}
+                </span>
+                {activeOpts?.audioName && (
+                  <span className="rounded-full border border-[#EAECEF] bg-[#FAFAFB] px-2.5 py-0.5 text-[#344054]">
+                    Audio: {activeOpts.audioName}
+                  </span>
+                )}
+                {Array.isArray(activeOpts?.collaborators) &&
+                  activeOpts.collaborators.map((handle) => (
+                    <span
+                      key={handle}
+                      className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 font-medium text-[#1D4ED8]"
+                    >
+                      @{handle.replace(/^@+/, "")}
+                    </span>
+                  ))}
+                {activePost.external_media_id && (
+                  <span className="rounded-full border border-[#EAECEF] bg-[#FAFAFB] px-2.5 py-0.5 font-mono text-[10px] text-[#525866]">
+                    ID: {activePost.external_media_id}
+                  </span>
+                )}
+              </div>
             </div>
+
             <button
               type="button"
-              onClick={() => setActivePost(null)}
+              onClick={() => setActivePostId(null)}
               aria-label="Close Reel details"
               className="rounded-full p-1.5 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
             >
@@ -393,6 +494,61 @@ export function VisualCalendarView({
           {activePost.error_message && (
             <StatusNotice tone="error" message={activePost.error_message} className="mt-3" />
           )}
+
+          {/* Action Bar */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#F2F4F7] pt-3.5">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => onEditPost(activePost)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F2F4F7]"
+              >
+                <PencilSimple className="h-3.5 w-3.5" />
+                Edit / reschedule
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={async () => {
+                  setBusyAction("now");
+                  try {
+                    await onPostNow(activePost);
+                  } finally {
+                    setBusyAction(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50"
+              >
+                <PaperPlaneTilt className="h-3.5 w-3.5" weight="fill" />
+                {busyAction === "now"
+                  ? "Publishing…"
+                  : activePost.status === "failed"
+                    ? "Retry now"
+                    : "Post now"}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={async () => {
+                setBusyAction("delete");
+                try {
+                  const deleted = await onDeletePost(activePost);
+                  if (deleted) {
+                    setActivePostId(null);
+                  }
+                } finally {
+                  setBusyAction(null);
+                }
+              }}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12] disabled:opacity-50"
+            >
+              <Trash className="h-3.5 w-3.5" />
+              {busyAction === "delete" ? "Deleting…" : "Delete"}
+            </button>
+          </div>
         </div>
       )}
     </div>

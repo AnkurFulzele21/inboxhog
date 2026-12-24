@@ -14,6 +14,36 @@ export type SafetyMode = z.infer<typeof SafetyModeSchema>;
 export const LeadIntentSchema = z.enum(["hot", "warm", "cold"]);
 export type LeadIntent = z.infer<typeof LeadIntentSchema>;
 
+export const ReelPublishOptionsSchema = z.object({
+  shareToFeed: z.boolean().default(true),
+  thumbOffsetMs: z.number().int().min(0).max(3_600_000).optional(),
+  audioName: z.string().trim().max(80).optional(),
+  collaborators: z
+    .array(
+      z
+        .string()
+        .trim()
+        .transform((s) => s.replace(/^@+/, ""))
+        .pipe(z.string().regex(/^[a-zA-Z0-9._]{1,30}$/))
+    )
+    .max(3)
+    .transform((items) => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of items) {
+        const key = item.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(item);
+        }
+      }
+      return out;
+    })
+    .default([]),
+  coverObjectKey: z.string().trim().min(10).max(300).optional(),
+});
+export type ReelPublishOptions = z.infer<typeof ReelPublishOptionsSchema>;
+
 export const TriggerTypeSchema = z.enum([
   "keyword",
   "any_comment",

@@ -47,14 +47,7 @@ export interface PublishQstashJobParams {
  * Passes the validated raw destination URL as required by QStash v2 REST API.
  * Never logs or exposes `QSTASH_TOKEN`.
  */
-export async function publishQstashJob(
-  params: PublishQstashJobParams
-): Promise<{ messageId: string }> {
-  const token = process.env.QSTASH_TOKEN?.trim() ?? "";
-  if (!token) {
-    throw new Error("QSTASH_TOKEN is not configured.");
-  }
-
+function resolveQstashBaseUrl(): string {
   const rawBaseUrl =
     process.env.QSTASH_URL?.trim().replace(/\/+$/, "") ||
     "https://qstash.upstash.io";
@@ -73,7 +66,46 @@ export async function publishQstashJob(
   ) {
     throw new Error("QSTASH_URL must use https:// in production without credentials.");
   }
-  const baseUrl = parsedBase.toString().replace(/\/+$/, "");
+  return parsedBase.toString().replace(/\/+$/, "");
+}
+
+/**
+ * Cancels a delayed/queued Upstash QStash message by ID.
+ * Returns `true` when cancelled or already delivered/gone (`404`), `false` on error.
+ * Never throws so callers can safely clean up or reschedule without crashing.
+ */
+export async function cancelQstashJob(messageId: string): Promise<boolean> {
+  const token = process.env.QSTASH_TOKEN?.trim() ?? "";
+  const cleanedId = messageId.trim();
+  if (!token || !cleanedId || !/^[a-zA-Z0-9._:-]{6,160}$/.test(cleanedId)) {
+    return false;
+  }
+
+  try {
+    const baseUrl = resolveQstashBaseUrl();
+    const res = await fetch(
+      `${baseUrl}/v2/messages/${encodeURIComponent(cleanedId)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    return res.ok || res.status === 404;
+  } catch {
+    return false;
+  }
+}
+
+export async function publishQstashJob(
+  params: PublishQstashJobParams
+): Promise<{ messageId: string }> {
+  const token = process.env.QSTASH_TOKEN?.trim() ?? "";
+  if (!token) {
+    throw new Error("QSTASH_TOKEN is not configured.");
+  }
+
+  const baseUrl = resolveQstashBaseUrl();
   const normalizedPath = params.path.startsWith("/")
     ? params.path
     : `/${params.path}`;

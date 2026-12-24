@@ -2,7 +2,25 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Audit #21 — `1` CRITICAL, `3` HIGH, `5` MEDIUM, and `4` LOW findings resolved; Sprint A Razorpay Subscriptions, KYC Legal Pages, AI Multi-Provider Failover & QStash Token-Refresh Cron verified)
+**Latest Verdict:** `PASS` (Audit #22 — `0` CRITICAL, `2` HIGH, `7` MEDIUM, and `5` LOW findings resolved; Reel Scheduler v2 local timezone, edit/reschedule/delete, Instagram-native options & QStash cancellation verified)
+
+---
+
+## Audit #22 · 2026-12-24 · Reel Scheduler v2 (Local Timezone, Edit/Reschedule/Delete & Meta Graph Options) (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `2` (resolved) · **MEDIUM:** `7` (resolved) · **LOW:** `5` (resolved)
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Circuit-breaker re-enqueue dropped by stale-job guard (`api/workers/publish-reel/route.ts`):** Saved `cbJob.messageId` back to `scheduled_posts.qstash_message_id` on `stage === "create"` so delayed retries execute normally.
+2. **`HIGH` `PATCH` reschedule double-publish race (`api/reels/schedule/[id]/route.ts`):** Guarded `PATCH` update with `.in("status", ["scheduled", "draft", "failed"])`; cancelled newly enqueued job and returned `409` if zero rows updated.
+3. **`MEDIUM` Cancel-before-publish & DB-failure orphan (`api/reels/schedule/[id]/route.ts`):** Reordered to publish the new QStash job **first**, apply guarded DB update (rolling back the new job on failure), and only then cancel the old `qstash_message_id`.
+4. **`MEDIUM` Stale `poll` job failing rescheduled post (`api/workers/publish-reel/route.ts`):** Bound `poll` payloads to `containerId` and returned `noop` on mismatch or missing container while `status === "scheduled"`.
+5. **`MEDIUM` ISO string mismatch causing needless reschedules (`api/reels/schedule/[id]/route.ts`):** Switched time-change check to `Date.parse(nextScheduledIso) !== Date.parse(existing.scheduled_for)`.
+6. **`MEDIUM` `DELETE` TOCTOU race & missing `isWorkspaceMediaKey` defense (`api/reels/schedule/route.ts`, `publish-reel/route.ts`):** Guarded `DELETE` with `.neq("status", "publishing")` (unless stuck `>10m`), added `isWorkspaceMediaKey` before deleting video keys, and reused `coverKey` fallback for R2 cover cleanup.
+7. **`MEDIUM` Rate limits, `qstash_message_id` error check & `migrationRequired` flag (`api/reels/schedule/route.ts`, `api/reels/schedule/[id]/route.ts`, `ReelComposerDrawer.tsx`, `SchedulePlaybookStudio.tsx`):** Added `enforceRateLimit` on `POST`/`DELETE`, logged `qstash_message_id` update errors, returned `migrationRequired: true` on pre-`0009` fallback with UI notice.
+8. **`MEDIUM` Calendar hydration mismatch (`VisualCalendarView.tsx`):** Guarded `todayKey` and `postsByDay` behind `mounted`.
+9. **`LOW` UI & schema polish (`SchedulePlaybookStudio.tsx`, `VisualCalendarView.tsx`, `ReelComposerDrawer.tsx`, `schemas.ts`, `meta.ts`, `0009_reel_scheduler_options.sql`):** Removed duplicate Edit button on grid cards, made `onDeletePost` return `Promise<boolean>`, deduplicated `collaborators` case-insensitively, stabilized `ReelComposerDrawer` `useEffect` deps, added `htmlFor`/`id` labels, and added `check (jsonb_typeof(publish_options) = 'object')`.
 
 ---
 

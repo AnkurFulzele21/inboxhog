@@ -54,7 +54,7 @@ export default async function SchedulePage(props: {
         supabase
           .from("scheduled_posts")
           .select(
-            "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message"
+            "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message, cover_object_key, publish_options"
           )
           .eq("workspace_id", context.workspaceId)
           .order("scheduled_for", { ascending: false })
@@ -80,7 +80,22 @@ export default async function SchedulePage(props: {
       ]);
 
     accounts = (acctRes.data ?? []) as StudioAccount[];
-    posts = (postRes.data ?? []) as StudioPost[];
+    if (
+      postRes.error &&
+      (postRes.error.code === "42703" || postRes.error.code === "PGRST204")
+    ) {
+      const basePostRes = await supabase
+        .from("scheduled_posts")
+        .select(
+          "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message"
+        )
+        .eq("workspace_id", context.workspaceId)
+        .order("scheduled_for", { ascending: false })
+        .limit(100);
+      posts = (basePostRes.data ?? []) as StudioPost[];
+    } else if (!postRes.error) {
+      posts = (postRes.data ?? []) as StudioPost[];
+    }
 
     if (
       pbFullRes.error &&

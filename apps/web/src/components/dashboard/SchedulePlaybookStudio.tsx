@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookmarkSimple,
-  FilmSlate,
   FolderPlus,
   ListBullets,
   MagnifyingGlass,
@@ -12,17 +11,16 @@ import {
   Plus,
   SquaresFour,
   Trash,
-  UploadSimple,
   X,
 } from "@phosphor-icons/react";
 import { DialogModal } from "@/components/ui/dialog-modal";
-import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
 import { AutomationStudioOverlay } from "./AutomationStudioOverlay";
 import { VisualCalendarView } from "./VisualCalendarView";
 import { LiveInstagramFeedTab } from "./LiveInstagramFeedTab";
+import { ReelComposerDrawer } from "./ReelComposerDrawer";
 import {
   SequencesManagerTab,
   type StudioSequence,
@@ -72,6 +70,14 @@ export interface StudioPlaybook {
   follow_gate_message?: string | null;
 }
 
+export interface StudioPostPublishOptions {
+  shareToFeed?: boolean;
+  thumbOffsetMs?: number;
+  audioName?: string;
+  collaborators?: string[];
+  coverObjectKey?: string;
+}
+
 export interface StudioPost {
   id: string;
   social_account_id: string;
@@ -81,13 +87,8 @@ export interface StudioPost {
   scheduled_for: string;
   external_media_id: string | null;
   error_message: string | null;
-}
-
-const MAX_MB = 100;
-
-function toLocalDateTimeInput(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  cover_object_key?: string | null;
+  publish_options?: StudioPostPublishOptions | null;
 }
 
 export function SchedulePlaybookStudio({
@@ -130,6 +131,8 @@ export function SchedulePlaybookStudio({
   } | null>(null);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [reelDrawerOpen, setReelDrawerOpen] = useState(false);
+  const [editingPost, setEditingPost] = useState<StudioPost | null>(null);
+  const [reelPrefillDate, setReelPrefillDate] = useState<string | null>(null);
   const [seqDrawerOpen, setSeqDrawerOpen] = useState(false);
 
   // Filter / Sort / View State
@@ -141,23 +144,9 @@ export function SchedulePlaybookStudio({
   const [pbView, setPbView] = useState<"grid" | "list">("grid");
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Reel Upload State (lives cleanly inside SlideOver)
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploading, setUploading] = useState(false);
-  const [reelAccountId, setReelAccountId] = useState(initialAccounts[0]?.id ?? "");
-  const [reelPlaybookId, setReelPlaybookId] = useState(initialPlaybooks[0]?.id ?? "");
-  const [caption, setCaption] = useState("");
-  const [scheduledLocal, setScheduledLocal] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
-  const [reelError, setReelError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setScheduledLocal(toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)));
-  }, []);
 
   const visiblePlaybooks = useMemo(() => {
     const q = pbSearch.trim().toLowerCase();
@@ -302,87 +291,42 @@ export function SchedulePlaybookStudio({
     }
   };
 
-  const uploadViaXhr = (uploadUrl: string, file: File): Promise<void> =>
-    new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", uploadUrl, true);
-      xhr.setRequestHeader("Content-Type", "video/mp4");
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
-      };
-      xhr.onload = () =>
-        xhr.status >= 200 && xhr.status < 300
-          ? resolve()
-          : reject(new Error(`Upload failed (${xhr.status}).`));
-      xhr.onerror = () => reject(new Error("Network error uploading video."));
-      xhr.send(file);
-    });
-
-  const handleScheduleReel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setReelError(null);
+  const handleDeletePost = async (post: StudioPost): Promise<boolean> => {
+    if (!window.confirm(`Delete "${post.caption || "Untitled Reel"}"?`)) return false;
     setError(null);
-    if (!selectedFile) return setReelError("Pick an MP4 file first.");
-    const isMp4 =
-      selectedFile.type === "video/mp4" ||
-      (!selectedFile.type && selectedFile.name.toLowerCase().endsWith(".mp4"));
-    if (!isMp4) return setReelError("Only MP4 (H.264) videos are supported.");
-    if (!reelAccountId) return setReelError("Connect an Instagram account in Settings.");
-    if (selectedFile.size > MAX_MB * 1024 * 1024) {
-      return setReelError(`Max file size is ${MAX_MB} MB.`);
-    }
-    const scheduledDate = new Date(scheduledLocal);
-    if (Number.isNaN(scheduledDate.getTime())) return setReelError("Pick a valid date.");
-
-    setUploading(true);
-    setUploadProgress(5);
     try {
-      const presignRes = await fetch("/api/media/presign", {
-        method: "POST",
+      const res = await fetch(
+        `/api/reels/schedule?id=${encodeURIComponent(post.id)}`,
+        { method: "DELETE" }
+      );
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not delete Reel.");
+      setPosts((prev) => prev.filter((p) => p.id !== post.id));
+      setNotice("Reel deleted and pending media cleaned up.");
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete Reel.");
+      return false;
+    }
+  };
+
+  const handlePostNow = async (post: StudioPost) => {
+    setError(null);
+    try {
+      const res = await fetch(`/api/reels/schedule/${post.id}`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mimeType: "video/mp4",
-          fileSizeBytes: selectedFile.size,
-        }),
+        body: JSON.stringify({ publishNow: true }),
       });
-      const presignJson = (await presignRes.json().catch(() => ({}))) as {
-        uploadUrl?: string;
-        objectKey?: string;
-        error?: string;
-      };
-      if (!presignRes.ok || !presignJson.uploadUrl || !presignJson.objectKey) {
-        throw new Error(presignJson.error || "R2 upload unavailable.");
-      }
-      await uploadViaXhr(presignJson.uploadUrl, selectedFile);
-      const schedRes = await fetch("/api/reels/schedule", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          socialAccountId: reelAccountId,
-          playbookId: reelPlaybookId || null,
-          mediaObjectKey: presignJson.objectKey,
-          caption: caption.trim(),
-          scheduledFor: scheduledDate.toISOString(),
-        }),
-      });
-      const schedJson = (await schedRes.json().catch(() => ({}))) as {
+      const json = (await res.json().catch(() => ({}))) as {
         post?: StudioPost;
         error?: string;
       };
-      if (!schedRes.ok || !schedJson.post) {
-        throw new Error(schedJson.error || "Failed to schedule Reel.");
-      }
-      setPosts((prev) => [schedJson.post!, ...prev]);
-      setSelectedFile(null);
-      setCaption("");
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      setReelError(null);
-      setReelDrawerOpen(false);
-      setNotice("Reel scheduled.");
+      if (!res.ok || !json.post) throw new Error(json.error || "Could not publish Reel.");
+      setPosts((prev) => prev.map((p) => (p.id === post.id ? json.post! : p)));
+      setNotice("Queued for immediate Instagram publishing.");
     } catch (err) {
-      setReelError(err instanceof Error ? err.message : "Schedule failed.");
-    } finally {
-      setUploading(false);
+      setError(err instanceof Error ? err.message : "Could not publish Reel.");
     }
   };
 
@@ -391,7 +335,11 @@ export function SchedulePlaybookStudio({
       return (
         <button
           type="button"
-          onClick={() => setReelDrawerOpen(true)}
+          onClick={() => {
+            setEditingPost(null);
+            setReelPrefillDate(null);
+            setReelDrawerOpen(true);
+          }}
           className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
         >
           <Plus className="h-3.5 w-3.5" weight="bold" />
@@ -729,18 +677,6 @@ export function SchedulePlaybookStudio({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Edit ${pb.name}`}
-                        onClick={() => {
-                          setEditingPlaybook(pb);
-                          setPrefillMedia(null);
-                          setStudioOpen(true);
-                        }}
-                        className="rounded-full p-1.5 text-[#8A94A6] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
-                      >
-                        <PencilSimple className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
                         aria-label={`Delete ${pb.name}`}
                         onClick={() => void handleDeletePlaybook(pb)}
                         className="rounded-full p-1 hover:bg-[#F2F4F7] hover:text-[#B42318]"
@@ -861,13 +797,18 @@ export function SchedulePlaybookStudio({
         <VisualCalendarView
           posts={posts}
           playbooks={playbooks}
-          onSelectDate={(isoDay) => {
-            const utcNoon = new Date(`${isoDay}T12:00:00Z`);
-            if (!Number.isNaN(utcNoon.getTime())) {
-              setScheduledLocal(toLocalDateTimeInput(utcNoon));
-            }
+          onSelectDate={(localDayKey) => {
+            setEditingPost(null);
+            setReelPrefillDate(localDayKey);
             setReelDrawerOpen(true);
           }}
+          onEditPost={(post) => {
+            setEditingPost(post);
+            setReelPrefillDate(null);
+            setReelDrawerOpen(true);
+          }}
+          onPostNow={handlePostNow}
+          onDeletePost={handleDeletePost}
         />
       )}
 
@@ -897,7 +838,6 @@ export function SchedulePlaybookStudio({
             setNotice(`Updated "${pb.name}".`);
           } else {
             setPlaybooks((prev) => [pb, ...prev]);
-            setReelPlaybookId(pb.id);
             setNotice(
               meta.migrationRequired
                 ? `Saved base "${pb.name}". Apply 0005_company_saas_os.sql for folders & targeting.`
@@ -950,124 +890,43 @@ export function SchedulePlaybookStudio({
         </form>
       </DialogModal>
 
-      {/* Schedule Reel Slide-Over */}
-      <SlideOver
+      {/* Instagram-Native Reel Composer / Rescheduler Slide-Over */}
+      <ReelComposerDrawer
         open={reelDrawerOpen}
         onClose={() => {
-          setReelError(null);
           setReelDrawerOpen(false);
+          setEditingPost(null);
+          setReelPrefillDate(null);
         }}
-        title="Schedule Reel"
-        subtitle="Direct MP4 upload to Cloudflare R2"
-        footer={
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setReelError(null);
-                setReelDrawerOpen(false);
-              }}
-              className="rounded-full px-4 py-2 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="reel-drawer-form"
-              disabled={uploading || !r2Ready || initialAccounts.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-45"
-            >
-              <FilmSlate className="h-3.5 w-3.5" weight="fill" />
-              {uploading ? `Uploading ${uploadProgress}%` : "Schedule"}
-            </button>
-          </div>
-        }
-      >
-        <form id="reel-drawer-form" onSubmit={handleScheduleReel} className="space-y-4">
-          {reelError && (
-            <StatusNotice tone="error" message={reelError} />
-          )}
-          {!r2Ready && (
-            <p className="rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2.5 text-xs text-[#525866]">
-              Add Cloudflare R2 credentials in env to enable MP4 uploads.
-            </p>
-          )}
-
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#D0D5DD] bg-[#FAFAFB] px-4 py-8 text-center transition-colors hover:border-[#1D4ED8]">
-            <UploadSimple className="h-6 w-6 text-[#1D4ED8]" />
-            <span className="mt-2 text-xs font-semibold text-[#0B0D12]">
-              {selectedFile ? selectedFile.name : "Choose MP4 video"}
-            </span>
-            <span className="mt-0.5 text-[11px] text-[#667085]">
-              {selectedFile
-                ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`
-                : "9:16 H.264 · max 100 MB"}
-            </span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="video/mp4"
-              className="sr-only"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-medium text-[#344054]">Account</label>
-              <select
-                value={reelAccountId}
-                onChange={(e) => setReelAccountId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-2 text-base text-[#0B0D12] sm:text-xs"
-              >
-                {initialAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    @{a.handle.replace(/^@+/, "")}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#344054]">Playbook</label>
-              <select
-                value={reelPlaybookId}
-                onChange={(e) => setReelPlaybookId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-2 text-base text-[#0B0D12] sm:text-xs"
-              >
-                <option value="">None</option>
-                {playbooks.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#344054]">Caption</label>
-            <textarea
-              rows={3}
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Write your Reel caption…"
-              className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#344054]">
-              Publish date &amp; time
-            </label>
-            <input
-              type="datetime-local"
-              value={scheduledLocal}
-              onChange={(e) => setScheduledLocal(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
-            />
-          </div>
-        </form>
-      </SlideOver>
+        accounts={initialAccounts}
+        playbooks={playbooks}
+        r2Ready={r2Ready}
+        editingPost={editingPost}
+        prefillDateIso={reelPrefillDate}
+        onSaved={(savedPost, meta) => {
+          if (meta.isEdit) {
+            setPosts((prev) =>
+              prev.map((p) => (p.id === savedPost.id ? savedPost : p))
+            );
+            setNotice(
+              meta.migrationRequired
+                ? "Reel rescheduled. Run migration 0009_reel_scheduler_options.sql in Supabase to save cover, audio, and collaborators."
+                : meta.publishNow
+                  ? "Reel queued for immediate publishing."
+                  : "Reel updated and rescheduled."
+            );
+          } else {
+            setPosts((prev) => [savedPost, ...prev]);
+            setNotice(
+              meta.migrationRequired
+                ? "Reel scheduled. Run migration 0009_reel_scheduler_options.sql in Supabase to save cover, audio, and collaborators."
+                : meta.publishNow
+                  ? "Reel uploaded and queued to post now."
+                  : "Reel scheduled in your local timezone."
+            );
+          }
+        }}
+      />
     </div>
   );
 }

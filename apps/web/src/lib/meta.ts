@@ -569,7 +569,53 @@ export async function createInstagramReelContainer(params: {
   videoUrl: string;
   caption: string;
   accessToken: string;
+  shareToFeed?: boolean;
+  thumbOffsetMs?: number;
+  coverUrl?: string;
+  audioName?: string;
+  collaborators?: string[];
 }): Promise<{ containerId: string; usage: MetaUsageTelemetry }> {
+  const payload: Record<string, unknown> = {
+    media_type: "REELS",
+    video_url: params.videoUrl,
+    caption: params.caption,
+    share_to_feed: params.shareToFeed !== false,
+  };
+
+  // Meta rejects sending cover_url and thumb_offset together — cover_url takes precedence.
+  const cleanCoverUrl = params.coverUrl?.trim();
+  if (cleanCoverUrl && /^https:\/\//i.test(cleanCoverUrl)) {
+    payload.cover_url = cleanCoverUrl;
+  } else if (
+    typeof params.thumbOffsetMs === "number" &&
+    Number.isFinite(params.thumbOffsetMs) &&
+    params.thumbOffsetMs > 0
+  ) {
+    payload.thumb_offset = Math.floor(params.thumbOffsetMs);
+  }
+
+  const cleanAudio = params.audioName?.trim();
+  if (cleanAudio) {
+    payload.audio_name = cleanAudio.slice(0, 80);
+  }
+
+  if (Array.isArray(params.collaborators) && params.collaborators.length > 0) {
+    const seen = new Set<string>();
+    const cleanCollabs: string[] = [];
+    for (const raw of params.collaborators) {
+      const u = raw.replace(/^@+/, "").trim();
+      const key = u.toLowerCase();
+      if (/^[a-zA-Z0-9._]{1,30}$/.test(u) && !seen.has(key)) {
+        seen.add(key);
+        cleanCollabs.push(u);
+        if (cleanCollabs.length >= 3) break;
+      }
+    }
+    if (cleanCollabs.length > 0) {
+      payload.collaborators = cleanCollabs;
+    }
+  }
+
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/media`,
     {
@@ -578,12 +624,7 @@ export async function createInstagramReelContainer(params: {
         Authorization: `Bearer ${params.accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        media_type: "REELS",
-        video_url: params.videoUrl,
-        caption: params.caption,
-        share_to_feed: true,
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(20_000),
     }
   );
