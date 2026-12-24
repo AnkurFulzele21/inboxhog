@@ -56,6 +56,34 @@ export interface StudioTemplate {
   created_at: string;
 }
 
+export type StudioFlowStep =
+  | {
+      id: string;
+      type: "button_prompt";
+      message: string;
+      buttonLabel: string;
+    }
+  | {
+      id: string;
+      type: "follow_gate";
+      message: string;
+      visitLabel: string;
+      confirmLabel: string;
+      notFollowingMessage: string;
+    }
+  | {
+      id: string;
+      type: "link_delivery";
+      message: string;
+      buttons: ApprovedLink[];
+    }
+  | {
+      id: string;
+      type: "ask_question";
+      message: string;
+      buttonLabel?: string;
+    };
+
 export interface StudioFlowConfig {
   ctaButtons?: ApprovedLink[];
   confirmBeforeLink?: boolean;
@@ -64,6 +92,7 @@ export interface StudioFlowConfig {
   followGateConfirmLabel?: string;
   followGateNotFollowingMessage?: string;
   rewardDmMessage?: string;
+  steps?: StudioFlowStep[];
 }
 
 export interface StudioPlaybook {

@@ -63,6 +63,7 @@ export const ApprovedLinkSchema = z.object({
   label: z.string().trim().min(1).max(80),
   url: z
     .string()
+    .max(2048)
     .url()
     .refine((value) => {
       try {
@@ -80,6 +81,7 @@ export const DmCtaButtonSchema = z.object({
   label: z.string().trim().min(1).max(20),
   url: z
     .string()
+    .max(2048)
     .url()
     .refine((value) => {
       try {
@@ -93,22 +95,76 @@ export const DmCtaButtonSchema = z.object({
 });
 export type DmCtaButton = z.infer<typeof DmCtaButtonSchema>;
 
-export const AutomationFlowConfigSchema = z.object({
-  ctaButtons: z.array(DmCtaButtonSchema).max(3).default([]),
-  confirmBeforeLink: z.boolean().default(false),
-  confirmButtonLabel: z.string().trim().min(1).max(20).default("Send me the guide"),
-  followGateVisitLabel: z.string().trim().min(1).max(20).default("Visit Profile"),
-  followGateConfirmLabel: z.string().trim().min(1).max(20).default("I'm following"),
-  followGateNotFollowingMessage: z
-    .string()
-    .trim()
-    .min(1)
-    .max(500)
-    .default(
-      "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
-    ),
-  rewardDmMessage: z.string().trim().max(900).optional(),
-});
+export const AutomationFlowStepSchema = z.discriminatedUnion("type", [
+  z.object({
+    id: z.string().trim().min(1).max(64),
+    type: z.literal("button_prompt"),
+    message: z.string().trim().min(1).max(640),
+    buttonLabel: z.string().trim().min(1).max(20).default("Send me the access"),
+  }),
+  z.object({
+    id: z.string().trim().min(1).max(64),
+    type: z.literal("follow_gate"),
+    message: z.string().trim().min(1).max(500),
+    visitLabel: z.string().trim().min(1).max(20).default("Visit Profile"),
+    confirmLabel: z.string().trim().min(1).max(20).default("I'm following"),
+    notFollowingMessage: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .default(
+        "Oops! Looks like you haven't followed me yet. Tap Visit Profile, hit Follow, then tap I'm following below."
+      ),
+  }),
+  z.object({
+    id: z.string().trim().min(1).max(64),
+    type: z.literal("link_delivery"),
+    message: z.string().trim().min(1).max(640),
+    buttons: z.array(DmCtaButtonSchema).min(1).max(3),
+  }),
+  z.object({
+    id: z.string().trim().min(1).max(64),
+    type: z.literal("ask_question"),
+    message: z.string().trim().min(1).max(640),
+    buttonLabel: z.string().trim().min(1).max(20).optional(),
+  }),
+]);
+export type AutomationFlowStep = z.infer<typeof AutomationFlowStepSchema>;
+
+export const AutomationFlowConfigSchema = z
+  .object({
+    ctaButtons: z.array(DmCtaButtonSchema).max(3).default([]),
+    confirmBeforeLink: z.boolean().default(false),
+    confirmButtonLabel: z.string().trim().min(1).max(20).default("Send me the guide"),
+    followGateVisitLabel: z.string().trim().min(1).max(20).default("Visit Profile"),
+    followGateConfirmLabel: z.string().trim().min(1).max(20).default("I'm following"),
+    followGateNotFollowingMessage: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .default(
+        "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
+      ),
+    rewardDmMessage: z.string().trim().max(900).optional(),
+    steps: z.array(AutomationFlowStepSchema).max(6).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.steps) return;
+    const seen = new Set<string>();
+    for (let i = 0; i < data.steps.length; i++) {
+      const id = data.steps[i].id;
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["steps", i, "id"],
+          message: "Flow step IDs must be unique.",
+        });
+      }
+      seen.add(id);
+    }
+  });
 export type AutomationFlowConfig = z.infer<typeof AutomationFlowConfigSchema>;
 
 export const PlaybookInputSchema = z
@@ -119,7 +175,6 @@ export const PlaybookInputSchema = z
     triggerKeywords: z.array(z.string().trim().min(1).max(40)).max(25).default([]),
     publicReplyTemplates: z
       .array(z.string().trim().min(1).max(200))
-      .min(1)
       .max(10),
     openingDmTemplate: z.string().trim().min(1).max(900),
     aiCloserGoal: z.string().trim().min(5).max(1000),

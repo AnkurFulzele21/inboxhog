@@ -18,6 +18,7 @@ import {
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import type { StudioFlowStep } from "./SchedulePlaybookStudio";
 
 export interface PreviewLinkItem {
   label: string;
@@ -66,10 +67,14 @@ export function InstagramPhonePreview({
   confirmBeforeLink = false,
   confirmButtonLabel = "Send me the guide",
   rewardDmMessage = "",
+  flowSteps,
   safetyMode = "draft_approve",
   simInput,
   onSimInputChange,
   defaultView = "dm",
+  view: controlledView,
+  onViewChange,
+  hideSwitcher = false,
   reelImageSrc = "/images/creator-card-1.jpg",
 }: {
   accountHandle: string;
@@ -88,15 +93,33 @@ export function InstagramPhonePreview({
   confirmBeforeLink?: boolean;
   confirmButtonLabel?: string;
   rewardDmMessage?: string;
+  flowSteps?: StudioFlowStep[];
   safetyMode?: "auto_send" | "draft_approve";
   simInput: string;
   onSimInputChange: (val: string) => void;
   defaultView?: "reel" | "comments" | "dm";
+  view?: "reel" | "comments" | "dm";
+  onViewChange?: (view: "reel" | "comments" | "dm") => void;
+  hideSwitcher?: boolean;
   reelImageSrc?: string;
 }) {
-  const [view, setView] = useState<"reel" | "comments" | "dm">(defaultView);
+  const [internalView, setInternalView] = useState<"reel" | "comments" | "dm">(defaultView);
+  const view = controlledView ?? internalView;
+  const setView = (next: "reel" | "comments" | "dm") => {
+    setInternalView(next);
+    onViewChange?.(next);
+  };
   const [simFollowing, setSimFollowing] = useState(true);
   const prefersReducedMotion = useReducedMotion();
+  const hasFlowSteps = Array.isArray(flowSteps) && flowSteps.length > 0;
+  const hasFollowGate = hasFlowSteps
+    ? flowSteps.some((s) => s.type === "follow_gate")
+    : followGateEnabled;
+
+  const replaceVars = (text: string) =>
+    text
+      .replace(/\{\{\s*handle\s*\}\}/gi, "@maya.builds")
+      .replace(/\{\{\s*username\s*\}\}/gi, "maya.builds");
 
   const cleanHandle = accountHandle.replace(/^@+/, "").trim() || "yourbrand";
   const keywordList = keywords
@@ -107,7 +130,7 @@ export function InstagramPhonePreview({
     publicReplies
       .split("\n")
       .map((r) => r.trim())
-      .filter(Boolean)[0] || "Sent it to your DMs.";
+      .filter(Boolean)[0] || "";
 
   const testText = simInput.trim();
   const matchedKeyword = testText ? matchesKeywordExact(testText, keywordList) : null;
@@ -133,35 +156,37 @@ export function InstagramPhonePreview({
   return (
     <div className="flex flex-col items-center">
       {/* Minimal View Switcher */}
-      <div
-        role="tablist"
-        aria-label="Instagram preview screen"
-        className="mb-3.5 inline-flex rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium"
-      >
-        {(
-          [
-            { key: "reel", label: "Reel" },
-            { key: "comments", label: "Comments" },
-            { key: "dm", label: "DM" },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={view === item.key}
-            onClick={() => setView(item.key)}
-            className={cn(
-              "rounded-full px-3.5 py-1 transition-all",
-              view === item.key
-                ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
-                : "text-[#667085] hover:text-[#0B0D12]"
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      {!hideSwitcher && (
+        <div
+          role="tablist"
+          aria-label="Instagram preview screen"
+          className="mb-3.5 inline-flex rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium"
+        >
+          {(
+            [
+              { key: "reel", label: "Reel" },
+              { key: "comments", label: "Comments" },
+              { key: "dm", label: "DM" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={view === item.key}
+              onClick={() => setView(item.key)}
+              className={cn(
+                "rounded-full px-3.5 py-1 transition-all",
+                view === item.key
+                  ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
+                  : "text-[#667085] hover:text-[#0B0D12]"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Authentic Slim Hardware Bezel */}
       <div className="relative w-[282px] overflow-hidden rounded-[40px] border-[7px] border-[#111318] bg-[#111318] shadow-[0_24px_60px_rgba(11,13,18,0.16)]">
@@ -315,25 +340,31 @@ export function InstagramPhonePreview({
 
                     {/* Automated Public Reply */}
                     {didMatch ? (
-                      <div className="ml-9 flex items-start gap-2.5">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B0D12] text-[9px] font-bold text-white">
-                          {cleanHandle.slice(0, 2).toUpperCase()}
-                        </span>
-                        <div className="min-w-0 flex-1 text-[12px]">
-                          <p className="text-[#0B0D12]">
-                            <span className="font-semibold">{cleanHandle}</span>{" "}
-                            <span className="text-[10px] text-[#1D4ED8]">
-                              · Auto reply
-                            </span>
-                          </p>
-                          <p className="mt-0.5 text-[#0B0D12]">
-                            {firstPublicReply}
-                          </p>
-                          <p className="mt-1 text-[10.5px] text-[#8A94A6]">
-                            Matched {matchedKeyword ? `"${matchedKeyword}"` : triggerType.replace("_", " ")}
-                          </p>
+                      firstPublicReply ? (
+                        <div className="ml-9 flex items-start gap-2.5">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B0D12] text-[9px] font-bold text-white">
+                            {cleanHandle.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div className="min-w-0 flex-1 text-[12px]">
+                            <p className="text-[#0B0D12]">
+                              <span className="font-semibold">{cleanHandle}</span>{" "}
+                              <span className="text-[10px] text-[#1D4ED8]">
+                                · Auto reply
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-[#0B0D12]">
+                              {firstPublicReply}
+                            </p>
+                            <p className="mt-1 text-[10.5px] text-[#8A94A6]">
+                              Matched {matchedKeyword ? `"${matchedKeyword}"` : triggerType.replace("_", " ")}
+                            </p>
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="rounded-xl border border-[#EAECEF] bg-[#F8F9FA] px-3 py-2.5 text-[11px] text-[#525866]">
+                          Public comment reply is turned off — follower gets a DM directly.
+                        </div>
+                      )
                     ) : (
                       <div className="rounded-xl border border-[#EAECEF] bg-[#F8F9FA] px-3 py-2.5 text-[11px] text-[#525866]">
                         No trigger match for this comment. Try{" "}
@@ -400,45 +431,262 @@ export function InstagramPhonePreview({
                 <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-4">
                   <p className="text-center text-[10px] text-[#8A94A6]">Today 9:41 AM</p>
 
-                  {/* Incoming Follower Bubble */}
-                  <div className="flex items-end gap-1.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2F4F7] text-[8px] font-semibold text-[#344054]">
-                      MB
-                    </span>
-                    <div className="max-w-[78%] rounded-[18px] rounded-bl-[5px] bg-[#EFEFEF] px-3.5 py-2 text-[12px] leading-snug text-[#0B0D12]">
-                      {testText || "Send it please"}
-                    </div>
-                  </div>
+                  {hasFlowSteps ? (
+                    (() => {
+                      const nodes: React.ReactNode[] = [];
+                      let stoppedAtNotFollowing = false;
 
-                  {/* Interactive Follow-Gate Flow Preview */}
-                  {followGateEnabled ? (
+                      if (triggerType === "keyword" || triggerType === "any_comment") {
+                        nodes.push(
+                          <p
+                            key="private-reply-meta"
+                            className="px-2 pb-1 text-center text-[10px] leading-snug text-[#667085]"
+                          >
+                            <span className="font-semibold text-[#0B0D12]">{cleanHandle}</span>{" "}
+                            messaged you about a comment you made on their post
+                          </p>
+                        );
+                      } else {
+                        nodes.push(
+                          <div key="incoming-dm" className="flex items-end gap-1.5">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2F4F7] text-[8px] font-semibold text-[#344054]">
+                              MB
+                            </span>
+                            <div className="max-w-[78%] rounded-[18px] rounded-bl-[5px] bg-[#EFEFEF] px-3.5 py-2 text-[12px] leading-snug text-[#0B0D12]">
+                              {testText || "Send it please"}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      for (let i = 0; i < flowSteps.length; i++) {
+                        const step = flowSteps[i];
+                        if (step.type === "button_prompt") {
+                          const label = step.buttonLabel.trim() || "Send me the access";
+                          nodes.push(
+                            <div
+                              key={step.id}
+                              className="mr-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-bl-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]"
+                            >
+                              <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-snug">
+                                {replaceVars(step.message || "Tap below to get access.")}
+                              </p>
+                              <div className="border-t border-[#EAECEF] bg-white py-2 text-center font-semibold text-[#1D4ED8]">
+                                {label}
+                              </div>
+                            </div>
+                          );
+                          if (i < flowSteps.length - 1) {
+                            nodes.push(
+                              <div
+                                key={`${step.id}-tap`}
+                                className="ml-auto max-w-[78%] rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] px-3 py-1.5 text-[11px] font-medium text-white"
+                              >
+                                {label}
+                              </div>
+                            );
+                          }
+                        } else if (step.type === "follow_gate") {
+                          const visitLbl = step.visitLabel.trim() || "Visit Profile";
+                          const confirmLbl = step.confirmLabel.trim() || "I'm following";
+                          if (!simFollowing) {
+                            nodes.push(
+                              <div
+                                key={step.id}
+                                className="mr-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-bl-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]"
+                              >
+                                <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-snug">
+                                  {replaceVars(
+                                    step.message ||
+                                      "Looks like you haven't followed me yet. Visit my profile and tap Follow."
+                                  )}
+                                </p>
+                                <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center font-semibold text-[#1D4ED8]">
+                                  <div className="py-2">{visitLbl}</div>
+                                  <div className="py-2">{confirmLbl}</div>
+                                </div>
+                              </div>
+                            );
+                            nodes.push(
+                              <div
+                                key={`${step.id}-tap-no`}
+                                className="ml-auto max-w-[78%] rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] px-3 py-1.5 text-[11px] font-medium text-white"
+                              >
+                                {confirmLbl}
+                              </div>
+                            );
+                            nodes.push(
+                              <div
+                                key={`${step.id}-retry`}
+                                className="mr-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-bl-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]"
+                              >
+                                <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-snug">
+                                  {replaceVars(
+                                    step.notFollowingMessage ||
+                                      "Still not following yet — hit Follow and tap again."
+                                  )}
+                                </p>
+                                <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center font-semibold text-[#1D4ED8]">
+                                  <div className="py-2">{visitLbl}</div>
+                                  <div className="py-2">{confirmLbl}</div>
+                                </div>
+                              </div>
+                            );
+                            stoppedAtNotFollowing = true;
+                            break;
+                          }
+                          nodes.push(
+                            <div
+                              key={step.id}
+                              className="mr-auto max-w-[88%] rounded-[14px] border border-[#EAECEF] bg-[#F8F9FA] px-3 py-1.5 text-[10.5px] text-[#525866]"
+                            >
+                              Follow check passed — skipping straight to next step
+                            </div>
+                          );
+                        } else if (step.type === "link_delivery") {
+                          const stepBtns = step.buttons
+                            .filter((b) => b.label.trim())
+                            .slice(0, 3);
+                          nodes.push(
+                            <div
+                              key={step.id}
+                              className="mr-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-bl-[5px] bg-[#1D4ED8] text-[11.5px] text-white"
+                            >
+                              <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-snug">
+                                {replaceVars(step.message || "Here is your link!")}
+                              </p>
+                              {stepBtns.length > 0 && (
+                                <div className="divide-y divide-white/20 border-t border-white/20 text-center font-semibold text-white">
+                                  {stepBtns.map((lnk, idx) => (
+                                    <div key={`${lnk.label}-${idx}`} className="py-2">
+                                      {lnk.label}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        } else {
+                          const optBtn = step.buttonLabel?.trim();
+                          nodes.push(
+                            <div
+                              key={step.id}
+                              className="mr-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-bl-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]"
+                            >
+                              <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-snug">
+                                {replaceVars(step.message || "Drop your email below!")}
+                              </p>
+                              {optBtn && (
+                                <div className="border-t border-[#EAECEF] bg-white py-2 text-center font-semibold text-[#1D4ED8]">
+                                  {optBtn}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+                      }
+
+                      if (!stoppedAtNotFollowing) {
+                        nodes.push(
+                          <p
+                            key="ai-handoff-note"
+                            className="pt-1 text-center text-[10px] text-[#8A94A6]"
+                          >
+                            AI Closer takes over next
+                          </p>
+                        );
+                      }
+
+                      return nodes;
+                    })()
+                  ) : (
                     <>
-                      <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[12px] text-[#0B0D12]">
-                        <p className="px-3.5 py-2.5 leading-snug">
-                          {followGateMessage.trim() ||
-                            "Tap Follow on our profile to unlock your link."}
-                        </p>
-                        <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center text-[11.5px] font-semibold text-[#1D4ED8]">
-                          <div className="py-2">{followGateVisitLabel || "Visit Profile"}</div>
-                          <div className="py-2">{followGateConfirmLabel || "I'm following"}</div>
-                        </div>
-                      </div>
-
+                      {/* Incoming Follower Bubble */}
                       <div className="flex items-end gap-1.5">
                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2F4F7] text-[8px] font-semibold text-[#344054]">
                           MB
                         </span>
-                        <div className="max-w-[78%] rounded-[18px] rounded-bl-[5px] bg-[#EFEFEF] px-3 py-1.5 text-[11.5px] text-[#0B0D12]">
-                          {followGateConfirmLabel || "I'm following"}
+                        <div className="max-w-[78%] rounded-[18px] rounded-bl-[5px] bg-[#EFEFEF] px-3.5 py-2 text-[12px] leading-snug text-[#0B0D12]">
+                          {testText || "Send it please"}
                         </div>
                       </div>
 
-                      {simFollowing ? (
-                        <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] text-white">
-                          <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-relaxed">
-                            {(rewardDmMessage.trim() || renderedDm)
-                              .replace(/\{\{\s*handle\s*\}\}/gi, "@maya.builds")
-                              .replace(/\{\{\s*username\s*\}\}/gi, "maya.builds")}
+                      {/* Interactive Follow-Gate Flow Preview */}
+                      {followGateEnabled ? (
+                        <>
+                          <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[12px] text-[#0B0D12]">
+                            <p className="px-3.5 py-2.5 leading-snug">
+                              {followGateMessage.trim() ||
+                                "Tap Follow on our profile to unlock your link."}
+                            </p>
+                            <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center text-[11.5px] font-semibold text-[#1D4ED8]">
+                              <div className="py-2">{followGateVisitLabel || "Visit Profile"}</div>
+                              <div className="py-2">{followGateConfirmLabel || "I'm following"}</div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-end gap-1.5">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2F4F7] text-[8px] font-semibold text-[#344054]">
+                              MB
+                            </span>
+                            <div className="max-w-[78%] rounded-[18px] rounded-bl-[5px] bg-[#EFEFEF] px-3 py-1.5 text-[11.5px] text-[#0B0D12]">
+                              {followGateConfirmLabel || "I'm following"}
+                            </div>
+                          </div>
+
+                          {simFollowing ? (
+                            <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] text-white">
+                              <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-relaxed">
+                                {replaceVars(rewardDmMessage.trim() || renderedDm)}
+                              </p>
+                              {validLinks.length > 0 && (
+                                <div className="divide-y divide-white/20 border-t border-white/20 text-center text-[11.5px] font-semibold text-white">
+                                  {validLinks.slice(0, 3).map((lnk, idx) => (
+                                    <div key={`${lnk.label}-${idx}`} className="py-2">
+                                      {lnk.label}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]">
+                              <p className="px-3.5 py-2.5 leading-snug">
+                                {followGateNotFollowingMessage}
+                              </p>
+                              <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center font-semibold text-[#1D4ED8]">
+                                <div className="py-2">{followGateVisitLabel || "Visit Profile"}</div>
+                                <div className="py-2">{followGateConfirmLabel || "I'm following"}</div>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      ) : confirmBeforeLink ? (
+                        <>
+                          <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] text-white">
+                            <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-relaxed">
+                              {renderedDm}
+                            </p>
+                            <div className="border-t border-white/20 py-2 text-center text-[11.5px] font-semibold">
+                              {confirmButtonLabel || "Send me the guide"}
+                            </div>
+                          </div>
+                          {validLinks.length > 0 && (
+                            <div className="ml-auto max-w-[86%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]">
+                              <div className="divide-y divide-[#EAECEF] text-center font-semibold text-[#1D4ED8]">
+                                {validLinks.slice(0, 3).map((lnk, idx) => (
+                                  <div key={`${lnk.label}-${idx}`} className="py-2">
+                                    {lnk.label}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] leading-relaxed text-white">
+                          <p className="whitespace-pre-wrap break-words px-3.5 py-2.5">
+                            {renderedDm}
                           </p>
                           {validLinks.length > 0 && (
                             <div className="divide-y divide-white/20 border-t border-white/20 text-center text-[11.5px] font-semibold text-white">
@@ -450,55 +698,8 @@ export function InstagramPhonePreview({
                             </div>
                           )}
                         </div>
-                      ) : (
-                        <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]">
-                          <p className="px-3.5 py-2.5 leading-snug">
-                            {followGateNotFollowingMessage}
-                          </p>
-                          <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center font-semibold text-[#1D4ED8]">
-                            <div className="py-2">{followGateVisitLabel || "Visit Profile"}</div>
-                            <div className="py-2">{followGateConfirmLabel || "I'm following"}</div>
-                          </div>
-                        </div>
                       )}
                     </>
-                  ) : confirmBeforeLink ? (
-                    <>
-                      <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] text-white">
-                        <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-relaxed">
-                          {renderedDm}
-                        </p>
-                        <div className="border-t border-white/20 py-2 text-center text-[11.5px] font-semibold">
-                          {confirmButtonLabel || "Send me the guide"}
-                        </div>
-                      </div>
-                      {validLinks.length > 0 && (
-                        <div className="ml-auto max-w-[86%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]">
-                          <div className="divide-y divide-[#EAECEF] text-center font-semibold text-[#1D4ED8]">
-                            {validLinks.slice(0, 3).map((lnk, idx) => (
-                              <div key={`${lnk.label}-${idx}`} className="py-2">
-                                {lnk.label}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] leading-relaxed text-white">
-                      <p className="whitespace-pre-wrap break-words px-3.5 py-2.5">
-                        {renderedDm}
-                      </p>
-                      {validLinks.length > 0 && (
-                        <div className="divide-y divide-white/20 border-t border-white/20 text-center text-[11.5px] font-semibold text-white">
-                          {validLinks.slice(0, 3).map((lnk, idx) => (
-                            <div key={`${lnk.label}-${idx}`} className="py-2">
-                              {lnk.label}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   )}
 
                   <p className="text-right text-[10px] text-[#8A94A6]">
@@ -528,7 +729,7 @@ export function InstagramPhonePreview({
 
       {/* Compact Interactive Test Input */}
       <div className="mt-4 w-full max-w-[290px] space-y-2">
-        {followGateEnabled && view === "dm" && (
+        {hasFollowGate && view === "dm" && (
           <div className="grid grid-cols-2 rounded-full border border-[#EAECEF] bg-white p-0.5 text-[11px] font-medium">
             <button
               type="button"

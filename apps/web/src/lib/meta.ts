@@ -634,8 +634,8 @@ function isTemplateRejectionError(err: unknown): boolean {
 
 /**
  * Sends an Instagram DM or Private Reply with up to 3 interactive buttons.
- * - For IGSID (`{ id }`): tries `button` template → `generic` template → plain text + URLs.
- * - For Comment Private Reply (`{ comment_id }`): tries `generic` template → plain text + URLs.
+ * - For both IGSID (`{ id }`) and Comment Private Reply (`{ comment_id }`):
+ *   tries `button` template (when <= 640 chars) → `generic` template → plain text + URLs.
  * Guarantees the recipient always receives the message even if Meta rejects structured templates.
  */
 export async function sendInstagramInteractiveMessage(params: {
@@ -714,7 +714,6 @@ export async function sendInstagramInteractiveMessage(params: {
     return { ...plain, mode: "plain_text" };
   }
 
-  const isCommentReply = "comment_id" in params.recipient;
   const trimmedText = params.text.trim();
   const genericElement: Record<string, unknown> = {
     title: safeSlice(trimmedText, 80) || "Message",
@@ -726,7 +725,7 @@ export async function sendInstagramInteractiveMessage(params: {
 
   let lastTemplateError: MetaApiError | null = null;
 
-  if (!isCommentReply && trimmedText.length <= 640) {
+  if (trimmedText.length <= 640) {
     try {
       const btnRes = await postPayload({
         attachment: {

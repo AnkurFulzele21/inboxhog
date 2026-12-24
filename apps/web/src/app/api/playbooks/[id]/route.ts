@@ -35,7 +35,6 @@ const PlaybookPatchSchema = z.object({
   triggerKeywords: z.array(z.string().trim().min(1).max(40)).max(25).optional(),
   publicReplyTemplates: z
     .array(z.string().trim().min(1).max(200))
-    .min(1)
     .max(10)
     .optional(),
   openingDmTemplate: z.string().trim().min(1).max(900).optional(),
@@ -79,7 +78,7 @@ export async function PATCH(
     );
   }
 
-  const body = await readBoundedJson(request, 16_384);
+  const body = await readBoundedJson(request, 65_536);
   if (!body.ok) {
     return NextResponse.json(
       { error: body.error },

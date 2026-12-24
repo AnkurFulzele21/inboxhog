@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await readBoundedJson(request, 16_384);
+  const body = await readBoundedJson(request, 65_536);
   if (!body.ok) {
     return NextResponse.json(
       { error: body.error },

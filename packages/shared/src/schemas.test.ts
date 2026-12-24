@@ -167,4 +167,116 @@ describe("AutomationFlowConfigSchema", () => {
     });
     expect(badUrl.success).toBe(false);
   });
+
+  it("parses a legacy empty flowConfig object cleanly", () => {
+    const parsed = AutomationFlowConfigSchema.safeParse({});
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.steps).toBeUndefined();
+      expect(parsed.data.ctaButtons).toEqual([]);
+    }
+  });
+
+  it("validates an ordered 4-step access -> follow -> links -> email flow", () => {
+    const parsed = AutomationFlowConfigSchema.safeParse({
+      steps: [
+        {
+          id: "step-1",
+          type: "button_prompt",
+          message: "Hey {{handle}}! Tap below and I'll send you the access.",
+          buttonLabel: "Send me the access",
+        },
+        {
+          id: "step-2",
+          type: "follow_gate",
+          message: "Oops! Follow me first and tap I'm following.",
+        },
+        {
+          id: "step-3",
+          type: "link_delivery",
+          message: "Here is your link!",
+          buttons: [
+            { label: "Open Guide", url: "https://inboxhog.com" },
+            { label: "Watch Video", url: "https://youtube.com" },
+            { label: "PR Form", url: "https://inboxhog.com/pricing" },
+          ],
+        },
+        {
+          id: "step-4",
+          type: "ask_question",
+          message: "Drop your email for future updates!",
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success && parsed.data.steps) {
+      expect(parsed.data.steps).toHaveLength(4);
+      expect(parsed.data.steps[1].type).toBe("follow_gate");
+      if (parsed.data.steps[1].type === "follow_gate") {
+        expect(parsed.data.steps[1].visitLabel).toBe("Visit Profile");
+        expect(parsed.data.steps[1].confirmLabel).toBe("I'm following");
+      }
+    }
+  });
+
+  it("rejects invalid link_delivery buttons and more than 6 steps", () => {
+    const emptyButtons = AutomationFlowConfigSchema.safeParse({
+      steps: [
+        { id: "s1", type: "link_delivery", message: "Links", buttons: [] },
+      ],
+    });
+    expect(emptyButtons.success).toBe(false);
+
+    const fourButtons = AutomationFlowConfigSchema.safeParse({
+      steps: [
+        {
+          id: "s1",
+          type: "link_delivery",
+          message: "Links",
+          buttons: [
+            { label: "One", url: "https://a.example" },
+            { label: "Two", url: "https://b.example" },
+            { label: "Three", url: "https://c.example" },
+            { label: "Four", url: "https://d.example" },
+          ],
+        },
+      ],
+    });
+    expect(fourButtons.success).toBe(false);
+
+    const badScheme = AutomationFlowConfigSchema.safeParse({
+      steps: [
+        {
+          id: "s1",
+          type: "link_delivery",
+          message: "Links",
+          buttons: [{ label: "Bad", url: "javascript:alert(1)" }],
+        },
+      ],
+    });
+    expect(badScheme.success).toBe(false);
+
+    const tooLongLabel = AutomationFlowConfigSchema.safeParse({
+      steps: [
+        {
+          id: "s1",
+          type: "link_delivery",
+          message: "Links",
+          buttons: [
+            { label: "This label is over twenty chars", url: "https://a.example" },
+          ],
+        },
+      ],
+    });
+    expect(tooLongLabel.success).toBe(false);
+
+    const sevenSteps = AutomationFlowConfigSchema.safeParse({
+      steps: Array.from({ length: 7 }, (_, i) => ({
+        id: `s-${i}`,
+        type: "ask_question" as const,
+        message: `Question ${i}`,
+      })),
+    });
+    expect(sevenSteps.success).toBe(false);
+  });
 });
