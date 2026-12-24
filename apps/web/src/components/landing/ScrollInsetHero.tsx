@@ -237,11 +237,13 @@ npx inboxhog leads export --intent hot --format csv`,
 
 const MCP_TOOLS = [
   "list_playbooks",
-  "draft_reply",
-  "approve_draft",
-  "schedule_reel",
+  "create_or_update_playbook",
+  "presign_media_upload",
+  "schedule_instagram_reel",
+  "list_inbox_conversations",
+  "approve_or_send_dm",
+  "list_leads",
   "get_daily_lead_report",
-  "export_leads",
 ];
 
 function LaurelLeft() {
@@ -1227,7 +1229,7 @@ export function ScrollInsetHero() {
                             </p>
                             <div className="flex items-center gap-2">
                               <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[10px] font-semibold text-[#1D4ED8]">
-                                6 MCP tools
+                                8 MCP tools
                               </span>
                               <button
                                 type="button"

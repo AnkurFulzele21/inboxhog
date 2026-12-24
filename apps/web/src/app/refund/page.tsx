@@ -1,10 +1,38 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 
-export const metadata = {
-  title: "Refund, Cancellation & Delivery Policy — InboxHog",
+export const metadata: Metadata = {
+  title: "Refund, Cancellation & Delivery Policy",
   description:
-    "Transparent refund eligibility, subscription cancellation, and instant digital delivery policy for InboxHog Cloud.",
+    "Transparent 7-day refund eligibility, subscription cancellation, and instant digital SaaS delivery policy for InboxHog Cloud.",
+  alternates: {
+    canonical: "/refund",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://inboxhog.com/refund",
+    siteName: "InboxHog",
+    title: "Refund, Cancellation & Delivery Policy — InboxHog",
+    description:
+      "Instant digital provisioning, easy cancellation, and 7-day first-time charge guarantee for InboxHog Cloud subscriptions.",
+    images: [
+      {
+        url: "/brand/inboxhog-og.png",
+        width: 1200,
+        height: 630,
+        alt: "InboxHog Refund & Cancellation Policy",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Refund, Cancellation & Delivery Policy — InboxHog",
+    description:
+      "Transparent refund eligibility and subscription cancellation policy for InboxHog Cloud.",
+    images: ["/brand/inboxhog-og.png"],
+  },
 };
 
 export default function RefundPolicyPage() {
@@ -22,24 +50,24 @@ export default function RefundPolicyPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="font-mono text-xs tracking-[0.08em] text-[#1D4ED8]">
-          Effective: December 2026
-        </p>
-        <h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.035em]">
-          Refund, Cancellation &amp; Delivery Policy
+        <p className="text-sm font-medium text-[#1D4ED8]">Effective December 25, 2026</p>
+        <h1 className="font-editorial-serif mt-2 text-[clamp(2.5rem,5vw,3.5rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
+          Refund, Cancellation &amp;{" "}
+          <span className="italic text-[#1D4ED8]">Delivery Policy</span>
         </h1>
         <p className="mt-4 text-base leading-relaxed text-[#475569]">
-          This policy applies to all paid InboxHog Cloud subscriptions billed through
-          Dodo Payments (global Merchant of Record) or Razorpay (India · INR/UPI/cards).
-          Self-hosted deployments under GNU AGPL-3.0 are free forever.
+          This policy applies to all paid InboxHog Cloud subscriptions operated by
+          Buildkar Media (India) and billed through Dodo Payments (global Merchant of
+          Record) or Razorpay (India · INR, UPI, and cards). Self-hosted deployments under
+          GNU AGPL-3.0-only are free forever.
         </p>
 
-        <div className="mt-10 space-y-8 text-[0.96875rem] leading-[1.7] text-[#334155]">
+        <div className="mt-10 space-y-10 text-[0.96875rem] leading-[1.7] text-[#475569]">
           <section>
-            <h2 className="font-display text-xl font-semibold text-[#0B0D12]">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
               1. Instant Digital Delivery (Shipping Policy)
             </h2>
-            <p className="mt-2">
+            <p className="mt-2.5">
               InboxHog is a digital Software-as-a-Service (SaaS) platform. No physical
               products are shipped. Paid workspace features, quotas, and API access are
               provisioned electronically to your InboxHog account immediately upon payment
@@ -48,10 +76,10 @@ export default function RefundPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-[#0B0D12]">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
               2. Free Trial &amp; Subscription Cancellation
             </h2>
-            <p className="mt-2">
+            <p className="mt-2.5">
               Eligible new workspaces may receive a 7-day free trial before the first
               recurring charge. You may cancel your subscription at any time from{" "}
               <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
@@ -68,10 +96,10 @@ export default function RefundPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-[#0B0D12]">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
               3. Refund Eligibility &amp; Processing Time
             </h2>
-            <ul className="mt-2 list-disc space-y-2 pl-5">
+            <ul className="mt-2.5 list-disc space-y-2 pl-5">
               <li>
                 <strong className="font-semibold text-[#0B0D12]">
                   7-day first-time charge guarantee:
@@ -106,10 +134,10 @@ export default function RefundPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-[#0B0D12]">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
               4. How to Request a Refund
             </h2>
-            <p className="mt-2">
+            <p className="mt-2.5">
               Email{" "}
               <a
                 href="mailto:support@inboxhog.com"
@@ -123,7 +151,10 @@ export default function RefundPolicyPage() {
             </p>
           </section>
 
-          <div className="flex flex-wrap gap-4 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]">
+          <nav
+            aria-label="Legal navigation"
+            className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]"
+          >
             <Link href="/contact" className="font-medium text-[#1D4ED8] hover:underline">
               Contact support
             </Link>
@@ -133,7 +164,10 @@ export default function RefundPolicyPage() {
             <Link href="/privacy" className="hover:text-[#0B0D12]">
               Privacy Policy
             </Link>
-          </div>
+            <Link href="/data-deletion" className="hover:text-[#0B0D12]">
+              Data Deletion
+            </Link>
+          </nav>
         </div>
       </main>
     </div>

@@ -34,7 +34,7 @@ export function EditorialFooter() {
             title: "Developers",
             links: [
               { label: "GitHub Repo", href: "https://github.com/AnkurFulzele21/inboxhog" },
-              { label: "System Health", href: "/api/health" },
+              { label: "npm (inboxhog)", href: "https://www.npmjs.com/package/inboxhog" },
               { label: "CLI (npx inboxhog)", href: "/docs#cli" },
               { label: "Remote MCP (/api/mcp)", href: "/docs#mcp" },
             ],
@@ -43,17 +43,14 @@ export function EditorialFooter() {
             title: "Resources",
             links: [
               { label: "Self-Host Guide", href: "/docs#self-hosting" },
+              { label: "System Health", href: "/api/health" },
               { label: "llms.txt", href: "/llms.txt" },
+              { label: "Sitemap", href: "/sitemap.xml" },
               { label: "Webhooks Guide", href: "/docs#webhooks" },
             ],
           },
         ]}
-        socials={[
-          { icon: "x", href: "https://x.com", label: "InboxHog on X" },
-          { icon: "instagram", href: "https://instagram.com", label: "InboxHog on Instagram" },
-          { icon: "youtube", href: "https://youtube.com", label: "InboxHog on YouTube" },
-          { icon: "linkedin", href: "https://linkedin.com", label: "InboxHog on LinkedIn" },
-        ]}
+        socials={[]}
         copyright="© 2026 InboxHog · Official Meta Instagram Graph API · GNU AGPL-3.0"
         legal={[
           { label: "Privacy Policy", href: "/privacy" },

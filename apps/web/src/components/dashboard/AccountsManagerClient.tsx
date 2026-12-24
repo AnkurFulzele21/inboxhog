@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BookmarkSimple,
   Eye,
@@ -11,10 +12,12 @@ import {
   Plus,
   PushPin,
   PushPinSlash,
-  WarningCircle,
+  Trash,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
+import { notifyDashboard } from "./DashboardNotifications";
 
 export interface ManagedAccountRow {
   id: string;
@@ -69,6 +72,7 @@ export function AccountsManagerClient({
   migrationRequired: boolean;
 }) {
   const isAdmin = role === "owner" || role === "admin";
+  const router = useRouter();
   const [tab, setTab] = useState<"accounts" | "templates">("accounts");
   const [accounts, setAccounts] = useState<ManagedAccountRow[]>(initialAccounts);
   const [search, setSearch] = useState("");
@@ -126,6 +130,42 @@ export function AccountsManagerClient({
         prev.map((row) => (row.id === acct.id ? { ...row, [key]: !nextVal } : row))
       );
       setError(err instanceof Error ? err.message : "Failed to update account.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDisconnectAccount = async (acct: ManagedAccountRow) => {
+    if (!isAdmin || busyId === acct.id) return;
+    const cleanHandle = acct.handle.replace(/^@+/, "");
+    const confirmed = await confirmAction({
+      title: `Disconnect @${cleanHandle}?`,
+      description:
+        "This permanently removes its encrypted token, linked automations, scheduled posts, and conversation history.",
+      confirmLabel: "Disconnect account",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    setError(null);
+    setNotice(null);
+    setBusyId(acct.id);
+    try {
+      const res = await fetch("/api/auth/meta/disconnect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: acct.id }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || "Could not disconnect account.");
+      }
+      setAccounts((prev) => prev.filter((row) => row.id !== acct.id));
+      notifyDashboard({ message: `Disconnected @${cleanHandle}.`, tone: "info" });
+      setNotice(`Disconnected @${cleanHandle}.`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not disconnect account.");
     } finally {
       setBusyId(null);
     }
@@ -240,13 +280,14 @@ export function AccountsManagerClient({
                   <th className="px-4 py-3.5">Leads</th>
                   <th className="px-4 py-3.5 text-right">Pin</th>
                   <th className="px-4 py-3.5 text-right">Hide</th>
+                  {isAdmin && <th className="px-4 py-3.5 text-right">Remove</th>}
                   <th className="px-5 py-3.5 text-right">Open</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7]">
                 {visibleAccounts.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-5 py-12 text-center text-sm text-[#525866]">
+                    <td colSpan={isAdmin ? 9 : 8} className="px-5 py-12 text-center text-sm text-[#525866]">
                       No accounts match this view. Click <strong>Add new account</strong> to connect Instagram.
                     </td>
                   </tr>
@@ -320,6 +361,19 @@ export function AccountsManagerClient({
                           )}
                         </button>
                       </td>
+                      {isAdmin && (
+                        <td className="px-4 py-3.5 text-right">
+                          <button
+                            type="button"
+                            disabled={busyId === acct.id}
+                            aria-label={`Disconnect @${acct.handle.replace(/^@+/, "")}`}
+                            onClick={() => void handleDisconnectAccount(acct)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] text-[#667085] transition-colors hover:border-[#FECDCA] hover:bg-[#FEF3F2] hover:text-[#B42318] disabled:opacity-40"
+                          >
+                            <Trash className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
                       <td className="px-5 py-3.5 text-right">
                         <Link
                           href="/dashboard/inbox"

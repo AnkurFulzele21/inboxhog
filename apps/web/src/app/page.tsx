@@ -1,47 +1,50 @@
-"use client";
+import type { Metadata } from "next";
+import { LandingPageClient } from "@/components/landing/LandingPageClient";
+import { buildHomeGraph, serializeJsonLd } from "@/lib/seo-schema";
 
-import { MotionConfig } from "motion/react";
-import { SmoothScrollProvider } from "@/components/landing/SmoothScrollProvider";
-import { OpeningCurtain } from "@/components/landing/OpeningCurtain";
-import { FloatingNav } from "@/components/landing/FloatingNav";
-import { ScrollInsetHero } from "@/components/landing/ScrollInsetHero";
-import { PhoneJourneySection } from "@/components/landing/PhoneJourneySection";
-import { DreamMachineGrid } from "@/components/landing/DreamMachineGrid";
-import { TurnItOnTimeline } from "@/components/landing/TurnItOnTimeline";
-import { WorkflowMasonry } from "@/components/landing/WorkflowMasonry";
-import { FannedProductCards } from "@/components/landing/FannedProductCards";
-import { PricingSection } from "@/components/landing/PricingSection";
-import { FaqAccordion } from "@/components/landing/FaqAccordion";
-import { EditorialFooter } from "@/components/landing/EditorialFooter";
+export const metadata: Metadata = {
+  title: {
+    absolute: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+  },
+  description:
+    "Open-source ManyChat alternative for Instagram DM automation, direct-to-R2 Reel scheduling, and AI closer agents. Unlimited contacts from $29/mo or self-host free under GNU AGPL-3.0.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://inboxhog.com/",
+    siteName: "InboxHog",
+    title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    description:
+      "Schedule Reels, auto-reply to comments, and close Instagram DMs with AI via Web UI, CLI, or ChatGPT/Claude Remote MCP. Flat pricing, unlimited contacts.",
+    images: [
+      {
+        url: "/brand/inboxhog-og.png",
+        width: 1200,
+        height: 630,
+        alt: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    description:
+      "Open-source ManyChat alternative with 3-field Comment-to-DM Playbooks, direct R2 Reel scheduling, CLI, and 8 Remote MCP tools.",
+    images: ["/brand/inboxhog-og.png"],
+  },
+};
 
 export default function HomePage() {
   return (
-    <MotionConfig reducedMotion="user">
-      <SmoothScrollProvider>
-        <div className="min-h-screen bg-white text-[#0B0D12]">
-          <OpeningCurtain />
-          <FloatingNav />
-          <main>
-            <ScrollInsetHero />
-            <PhoneJourneySection />
-            <DreamMachineGrid />
-            <TurnItOnTimeline />
-            <WorkflowMasonry />
-            {/* Shared luminous ice-blue wash spanning Fanned Cards into Pricing (Fruitful frame 28) */}
-            <div
-              style={{
-                background:
-                  "linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 16%, #DCEBF8 36%, #E4F0FB 86%, #DCEBF8 100%)",
-              }}
-            >
-              <FannedProductCards />
-              <PricingSection />
-            </div>
-            <FaqAccordion />
-          </main>
-          <EditorialFooter />
-        </div>
-      </SmoothScrollProvider>
-    </MotionConfig>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeGraph()) }}
+      />
+      <LandingPageClient />
+    </>
   );
 }

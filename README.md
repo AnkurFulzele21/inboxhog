@@ -1,19 +1,22 @@
 # InboxHog
 
+![InboxHog Banner](./docs/assets/inboxhog-banner.png)
+
 **Turn every Instagram Reel into closed DM leads — open-source, self-hostable, and built for AI agents.**
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)
+![npm](https://img.shields.io/badge/npm-inboxhog@0.2.1-CB3837?style=flat-square&logo=npm&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-OAuth_2.1_+_PKCE-1D4ED8?style=flat-square)
 
-[Cloud (`inboxhog.com`)](https://inboxhog.com) · [Quick Start](#docker-compose-quickstart) · [CLI (`npx inboxhog`)](#agent-cli) · [Remote MCP](#remote-mcp-claude--chatgpt) · [Skill (`SKILL.md`)](./skills/inboxhog/SKILL.md) · [Self-Host Guide](./docs/SELF_HOSTING_META_SETUP.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md)
+[Cloud (`inboxhog.com`)](https://inboxhog.com) · [npm (`inboxhog`)](https://www.npmjs.com/package/inboxhog) · [Quick Start](#docker-compose-quickstart) · [CLI (`npx inboxhog`)](#agent-cli) · [Remote MCP](#remote-mcp-claude--chatgpt) · [Skill (`SKILL.md`)](./skills/inboxhog/SKILL.md) · [Self-Host Guide](./docs/SELF_HOSTING_META_SETUP.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md)
 
 ---
 
 ## Demo
 
-> **Demo clip slot:** Record and commit the 45-second dogfooded Reel-to-Lead outcome walkthrough GIF/MP4 (`docs/assets/inboxhog-demo.gif`) here before tagging `v1.0.0`.
+> **Live demo clip slot:** Record and commit the 45-second phone Reel-to-Lead walkthrough (`docs/assets/inboxhog-demo.gif`) here before tagging `v1.0.0`.
 
 What happens in the loop:
 1. Schedule an Instagram Reel (direct-to-R2 upload) with a 3-field Playbook attached.
@@ -26,21 +29,26 @@ What happens in the loop:
 
 - **Replace flowchart spaghetti with 3-field Playbooks:** Trigger & keywords, AI closer goal + approved links, and `draft_approve` vs `auto_send` safety mode.
 - **Official Meta Graph API (Unified Login ready):** Supports Meta's 2026 Unified Login (`META_LOGIN_CONFIG_ID` non-expiring System User tokens) and legacy Instagram Business Login.
-- **Agent-First from day one:** Control everything from the web dashboard, a 1-line OAuth 2.1 CLI (`npx inboxhog`), or Claude/ChatGPT via Remote Streamable HTTP MCP (`/api/mcp`).
+- **Agent-First from day one:** Control everything from the web dashboard, a zero-dependency OAuth 2.1 CLI (`inboxhog@0.2.1`), or Claude/ChatGPT via Remote Streamable HTTP MCP (`/api/mcp`).
 - **Self-Host Cloud MCP Proxy:** Keep your own Docker instance private on your VPS while pairing Claude/ChatGPT over InboxHog's encrypted, SSRF-hardened Cloud Proxy.
 
 ---
 
-## Agent CLI
+## Agent CLI (`inboxhog@0.2.1`)
 
 Zero raw API keys leaked into LLM context — browser OAuth 2.1 + PKCE stores credentials atomically at `~/.inboxhog/credentials.json` (`0600`).
 
 ```bash
-# Authenticate against Cloud or your own self-hosted URL
-npx inboxhog login --url https://your-instance.com
+# Authenticate against InboxHog Cloud (or pass --url for self-hosted)
+npx inboxhog login --url https://inboxhog.com
 
-# Create a 3-field Comment-to-DM Playbook
-npx inboxhog playbooks:create --keyword GUIDE --offer https://yourdomain.com/guide --mode draft_approve --json
+# Check active session & workspace or sign out
+npx inboxhog whoami
+npx inboxhog logout
+
+# List existing Playbooks or create a 3-field Comment-to-DM Playbook
+npx inboxhog playbooks:list --json
+npx inboxhog playbooks:create --keyword GUIDE --offer https://inboxhog.com/guide --mode draft_approve --json
 
 # Upload & schedule an Instagram Reel
 npx inboxhog reels:schedule --video ./demo.mp4 --caption "Comment GUIDE" --at 2026-12-25T15:00:00Z --json
@@ -59,7 +67,7 @@ npx inboxhog stats:daily --json
 Point any OAuth 2.1 MCP client at:
 
 ```text
-https://<your-domain>/api/mcp
+https://inboxhog.com/api/mcp
 ```
 
 RFC 8414 & RFC 9728 discovery metadata (`/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`) and Dynamic Client Registration (`/oauth/register`) are built in.
@@ -68,9 +76,11 @@ RFC 8414 & RFC 9728 discovery metadata (`/.well-known/oauth-authorization-server
 |---|---|---|
 | `list_playbooks` | `playbooks:write` or `inbox:read` | List workspace Playbooks |
 | `create_or_update_playbook` | `playbooks:write` | Create or update a 3-field Playbook |
-| `schedule_instagram_reel` | `reels:write` | Schedule an uploaded MP4 Reel |
+| `presign_media_upload` | `reels:write` | Request a short-lived signed PUT URL to upload an MP4 Reel |
+| `schedule_instagram_reel` | `reels:write` | Schedule an uploaded MP4 Reel with an optional Playbook |
 | `list_inbox_conversations` | `inbox:read` | Read live DM threads & pending drafts |
 | `approve_or_send_dm` | `inbox:write` | Approve an AI draft or send a manual DM |
+| `list_leads` | `leads:read` | List captured Instagram leads (filter by intent or search) |
 | `get_daily_lead_report` | `stats:read` | Return 24h outcome counts & token health |
 
 ---
@@ -109,7 +119,7 @@ See [`docs/DEPLOY_TEMPLATES.md`](./docs/DEPLOY_TEMPLATES.md) for step-by-step de
 | Anti-Ban Queue & Scheduler | Upstash QStash (3–15s jitter + retries) |
 | Video Storage | Cloudflare R2 (AWS SigV4 presigned direct uploads) |
 | AI Closer | Google Gemini (`gemini-3.5-flash-lite`), OpenAI, or Anthropic (+ BYO key) |
-| Billing (Cloud optional) | Dodo Payments (Merchant of Record) |
+| Billing (Cloud optional) | Dodo Payments (Merchant of Record) & Razorpay (India INR/UPI/cards) |
 | Alerts & Monitoring | Resend + structured JSON logs + `ERROR_MONITOR_WEBHOOK_URL` |
 
 ---
@@ -118,9 +128,9 @@ See [`docs/DEPLOY_TEMPLATES.md`](./docs/DEPLOY_TEMPLATES.md) for step-by-step de
 
 | Path | Package | Purpose |
 |---|---|---|
-| `apps/web` | `@inboxhog/web` | Next.js 16 Dashboard, Meta/Dodo Webhooks, QStash Workers, OAuth 2.1 + `/api/mcp` |
+| `apps/web` | `@inboxhog/web` | Next.js 16 Dashboard, Meta/Billing Webhooks, QStash Workers, OAuth 2.1 + `/api/mcp` |
 | `packages/shared` | `@inboxhog/shared` | Zod schemas, AES-256-GCM vault, SSRF guards, R2 SigV4, rate limiter, CSV exporter |
-| `packages/cli` | `inboxhog` | Zero-dependency OAuth 2.1 CLI (`v0.2.0`) |
+| `packages/cli` | `inboxhog` | Zero-dependency OAuth 2.1 CLI (`v0.2.1`) |
 | `skills/inboxhog` | `SKILL.md` | Installable workflow skill for OpenClaw, Claude Code, Cursor & Antigravity |
 | `supabase/migrations` | SQL | `0001` schema/RLS, `0002` Realtime, `0003` OAuth 2.1 agent tables |
 
@@ -139,6 +149,12 @@ npm run doctor          # Environment readiness check
 See [`docs/SECURITY_AUDIT_LOG.md`](./docs/SECURITY_AUDIT_LOG.md) and [`docs/MONITORING_AND_UPTIME.md`](./docs/MONITORING_AND_UPTIME.md) for defensive security audits and uptime monitoring.
 
 ---
+
+## Support & Legal
+
+- Operated by **Buildkar Media** (Proprietor: Ankur Fulzele, India)
+- Support & Privacy / Grievance Officer: [`support@inboxhog.com`](mailto:support@inboxhog.com)
+- Policies: [Privacy](https://inboxhog.com/privacy) · [Terms](https://inboxhog.com/terms) · [Refunds](https://inboxhog.com/refund) · [Data Deletion](https://inboxhog.com/data-deletion)
 
 ## License
 

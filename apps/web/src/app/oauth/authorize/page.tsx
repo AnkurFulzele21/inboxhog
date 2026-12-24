@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,6 +10,11 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { OAuthAuthorizeExperience } from "@/components/oauth/OAuthAuthorizeExperience";
+
+export const metadata: Metadata = {
+  title: "Authorize Agent",
+  robots: { index: false, follow: false },
+};
 
 const META_ERROR_MESSAGES: Record<string, string> = {
   forbidden: "Only workspace owners and admins can connect Instagram accounts.",

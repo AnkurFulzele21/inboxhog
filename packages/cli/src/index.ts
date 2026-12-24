@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const DEFAULT_BASE_URL = "https://inboxhog.com";
 const CREDENTIALS_DIR = path.join(os.homedir(), ".inboxhog");
 const CREDENTIALS_PATH = path.join(CREDENTIALS_DIR, "credentials.json");

@@ -1,10 +1,39 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export const metadata = {
-  title: "Data Deletion Instructions — InboxHog",
-  description: "How to delete your Instagram connection and InboxHog workspace data.",
+export const metadata: Metadata = {
+  title: "Data Deletion Instructions",
+  description:
+    "How to disconnect Instagram and delete your InboxHog workspace data immediately via Dashboard, Meta revocation callback, or email support.",
+  alternates: {
+    canonical: "/data-deletion",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://inboxhog.com/data-deletion",
+    siteName: "InboxHog",
+    title: "Data Deletion Instructions — InboxHog",
+    description:
+      "Self-serve disconnect, Meta deletion callback status lookup, and email deletion requests for InboxHog Cloud.",
+    images: [
+      {
+        url: "/brand/inboxhog-og.png",
+        width: 1200,
+        height: 630,
+        alt: "InboxHog Data Deletion Instructions",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Data Deletion Instructions — InboxHog",
+    description:
+      "Disconnect your Instagram account or permanently delete your InboxHog workspace data.",
+    images: ["/brand/inboxhog-og.png"],
+  },
 };
 
 const CODE_REGEX = /^ih_del_[0-9a-f]{16}$/;
@@ -52,47 +81,51 @@ export default async function DataDeletionPage(props: {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#1E40AF]">
-          Meta Data Deletion Compliance
-        </p>
-        <h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.035em]">
-          Data Deletion Instructions
+        <p className="text-sm font-medium text-[#1D4ED8]">Meta Data Deletion Compliance</p>
+        <h1 className="font-editorial-serif mt-2 text-[clamp(2.5rem,5vw,3.5rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
+          Data Deletion <span className="italic text-[#1D4ED8]">Instructions</span>
         </h1>
         <p className="mt-4 text-base leading-relaxed text-[#475569]">
-          InboxHog deletes your Instagram tokens, Playbooks, conversations, and captured
-          leads upon request using any of the options below.
+          InboxHog deletes your encrypted Instagram tokens, Playbooks, scheduled Reels,
+          conversation messages, and captured leads using any of the three options below.
         </p>
 
         {rawCode ? (
           <div
-            className={`mt-8 rounded-2xl border p-5 text-sm ${
+            className={`mt-8 rounded-2xl border p-6 text-sm leading-relaxed ${
               status?.found
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-amber-200 bg-amber-50 text-amber-900"
+                ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#0B0D12]"
+                : "border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]"
             }`}
           >
             {status?.found ? (
               <>
-                <p className="font-semibold">Deletion Request Completed</p>
-                <p className="mt-1">
+                <p className="font-semibold text-[#1D4ED8]">Deletion Request Completed</p>
+                <p className="mt-1.5 text-[#334155]">
                   Confirmation code{" "}
-                  <code className="font-mono text-xs">{rawCode}</code> was processed
+                  <code className="font-mono text-xs font-medium text-[#0B0D12]">
+                    {rawCode}
+                  </code>{" "}
+                  was processed
                   {status.completedAt
                     ? ` on ${new Date(status.completedAt).toUTCString()}`
                     : ""}
                   . Any connected Instagram tokens, playbooks, scheduled posts, and
-                  conversation messages have been removed. Lead records (if captured)
-                  are unlinked and can be permanently removed on email request.
+                  conversation messages have been removed. Lead records (if captured) are
+                  unlinked and can be permanently removed on email request.
                 </p>
               </>
             ) : (
               <>
-                <p className="font-semibold">Confirmation Code Not Found</p>
-                <p className="mt-1">
-                  No completed deletion request matched that code. If you need help,
+                <p className="font-semibold text-[#0B0D12]">Confirmation Code Not Found</p>
+                <p className="mt-1.5 text-[#475569]">
+                  No completed deletion request matched that code. If you need assistance,
                   email{" "}
-                  <a href="mailto:hello@inboxhog.com" className="underline">
-                    hello@inboxhog.com
+                  <a
+                    href="mailto:support@inboxhog.com"
+                    className="font-medium text-[#1D4ED8] hover:underline"
+                  >
+                    support@inboxhog.com
                   </a>
                   .
                 </p>
@@ -101,33 +134,100 @@ export default async function DataDeletionPage(props: {
           </div>
         ) : null}
 
-        <div className="mt-10 space-y-6 text-[0.96875rem] leading-[1.7] text-[#334155]">
-          <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-6">
-            <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
-              Option 1: Revoke from Instagram / Meta
+        <div className="mt-10 space-y-5 text-[0.96875rem] leading-[1.7] text-[#475569]">
+          <section className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+              Option 1: Instant Self-Serve Disconnect
             </h2>
-            <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-              <li>Open Instagram → <strong>Settings → Website permissions → Apps and websites</strong>.</li>
-              <li>Find <strong>InboxHog</strong> and click <strong>Remove</strong>.</li>
-              <li>Meta sends a signed deletion callback to <code className="font-mono text-xs">/api/meta/data-deletion</code>.</li>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5">
+              <li>
+                Sign in to InboxHog and open{" "}
+                <strong className="font-semibold text-[#0B0D12]">
+                  Dashboard → Accounts
+                </strong>{" "}
+                (or{" "}
+                <strong className="font-semibold text-[#0B0D12]">
+                  Settings
+                </strong>
+                ).
+              </li>
+              <li>
+                Click <strong className="font-semibold text-[#0B0D12]">Disconnect</strong>{" "}
+                next to the Instagram account you want to remove.
+              </li>
+              <li>
+                Your encrypted Meta OAuth access token is purged immediately from our
+                database and automations stop right away.
+              </li>
             </ol>
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-6">
-            <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
-              Option 2: Email Deletion Request
+          <section className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+              Option 2: Revoke from Instagram / Meta
             </h2>
-            <p className="mt-2">
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5">
+              <li>
+                Open Instagram →{" "}
+                <strong className="font-semibold text-[#0B0D12]">
+                  Settings → Website permissions → Apps and websites
+                </strong>
+                .
+              </li>
+              <li>
+                Find <strong className="font-semibold text-[#0B0D12]">InboxHog</strong> and
+                click <strong className="font-semibold text-[#0B0D12]">Remove</strong>.
+              </li>
+              <li>
+                Meta sends a signed deletion callback to{" "}
+                <code className="font-mono text-xs text-[#0B0D12]">
+                  /api/meta/data-deletion
+                </code>{" "}
+                and provides a confirmation link to track completion on this page.
+              </li>
+            </ol>
+          </section>
+
+          <section className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-6">
+            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+              Option 3: Email Deletion Request
+            </h2>
+            <p className="mt-3">
               Email{" "}
-              <a href="mailto:hello@inboxhog.com" className="font-medium text-[#1D4ED8] underline">
-                hello@inboxhog.com
+              <a
+                href="mailto:support@inboxhog.com"
+                className="font-medium text-[#1D4ED8] hover:underline"
+              >
+                support@inboxhog.com
               </a>{" "}
-              with the subject <strong>&ldquo;Delete my InboxHog data&rdquo;</strong> and
-              your connected Instagram handle. We permanently delete your encrypted tokens,
-              messages, and workspace records within 7 business days.
+              with the subject{" "}
+              <strong className="font-semibold text-[#0B0D12]">
+                &ldquo;Delete my InboxHog data&rdquo;
+              </strong>{" "}
+              and your connected Instagram handle (and workspace email). We permanently
+              delete your encrypted tokens, messages, leads, and workspace records within
+              7 business days.
             </p>
-          </div>
+          </section>
         </div>
+
+        <nav
+          aria-label="Legal navigation"
+          className="mt-10 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]"
+        >
+          <Link href="/privacy" className="hover:text-[#0B0D12]">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="hover:text-[#0B0D12]">
+            Terms of Service
+          </Link>
+          <Link href="/refund" className="hover:text-[#0B0D12]">
+            Refund Policy
+          </Link>
+          <Link href="/contact" className="font-medium text-[#1D4ED8] hover:underline">
+            Contact Support
+          </Link>
+        </nav>
       </main>
     </div>
   );
