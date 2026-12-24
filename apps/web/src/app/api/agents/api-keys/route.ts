@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "API keys table is not installed yet. Run supabase/migrations/0004_workspace_api_keys.sql in Supabase SQL Editor.",
+            "API keys are temporarily unavailable. Please try again shortly.",
         },
         { status: 503, headers: NO_STORE }
       );
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "API keys table is not installed yet. Run supabase/migrations/0004_workspace_api_keys.sql in Supabase SQL Editor.",
+            "API keys are temporarily unavailable. Please try again shortly.",
         },
         { status: 503, headers: NO_STORE }
       );

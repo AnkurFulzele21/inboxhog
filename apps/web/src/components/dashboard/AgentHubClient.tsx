@@ -489,7 +489,7 @@ export function AgentHubClient({
           {apiKeysMigrationMissing && (
             <StatusNotice
               tone="info"
-              message="Apply supabase/migrations/0004_workspace_api_keys.sql in Supabase SQL Editor to activate static API keys."
+              message="API keys are temporarily unavailable. Please refresh or contact support."
             />
           )}
 

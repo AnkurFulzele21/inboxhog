@@ -271,11 +271,6 @@ export function InboxHogAiClient({
         </div>
       </header>
 
-      {migrationRequired && (
-        <p className="rounded-xl border border-[#EAECEF] bg-white px-4 py-2.5 text-xs text-[#525866]">
-          Apply <code>0005_company_saas_os.sql</code> in Supabase to persist sources and skills.
-        </p>
-      )}
       {(error || notice) && (
         <div
           role={error ? "alert" : "status"}

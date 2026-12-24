@@ -893,17 +893,13 @@ export function SchedulePlaybookStudio({
           if (meta.isEdit) {
             setPlaybooks((prev) => prev.map((p) => (p.id === pb.id ? pb : p)));
             notifyDashboard({
-              message: meta.migrationRequired
-                ? `Updated "${pb.name}". Apply SQL migration 0010 in Supabase to persist interactive button settings.`
-                : `Updated "${pb.name}".`,
-              tone: meta.migrationRequired ? "info" : "success",
+              message: `Saved changes to "${pb.name}".`,
+              tone: "success",
             });
           } else {
             setPlaybooks((prev) => [pb, ...prev]);
             notifyDashboard({
-              message: meta.migrationRequired
-                ? `Saved base "${pb.name}". Apply SQL migrations 0005 & 0010 for interactive button settings.`
-                : `Published "${pb.name}".`,
+              message: `Published "${pb.name}".`,
               tone: "success",
             });
           }
@@ -973,22 +969,18 @@ export function SchedulePlaybookStudio({
               prev.map((p) => (p.id === savedPost.id ? savedPost : p))
             );
             notifyDashboard({
-              message: meta.migrationRequired
-                ? "Reel rescheduled. Run migration 0009 in Supabase to save cover, audio, and collaborators."
-                : meta.publishNow
-                  ? "Reel queued for immediate publishing."
-                  : "Reel updated and rescheduled.",
+              message: meta.publishNow
+                ? "Reel queued for immediate publishing."
+                : "Reel updated and rescheduled.",
               tone: "success",
               showActivityAction: true,
             });
           } else {
             setPosts((prev) => [savedPost, ...prev]);
             notifyDashboard({
-              message: meta.migrationRequired
-                ? "Reel scheduled. Run migration 0009 in Supabase to save cover, audio, and collaborators."
-                : meta.publishNow
-                  ? "Reel uploaded and queued to post now."
-                  : "Reel scheduled in your local timezone.",
+              message: meta.publishNow
+                ? "Reel uploaded and queued to post now."
+                : "Reel scheduled in your local timezone.",
               tone: "success",
               showActivityAction: true,
             });

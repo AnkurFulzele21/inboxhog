@@ -167,7 +167,7 @@ export function LiveInstagramFeedTab({
               ) : null}
             </p>
             <p className="text-xs text-[#667085]">
-              Pick any published Reel or post to target comments specifically on that post (requires migration 0005).
+              Pick any published Reel or post to trigger an automation on its comments.
             </p>
           </div>
           {accounts.length > 1 && (

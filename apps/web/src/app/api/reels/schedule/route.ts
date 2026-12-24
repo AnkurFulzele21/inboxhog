@@ -304,7 +304,7 @@ export async function POST(request: NextRequest) {
       .from("scheduled_posts")
       .update({
         status: "failed",
-        error_message: "Failed to enqueue Reel publishing job with QStash.",
+        error_message: "Failed to schedule Reel publishing. Please retry.",
       })
       .eq("id", inserted.data.id)
       .eq("workspace_id", context.workspaceId);

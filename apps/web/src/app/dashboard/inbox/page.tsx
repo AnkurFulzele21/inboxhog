@@ -154,7 +154,7 @@ export default async function InboxPage() {
     return (
       <div className="p-8">
         <div className="rounded-xl border border-[#E4E7EC] bg-white p-10 text-center text-sm text-[#525866]">
-          Workspace setup pending migration.
+          Workspace inbox is still initializing. Please refresh shortly.
         </div>
       </div>
     );
@@ -162,11 +162,6 @@ export default async function InboxPage() {
 
   return (
     <div className="flex h-full flex-col">
-      {migrationRequired && (
-        <div className="shrink-0 border-b border-[#EAECEF] bg-[#FAFAFB] px-4 py-2 text-xs text-[#525866]">
-          Apply <code>supabase/migrations/0005_company_saas_os.sql</code> in Supabase SQL Editor to enable favorites, reminders, labels, and canned replies.
-        </div>
-      )}
       <div className="min-h-0 flex-1">
         <RealtimeInbox
           workspaceId={context.workspaceId}

@@ -129,8 +129,7 @@ export async function PATCH(
     if (folderCheck.error?.code === "42P01" || folderCheck.error?.code === "PGRST205") {
       return NextResponse.json(
         {
-          error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to organize Playbooks into folders.",
+          error: "Folders are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }
@@ -209,37 +208,13 @@ export async function PATCH(
 
   if (updated.error) {
     if (isMissingColumn(updated.error)) {
-      const { flow_config: _ignored, ...withoutFlow } = updatePayload;
-      if (Object.keys(withoutFlow).length > 0) {
-        const midUpdated = await supabase
-          .from("playbooks")
-          .update(withoutFlow)
-          .eq("id", id)
-          .eq("workspace_id", context.workspaceId)
-          .select(MID_SELECT)
-          .maybeSingle();
-        if (!midUpdated.error && midUpdated.data) {
-          await supabase.from("audit_logs").insert({
-            workspace_id: context.workspaceId,
-            actor_user_id: context.userId,
-            action: "playbook.updated",
-            resource_type: "playbook",
-            resource_id: id,
-            metadata: { fields: Object.keys(withoutFlow) },
-          });
-          return NextResponse.json(
-            { playbook: midUpdated.data, migrationRequired: true },
-            { headers: NO_STORE }
-          );
-        }
-      }
+      console.error("[playbooks PATCH] missing column:", updated.error.code, updated.error.message);
       return NextResponse.json(
         {
-          error:
-            "Apply supabase/migrations/0010_automation_interactive_buttons.sql in Supabase SQL Editor to save interactive button settings.",
+          error: "Your automation couldn't be saved right now. Please try again shortly.",
           migrationRequired: true,
         },
-        { status: 409, headers: NO_STORE }
+        { status: 503, headers: NO_STORE }
       );
     }
     return NextResponse.json(

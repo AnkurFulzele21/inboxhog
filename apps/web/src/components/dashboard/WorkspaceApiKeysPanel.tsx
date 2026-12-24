@@ -200,11 +200,7 @@ export function WorkspaceApiKeysPanel({
           role="alert"
           className="rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]"
         >
-          Paste{" "}
-          <code className="font-mono font-semibold">
-            supabase/migrations/0004_workspace_api_keys.sql
-          </code>{" "}
-          into your Supabase SQL Editor and run it to activate Static API Keys.
+          API keys are temporarily unavailable. Please refresh or contact support.
         </div>
       ) : null}
 

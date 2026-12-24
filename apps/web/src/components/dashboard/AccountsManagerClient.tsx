@@ -175,15 +175,6 @@ export function AccountsManagerClient({
         </div>
       </div>
 
-      {migrationRequired && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]">
-          <WarningCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525866]" weight="fill" />
-          <span>
-            Apply <code className="font-mono font-semibold">supabase/migrations/0005_company_saas_os.sql</code> in Supabase SQL Editor to persist Pin, Hide, and custom Workspace Templates.
-          </span>
-        </div>
-      )}
-
       {error && (
         <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       )}

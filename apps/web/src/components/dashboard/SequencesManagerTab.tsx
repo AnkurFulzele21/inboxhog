@@ -171,11 +171,6 @@ export function SequencesManagerTab({
 
   return (
     <div className="space-y-4">
-      {migrationRequired && (
-        <p className="rounded-xl border border-[#EAECEF] bg-white px-4 py-2.5 text-xs text-[#525866]">
-          Apply <code>0005_company_saas_os.sql</code> in Supabase to save sequences.
-        </p>
-      )}
       {error && (
         <p role="alert" className="rounded-xl border border-[#EAECEF] bg-white px-4 py-2.5 text-xs text-[#B42318]">
           {error}
@@ -190,7 +185,7 @@ export function SequencesManagerTab({
               No sequences yet
             </p>
             <p className="mt-1 text-xs text-[#667085]">
-              Save timed follow-up DM blueprints (QStash dispatch coming next).
+              Build timed multi-day follow-up DM flows for new leads.
             </p>
             <button
               type="button"

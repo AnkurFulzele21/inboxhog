@@ -90,7 +90,7 @@ export async function PATCH(
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to use favorites, completed status, and reminders.",
+            "Favorites, reminders, and status updates are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }

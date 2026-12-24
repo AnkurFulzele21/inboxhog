@@ -599,7 +599,7 @@ export function DashboardShell({
         )}
         {schemaMissing && (
           <div className="shrink-0 border-b border-[#EAECEF] bg-[#FAFAFB] px-5 py-2.5 text-xs text-[#525866]">
-            Database setup pending — apply migrations in Supabase SQL Editor.
+            Workspace sync is temporarily unavailable. Please refresh shortly.
           </div>
         )}
         <main

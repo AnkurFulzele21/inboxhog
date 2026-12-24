@@ -458,7 +458,7 @@ export async function scheduleReelForWorkspace(
     return {
       ok: false,
       status: 503,
-      error: "Post saved, but scheduling queue failed. Verify QStash keys.",
+      error: "Post saved, but scheduling failed. Please retry from the calendar.",
     };
   }
 }

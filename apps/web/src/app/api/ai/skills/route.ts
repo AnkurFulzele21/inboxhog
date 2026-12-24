@@ -153,7 +153,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to persist AI Skills settings.",
+            "AI skills are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }

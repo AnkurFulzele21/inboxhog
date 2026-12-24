@@ -443,7 +443,7 @@ export function ReelComposerDrawer({
         error?: string;
       };
       if (!presignRes.ok || !presignJson.uploadUrl || !presignJson.objectKey) {
-        throw new Error(presignJson.error || "R2 upload unavailable.");
+        throw new Error(presignJson.error || "Video upload is temporarily unavailable. Please try again.");
       }
 
       await uploadViaXhr(presignJson.uploadUrl, videoFile!, "video/mp4", setUploadProgress);
@@ -489,7 +489,7 @@ export function ReelComposerDrawer({
       onClose={onClose}
       widthClass="max-w-3xl"
       title={isEdit ? "Edit & reschedule Reel" : "Schedule Reel"}
-      subtitle={`Times in ${tzBadge} · Auto-deletes media from R2 after publish`}
+      subtitle={`Times in ${tzBadge} · Media clears automatically after publish`}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] text-[#667085]">{tzBadge}</span>
@@ -638,7 +638,7 @@ export function ReelComposerDrawer({
           {!isEdit && !r2Ready && (
             <StatusNotice
               tone="info"
-              message="Add Cloudflare R2 credentials in env to enable MP4 uploads."
+              message="Video uploads are temporarily unavailable. Please try again shortly."
             />
           )}
 

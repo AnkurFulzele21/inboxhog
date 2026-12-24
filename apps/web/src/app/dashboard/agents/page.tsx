@@ -58,7 +58,7 @@ export default async function AgentsPage() {
 
     if (proxyRes.error || tokenRes.error) {
       loadError =
-        "Some agent connection data could not be loaded. Confirm database migrations are up to date.";
+        "Some agent connection data could not be loaded. Please refresh the page to retry.";
     }
     if (apiKeyRes.error) {
       if (isMissingTable(apiKeyRes.error.message)) {
@@ -66,7 +66,7 @@ export default async function AgentsPage() {
       } else {
         loadError =
           loadError ||
-          "Some API key records could not be loaded. Confirm database migrations are up to date.";
+          "Some API key records could not be loaded. Please refresh the page to retry.";
       }
     }
 

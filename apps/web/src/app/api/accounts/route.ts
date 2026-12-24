@@ -220,8 +220,8 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         {
           error: parsed.data.clearCircuitBreaker
-            ? "Apply supabase/migrations/0007_meta_compliance.sql in Supabase SQL Editor to manage circuit breakers."
-            : "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to enable Pin and Hide.",
+            ? "Safety pause controls are temporarily unavailable. Please try again shortly."
+            : "Account preferences are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }

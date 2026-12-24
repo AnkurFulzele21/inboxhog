@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to save DM sequences.",
+            "DM sequences are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }
@@ -189,7 +189,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to update sequences.",
+            "DM sequences are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }
@@ -240,7 +240,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to delete sequences.",
+            "DM sequences are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }

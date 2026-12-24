@@ -400,24 +400,6 @@ export function CompanySettingsClient({
 
   return (
     <div className="space-y-5">
-      {migrationRequired && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]">
-          <WarningCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525866]" weight="fill" />
-          <span>
-            Apply <code className="font-mono font-semibold">supabase/migrations/0005_company_saas_os.sql</code> in Supabase SQL Editor to persist General, Notifications, Invoice Details, and Team Invites.
-          </span>
-        </div>
-      )}
-
-      {complianceMigrationRequired && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]">
-          <WarningCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525866]" weight="fill" />
-          <span>
-            Apply <code className="font-mono font-semibold">supabase/migrations/0007_meta_compliance.sql</code> in Supabase SQL Editor to persist hourly DM budgets, Meta API usage %, and circuit-breaker status.
-          </span>
-        </div>
-      )}
-
       {error && (
         <div role="alert" className="rounded-xl border border-[#EAECEF] bg-white px-4 py-3 text-xs text-[#B42318]">
           {error}

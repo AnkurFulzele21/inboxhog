@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to save canned responses.",
+            "Canned responses are temporarily unavailable. Please try again shortly.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }
@@ -147,7 +147,7 @@ export async function DELETE(request: NextRequest) {
   if (del.error) {
     if (isMissingTable(del.error)) {
       return NextResponse.json(
-        { error: "Apply supabase/migrations/0005_company_saas_os.sql first.", migrationRequired: true },
+        { error: "Canned responses are temporarily unavailable. Please try again shortly.", migrationRequired: true },
         { status: 409, headers: NO_STORE }
       );
     }
