@@ -52,7 +52,9 @@ Required production keys:
 - `TOKEN_ENCRYPTION_KEY=<64-char hex key>`
 - `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`
 - `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`
-- `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, product IDs
+- `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_ENVIRONMENT` (`test_mode` or `live_mode`), `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PRODUCT_STARTER_ID`, `DODO_PRODUCT_PRO_ID`, `DODO_PRODUCT_AGENCY_ID`
+- `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` *(direct branded `inboxhog.com` Google OIDC)*
+- `GEMINI_API_KEY` *(and optional `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`)*
 - `R2_ACCOUNT_ID=<your cloudflare account id>`
 - `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
 - `R2_BUCKET_NAME=inboxhog-media`
@@ -64,12 +66,27 @@ Required production keys:
 
 ---
 
-## 4. Launch Both Containers
+## 4. Launch Both Containers (Turnkey Script + Zero-Downtime Cutover)
+
+Fastest path on a fresh Ubuntu 22.04/24.04 VPS after cloning to `/opt/inboxhog` and uploading `.env`:
+
+```bash
+sudo bash scripts/vps-setup.sh /opt/inboxhog
+```
+
+The script configures UFW (blocking public ports `3005`, `80`, and `443`), installs Docker if missing, enforces `chmod 600 .env`, verifies `TURNSTILE_HOSTNAMES` has no `localhost`, builds and starts both containers, and checks `http://127.0.0.1:3005/api/health`.
+
+Or run manually:
 
 ```bash
 docker compose --profile tunnel up -d --build
 docker compose ps
 ```
+
+**Zero-downtime cutover from a local MacBook/laptop tunnel:**
+Cloudflare Named Tunnel (`inboxhog-prod`) supports multiple connectors simultaneously.
+1. Start the VPS stack **first** with the same `CLOUDFLARE_TUNNEL_TOKEN` and wait until `docker compose ps` reports `inboxhog` as `healthy` and Cloudflare Zero Trust shows 2 active connectors.
+2. Only **after** the VPS connector is healthy, stop the MacBook containers with `docker compose --profile tunnel down` — traffic shifts to the VPS with **0 seconds of downtime**.
 
 Check health:
 

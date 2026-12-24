@@ -119,33 +119,48 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const res = await fetch(`${getDodoBaseUrl()}/checkouts`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        product_cart: [{ product_id: productId, quantity: 1 }],
-        customer: subRes.data?.external_customer_id
-          ? { customer_id: subRes.data.external_customer_id }
-          : { email: emailCheck.data },
-        ...(parsed.data.applyLaunchCoupon
-          ? { discount_code: DODO_LAUNCH_COUPON }
-          : {}),
-        return_url: `${canonicalOrigin}/dashboard/billing?checkout=success`,
-        metadata: {
-          workspace_id: context.workspaceId,
+    const requestCheckout = async (withCoupon: boolean) => {
+      const response = await fetch(`${getDodoBaseUrl()}/checkouts`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
         },
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
+        body: JSON.stringify({
+          product_cart: [{ product_id: productId, quantity: 1 }],
+          customer: subRes.data?.external_customer_id
+            ? { customer_id: subRes.data.external_customer_id }
+            : { email: emailCheck.data },
+          ...(withCoupon ? { discount_code: DODO_LAUNCH_COUPON } : {}),
+          return_url: `${canonicalOrigin}/dashboard/billing?checkout=success`,
+          metadata: {
+            workspace_id: context.workspaceId,
+          },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
 
-    const data = (await res.json().catch(() => ({}))) as {
-      checkout_url?: string;
-      session_id?: string;
-      message?: string;
+      const payload = (await response.json().catch(() => ({}))) as {
+        checkout_url?: string;
+        session_id?: string;
+        message?: string;
+      };
+
+      return { res: response, data: payload };
     };
+
+    let couponApplied = parsed.data.applyLaunchCoupon;
+    let { res, data } = await requestCheckout(couponApplied);
+
+    if (
+      couponApplied &&
+      !res.ok &&
+      (res.status === 400 || res.status === 404) &&
+      /discount|coupon/i.test(data.message ?? "")
+    ) {
+      couponApplied = false;
+      ({ res, data } = await requestCheckout(false));
+    }
 
     if (!res.ok || !data.checkout_url) {
       return NextResponse.json(
@@ -164,6 +179,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       checkoutUrl: data.checkout_url,
       sessionId: data.session_id ?? null,
+      couponApplied,
     });
   } catch {
     return NextResponse.json(
