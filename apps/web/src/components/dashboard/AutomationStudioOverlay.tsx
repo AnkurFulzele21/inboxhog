@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ChatCircleDots,
+  ChatTeardropText,
   CaretDown,
   Lightning,
   PaperPlaneTilt,
   Plus,
-  Sparkle,
   Trash,
   X,
 } from "@phosphor-icons/react";
@@ -102,7 +102,7 @@ const TRIGGER_OPTIONS: Array<{
 }> = [
   { id: "keyword", label: "Keyword", icon: Lightning },
   { id: "any_comment", label: "Any comment", icon: ChatCircleDots },
-  { id: "story_reply", label: "Story reply", icon: Sparkle },
+  { id: "story_reply", label: "Story reply", icon: ChatTeardropText },
   { id: "dm_inbound", label: "Inbound DM", icon: PaperPlaneTilt },
 ];
 
@@ -164,7 +164,7 @@ export function AutomationStudioOverlay({
     "Answer quick questions, share approved links only, and ask for their email."
   );
   const [safetyMode, setSafetyMode] = useState<"draft_approve" | "auto_send">(
-    "draft_approve"
+    "auto_send"
   );
   const [recipesOpen, setRecipesOpen] = useState(false);
   const [simInput, setSimInput] = useState("GUIDE please");
@@ -238,7 +238,7 @@ export function AutomationStudioOverlay({
       setConfirmButtonLabel("Send me the guide");
       setRewardDmMsg("");
       setAiGoal("Share only the approved link and answer quick questions.");
-      setSafetyMode("draft_approve");
+      setSafetyMode("auto_send");
       setSimInput("LINK");
     } else {
       setName("");
@@ -265,7 +265,7 @@ export function AutomationStudioOverlay({
       setAiGoal(
         "Answer quick questions, share approved links only, and ask for their email."
       );
-      setSafetyMode("draft_approve");
+      setSafetyMode("auto_send");
       setSimInput("GUIDE please");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -919,28 +919,30 @@ export function AutomationStudioOverlay({
               </div>
 
               {/* Right: Pixel-Faithful Live Instagram Screen */}
-              <div className="hidden overflow-y-auto border-l border-[#EAECEF] bg-[#F8F9FA] p-6 lg:flex lg:flex-col lg:items-center lg:justify-center">
-                <InstagramPhonePreview
-                  accountHandle={activeHandle}
-                  triggerType={triggerType}
-                  keywords={keywords}
-                  publicReplies={publicReplyOn ? publicReplies : ""}
-                  openingDm={openingDm}
-                  links={links}
-                  targetScope={targetScope}
-                  targetMediaId={targetMediaId}
-                  followGateEnabled={followGateOn}
-                  followGateMessage={followGateMsg}
-                  followGateVisitLabel={followGateVisitLabel}
-                  followGateConfirmLabel={followGateConfirmLabel}
-                  followGateNotFollowingMessage={followGateNotFollowingMsg}
-                  confirmBeforeLink={confirmBeforeLink}
-                  confirmButtonLabel={confirmButtonLabel}
-                  rewardDmMessage={rewardDmMsg}
-                  safetyMode={safetyMode}
-                  simInput={simInput}
-                  onSimInputChange={setSimInput}
-                />
+              <div className="hidden overflow-y-auto border-l border-[#EAECEF] bg-[#F8F9FA] px-5 py-5 lg:flex lg:flex-col lg:items-center">
+                <div className="my-auto flex w-full justify-center">
+                  <InstagramPhonePreview
+                    accountHandle={activeHandle}
+                    triggerType={triggerType}
+                    keywords={keywords}
+                    publicReplies={publicReplyOn ? publicReplies : ""}
+                    openingDm={openingDm}
+                    links={links}
+                    targetScope={targetScope}
+                    targetMediaId={targetMediaId}
+                    followGateEnabled={followGateOn}
+                    followGateMessage={followGateMsg}
+                    followGateVisitLabel={followGateVisitLabel}
+                    followGateConfirmLabel={followGateConfirmLabel}
+                    followGateNotFollowingMessage={followGateNotFollowingMsg}
+                    confirmBeforeLink={confirmBeforeLink}
+                    confirmButtonLabel={confirmButtonLabel}
+                    rewardDmMessage={rewardDmMsg}
+                    safetyMode={safetyMode}
+                    simInput={simInput}
+                    onSimInputChange={setSimInput}
+                  />
+                </div>
               </div>
             </div>
           </motion.div>

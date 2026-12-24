@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  BookmarkSimple,
   Eye,
   EyeSlash,
   InstagramLogo,
@@ -10,7 +11,6 @@ import {
   Plus,
   PushPin,
   PushPinSlash,
-  Sparkle,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -372,7 +372,7 @@ export function AccountsManagerClient({
               >
                 <div>
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
-                    <Sparkle className="h-4 w-4" weight="fill" />
+                    <BookmarkSimple className="h-4 w-4" weight="fill" />
                   </span>
                   <h3 className="font-display mt-3 text-sm font-semibold text-[#0B0D12]">
                     {tpl.name}

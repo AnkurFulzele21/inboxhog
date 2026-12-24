@@ -608,6 +608,39 @@ export async function POST(request: NextRequest) {
       boundPlaybookId
     ) as FullPlaybookRow | null;
 
+    // Check whether this contact sent an actual DM/story message within 24h (comments do NOT open the 24h DM window!)
+    let hadOpenDmWindow = false;
+    if (event.eventType === "comment" && event.commentId) {
+      const priorConv = await admin
+        .from("conversations")
+        .select("id")
+        .eq("workspace_id", account.workspace_id)
+        .eq("social_account_id", account.id)
+        .eq("participant_external_id", event.participantId)
+        .maybeSingle();
+      if (!priorConv.error && priorConv.data?.id) {
+        const sinceIso = new Date(Date.now() - META_REPLY_WINDOW_MS).toISOString();
+        const priorDm = await admin
+          .from("messages")
+          .select("external_message_id, created_at")
+          .eq("workspace_id", account.workspace_id)
+          .eq("conversation_id", priorConv.data.id)
+          .eq("direction", "inbound")
+          .eq("delivery_state", "received")
+          .gte("created_at", sinceIso)
+          .order("created_at", { ascending: false })
+          .limit(10);
+        if (!priorDm.error && priorDm.data) {
+          hadOpenDmWindow = priorDm.data.some(
+            (m) =>
+              typeof m.external_message_id === "string" &&
+              (m.external_message_id.startsWith("msg:") ||
+                m.external_message_id.startsWith("postback:"))
+          );
+        }
+      }
+    }
+
     const conv = await upsertConversationSafe(admin, {
       workspaceId: account.workspace_id,
       socialAccountId: account.id,
@@ -1901,8 +1934,15 @@ export async function POST(request: NextRequest) {
           is_ai_generated: false,
         });
 
-        let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
+        let dmRes: {
+          messageId: string | null;
+          usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"];
+          mode?: "button_template" | "generic_template" | "plain_text";
+          fallbackReason?: string;
+        };
         if (event.eventType === "comment" && event.commentId) {
+          const preferDirectTemplate = hadOpenDmWindow && outboundButtons.length > 0;
+          const sendDeadlineMs = Date.now() + 24_000;
           try {
             dmRes = await sendInstagramInteractiveMessage({
               igAccountId: account.external_account_id,
@@ -1910,6 +1950,8 @@ export async function POST(request: NextRequest) {
               text: openingDm,
               buttons: outboundButtons,
               fallbackText: safeFallbackText,
+              skipPlainFallback: preferDirectTemplate,
+              deadlineMs: sendDeadlineMs,
               accessToken,
             });
           } catch (privateReplyErr) {
@@ -1920,6 +1962,7 @@ export async function POST(request: NextRequest) {
                     .from("messages")
                     .delete()
                     .eq("id", placeholderRes.id)
+                    .eq("workspace_id", account.workspace_id)
                     .eq("delivery_state", "queued");
                 }
                 await releaseAccountDmBudget(admin, account.id, {
@@ -1940,29 +1983,45 @@ export async function POST(request: NextRequest) {
                 throw privateReplyErr;
               }
             }
-            const priorDmWindowOpen =
-              event.eventType !== "comment" &&
-              Number.isFinite(new Date(conv.lastInboundAt).getTime()) &&
-              Date.now() - new Date(conv.lastInboundAt).getTime() < META_REPLY_WINDOW_MS;
             if (
-              priorDmWindowOpen &&
+              preferDirectTemplate &&
               privateReplyErr instanceof MetaApiError &&
               !privateReplyErr.isRetryable &&
-              privateReplyErr.status >= 400 &&
-              privateReplyErr.status < 500
+              privateReplyErr.status === 400
             ) {
-              console.error(
-                "[process-event] private reply failed, falling back to direct DM:",
-                privateReplyErr.message
-              );
-              dmRes = await sendInstagramInteractiveMessage({
-                igAccountId: account.external_account_id,
-                recipient: { id: event.participantId },
-                text: openingDm,
-                buttons: outboundButtons,
-                fallbackText: safeFallbackText,
-                accessToken,
-              });
+              try {
+                dmRes = await sendInstagramInteractiveMessage({
+                  igAccountId: account.external_account_id,
+                  recipient: { id: event.participantId },
+                  text: openingDm,
+                  buttons: outboundButtons,
+                  fallbackText: safeFallbackText,
+                  deadlineMs: sendDeadlineMs,
+                  accessToken,
+                });
+              } catch (directErr) {
+                if (
+                  directErr instanceof MetaApiError &&
+                  (directErr.classification.tripCircuitBreaker ||
+                    directErr.classification.needsReconnect)
+                ) {
+                  throw directErr;
+                }
+                if (directErr instanceof MetaApiError && !directErr.isRetryable && directErr.status === 400) {
+                  dmRes = await sendInstagramInteractiveMessage({
+                    igAccountId: account.external_account_id,
+                    recipient: { comment_id: event.commentId },
+                    text: openingDm,
+                    buttons: [],
+                    fallbackText: safeFallbackText,
+                    deadlineMs: sendDeadlineMs,
+                    accessToken,
+                  });
+                  dmRes.fallbackReason = `${directErr.classification.category}:${directErr.code ?? directErr.status}`;
+                } else {
+                  throw directErr;
+                }
+              }
             } else {
               throw privateReplyErr;
             }
@@ -1975,6 +2034,19 @@ export async function POST(request: NextRequest) {
             buttons: outboundButtons,
             fallbackText: safeFallbackText,
             accessToken,
+          });
+        }
+
+        if (dmRes.fallbackReason) {
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: "dm.template_fallback",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: {
+              mode: dmRes.mode ?? "plain_text",
+              reason: dmRes.fallbackReason,
+            },
           });
         }
 

@@ -225,6 +225,13 @@ export default async function SettingsPage(props: {
         accounts={accounts}
         customization={customization}
         initialPrefs={initialPrefs}
+        initialProfile={{
+          email: context?.email ?? "",
+          fullName: context?.userFullName ?? "",
+          jobTitle: context?.userJobTitle ?? "",
+          bio: context?.userBio ?? "",
+          avatarUrl: context?.userAvatarUrl ?? null,
+        }}
         initialMembers={members}
         initialInvitations={invitations}
         migrationRequired={migrationRequired}

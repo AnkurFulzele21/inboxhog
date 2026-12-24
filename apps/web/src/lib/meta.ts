@@ -644,11 +644,14 @@ export async function sendInstagramInteractiveMessage(params: {
   text: string;
   buttons: ReadonlyArray<InstagramTemplateButton>;
   fallbackText?: string;
+  skipPlainFallback?: boolean;
+  deadlineMs?: number;
   accessToken: string;
 }): Promise<{
   messageId: string | null;
   usage: MetaUsageTelemetry;
   mode: "button_template" | "generic_template" | "plain_text";
+  fallbackReason?: string;
 }> {
   const cleanButtons = sanitizeTemplateButtons(params.buttons);
   const plainBody =
@@ -657,10 +660,28 @@ export async function sendInstagramInteractiveMessage(params: {
           ? params.fallbackText.trim()
           : `${safeSlice(params.fallbackText.trim(), 999)}…`)
       : buildPlainTextWithButtons(params.text, cleanButtons);
-  const deadlineMs = Date.now() + 24_000;
+  const deadlineMs = params.deadlineMs ?? Date.now() + 24_000;
 
   const postPayload = async (message: Record<string, unknown>) => {
-    const remainingMs = Math.max(2_000, Math.min(12_000, deadlineMs - Date.now()));
+    const budgetLeft = deadlineMs - Date.now();
+    if (budgetLeft < 500) {
+      throw new MetaApiError({
+        message: "Interactive message deadline exceeded.",
+        status: 504,
+        isRetryable: true,
+        usage: {
+          hasHeader: false,
+          callCountPct: 0,
+          cpuTimePct: 0,
+          totalTimePct: 0,
+          maxUsagePct: 0,
+          estimatedRegainMinutes: 0,
+          shouldThrottle: false,
+          shouldPause: false,
+        },
+      });
+    }
+    const remainingMs = Math.min(12_000, budgetLeft);
     const res = await fetch(
       `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/messages`,
       {
@@ -703,6 +724,8 @@ export async function sendInstagramInteractiveMessage(params: {
     genericElement.subtitle = safeSlice(trimmedText.slice(80), 80);
   }
 
+  let lastTemplateError: MetaApiError | null = null;
+
   if (!isCommentReply && trimmedText.length <= 640) {
     try {
       const btnRes = await postPayload({
@@ -718,28 +741,36 @@ export async function sendInstagramInteractiveMessage(params: {
       return { ...btnRes, mode: "button_template" };
     } catch (err) {
       if (!isTemplateRejectionError(err)) throw err;
+      lastTemplateError = err instanceof MetaApiError ? err : null;
     }
   }
 
-  if (trimmedText.length <= 160 || !isCommentReply) {
-    try {
-      const genRes = await postPayload({
-        attachment: {
-          type: "template",
-          payload: {
-            template_type: "generic",
-            elements: [genericElement],
-          },
+  try {
+    const genRes = await postPayload({
+      attachment: {
+        type: "template",
+        payload: {
+          template_type: "generic",
+          elements: [genericElement],
         },
-      });
-      return { ...genRes, mode: "generic_template" };
-    } catch (err) {
-      if (!isTemplateRejectionError(err)) throw err;
-    }
+      },
+    });
+    return { ...genRes, mode: "generic_template" };
+  } catch (err) {
+    if (!isTemplateRejectionError(err)) throw err;
+    lastTemplateError = err instanceof MetaApiError ? err : null;
+  }
+
+  if (params.skipPlainFallback && lastTemplateError) {
+    throw lastTemplateError;
   }
 
   const fallbackRes = await postPayload({ text: plainBody });
-  return { ...fallbackRes, mode: "plain_text" };
+  return {
+    ...fallbackRes,
+    mode: "plain_text",
+    fallbackReason: lastTemplateError?.message?.slice(0, 180) || "template_rejected",
+  };
 }
 
 /**

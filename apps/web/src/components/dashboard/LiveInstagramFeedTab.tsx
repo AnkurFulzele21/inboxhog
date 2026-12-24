@@ -10,7 +10,7 @@ import {
   Heart,
   Image as ImageIcon,
   InstagramLogo,
-  Sparkle,
+  Lightning,
 } from "@phosphor-icons/react";
 import { StatusNotice } from "@/components/ui/status-notice";
 import type { StudioAccount } from "./SchedulePlaybookStudio";
@@ -27,8 +27,7 @@ interface FeedMediaItem {
   likeCount: number | null;
 }
 
-const UTC_DATE = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
+const LOCAL_DATE = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
   year: "numeric",
@@ -38,7 +37,7 @@ function formatUtcDate(raw: string | null): string | null {
   if (!raw) return null;
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return null;
-  return UTC_DATE.format(d);
+  return LOCAL_DATE.format(d);
 }
 
 function formatMediaType(raw: string): string {
@@ -310,7 +309,7 @@ export function LiveInstagramFeedTab({
                     }
                     className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] transition-colors hover:bg-[#1D4ED8] hover:text-white"
                   >
-                    <Sparkle className="h-3.5 w-3.5" weight="fill" />
+                    <Lightning className="h-3.5 w-3.5" weight="fill" />
                     Create automation from post
                   </button>
                   <p className="mt-1.5 text-center text-[10px] text-[#667085]">

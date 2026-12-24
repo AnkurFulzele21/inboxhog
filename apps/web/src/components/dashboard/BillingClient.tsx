@@ -1,13 +1,61 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCircle } from "@phosphor-icons/react";
-import { StatusNotice } from "@/components/ui/status-notice";
+import {
+  Check,
+  CheckCircle,
+  PencilSimple,
+  Printer,
+  Receipt,
+  X,
+} from "@phosphor-icons/react";
 import type { DodoPlanDefinition } from "@inboxhog/shared";
 import type { WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
+import { DialogModal } from "@/components/ui/dialog-modal";
+import { StatusNotice } from "@/components/ui/status-notice";
+import { notifyDashboard } from "@/components/dashboard/DashboardNotifications";
 import { cn } from "@/lib/utils";
+
+export interface BillingInvoiceDetails {
+  companyName: string;
+  taxId: string;
+  address: string;
+}
+
+export interface BillingReceiptRecord {
+  id: string;
+  reference: string;
+  description: string;
+  provider: string;
+  amountLabel: string;
+  status: string;
+  issuedAt: string;
+  periodEnd: string | null;
+}
+
+function formatLocalDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(d);
+}
+
+function formatMonthLabel(monthKey: string): string {
+  const m = monthKey.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return monthKey;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, 1);
+  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(d);
+}
+
+function sanitizeFeatureLabel(text: string): string {
+  return text.replace(/3-field Playbooks/gi, "Comment-to-DM automations").replace(/Playbooks/gi, "Automations");
+}
 
 function MeterRow({
   label,
@@ -26,7 +74,7 @@ function MeterRow({
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="font-medium text-[#0B0D12]">{label}</span>
-        <span className="font-mono text-[#525866] tabular-nums">
+        <span className="text-[#525866] tabular-nums">
           {used.toLocaleString()} / {limit.toLocaleString()}
           {sublabel ? ` · ${sublabel}` : ""}
         </span>
@@ -59,11 +107,16 @@ export function BillingClient({
   currentProvider = "dodo_payments",
   cancelAtPeriodEnd = false,
   hasCustomer,
+  periodEnd = null,
   isAdmin,
   dodoReady,
   razorpayReady = false,
   checkoutSuccess,
   usage = null,
+  customerEmail = "",
+  workspaceName = "My Studio",
+  initialInvoiceDetails,
+  receipts = [],
 }: {
   plans: ReadonlyArray<DodoPlanDefinition>;
   launchCoupon: string;
@@ -72,11 +125,16 @@ export function BillingClient({
   currentProvider?: string;
   cancelAtPeriodEnd?: boolean;
   hasCustomer: boolean;
+  periodEnd?: string | null;
   isAdmin: boolean;
   dodoReady: boolean;
   razorpayReady?: boolean;
   checkoutSuccess: boolean;
   usage?: WorkspaceUsageSnapshot | null;
+  customerEmail?: string;
+  workspaceName?: string;
+  initialInvoiceDetails: BillingInvoiceDetails;
+  receipts?: BillingReceiptRecord[];
 }) {
   const defaultGateway: "dodo" | "razorpay" =
     !dodoReady && razorpayReady ? "razorpay" : "dodo";
@@ -85,8 +143,15 @@ export function BillingClient({
   const [openingPortal, setOpeningPortal] = useState(false);
   const [cancellingRazorpay, setCancellingRazorpay] = useState(false);
   const [cancelScheduled, setCancelScheduled] = useState(cancelAtPeriodEnd);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Invoices & Billing Details
+  const [invoiceDetails, setInvoiceDetails] =
+    useState<BillingInvoiceDetails>(initialInvoiceDetails);
+  const [editBillingOpen, setEditBillingOpen] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [activeReceipt, setActiveReceipt] = useState<BillingReceiptRecord | null>(null);
+
   const activeGateway: "dodo" | "razorpay" =
     dodoReady && razorpayReady
       ? gateway
@@ -144,7 +209,7 @@ export function BillingClient({
         error?: string;
       };
       if (!res.ok || !data.portalUrl) {
-        throw new Error(data.error || "Unable to open Customer Portal.");
+        throw new Error(data.error || "Unable to open billing portal.");
       }
       if (!isAllowedDodoRedirectUrl(data.portalUrl)) {
         throw new Error("Blocked unexpected portal redirect URL.");
@@ -159,7 +224,6 @@ export function BillingClient({
 
   const cancelRazorpay = async () => {
     setError(null);
-    setNotice(null);
     setCancellingRazorpay(true);
     try {
       const res = await fetch("/api/billing/razorpay/cancel", { method: "POST" });
@@ -171,7 +235,10 @@ export function BillingClient({
         throw new Error(data.error || "Unable to schedule cancellation.");
       }
       setCancelScheduled(true);
-      setNotice("Cancellation scheduled at the end of your current Razorpay billing cycle.");
+      notifyDashboard({
+        message: "Cancellation scheduled for the end of your current billing period.",
+        tone: "info",
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Cancellation failed.");
     } finally {
@@ -179,269 +246,558 @@ export function BillingClient({
     }
   };
 
+  const saveBillingDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setSavingDetails(true);
+    try {
+      const res = await fetch("/api/settings/company", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceDetails: {
+            companyName: invoiceDetails.companyName.trim(),
+            taxId: invoiceDetails.taxId.trim(),
+            address: invoiceDetails.address.trim(),
+          },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not save billing details.");
+      setEditBillingOpen(false);
+      notifyDashboard({ message: "Billing and tax details saved.", tone: "success" });
+    } catch (err) {
+      notifyDashboard({
+        message: err instanceof Error ? err.message : "Could not save billing details.",
+        tone: "error",
+      });
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
   return (
-    <div className="space-y-5">
-      {/* Transparent Stage 1 Notice */}
-      <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-5 text-sm text-[#1E3A8A]">
-        <p className="font-semibold text-[#0B0D12]">
-          Stage 1 Transparent Access Notice
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-[#334155]">
-          <strong>Self-Hosted (GNU AGPL-3.0):</strong> Run free today with your own Meta app and keys.{" "}
-          <strong>InboxHog Cloud:</strong> Founding Early Access operates in Meta Tester Mode until Meta App Review completes.{" "}
-          {activeGateway === "razorpay" ? (
-            <>Razorpay handles INR, UPI, and card subscriptions with exact INR totals shown at checkout.</>
-          ) : (
-            <>
-              Coupon{" "}
-              <code className="rounded border border-[#BFDBFE] bg-white px-1.5 py-0.5 font-mono text-[#1D4ED8]">
-                {launchCoupon}
-              </code>{" "}
-              applies 20% off at Dodo Payments checkout (handles cards, UPI, and GST/VAT).
-            </>
+    <div className="space-y-6">
+      {/* Editorial Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[clamp(1.6rem,2.4vw,2rem)] font-semibold tracking-[-0.03em] text-[#0B0D12]">
+            Billing &amp;{" "}
+            <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+              plan
+            </span>
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-[#525866]">
+            Flat unlimited-contact pricing with transparent usage limits and printable receipts.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setEditBillingOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
+            >
+              <PencilSimple className="h-3.5 w-3.5" />
+              Billing details
+            </button>
           )}
-        </p>
+          {currentProvider === "dodo_payments" && hasCustomer && isAdmin && (
+            <button
+              type="button"
+              disabled={openingPortal}
+              onClick={() => void openPortal()}
+              className="inline-flex h-9 items-center rounded-full bg-[#0B0D12] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-50"
+            >
+              {openingPortal ? "Opening…" : "Billing portal"}
+            </button>
+          )}
+          {currentProvider === "razorpay" &&
+            currentStatus === "active" &&
+            !cancelScheduled &&
+            isAdmin && (
+              <button
+                type="button"
+                disabled={cancellingRazorpay}
+                onClick={() => void cancelRazorpay()}
+                className="inline-flex h-9 items-center rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7] hover:text-[#0B0D12] disabled:opacity-50"
+              >
+                {cancellingRazorpay ? "Cancelling…" : "Cancel at period end"}
+              </button>
+            )}
+        </div>
       </div>
 
-      {checkoutSuccess ? (
-        <div className="flex items-center gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E40AF]">
-          <CheckCircle className="h-4.5 w-4.5 shrink-0 text-[#1D4ED8]" weight="fill" />
-          Checkout received! Your subscription status updates automatically once Dodo Payments or Razorpay delivers the signed webhook.
+      {checkoutSuccess && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]"
+        >
+          <CheckCircle className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
+          Payment received — your plan activates automatically once the payment provider confirms the receipt.
         </div>
-      ) : null}
+      )}
 
-      {notice ? (
-        <StatusNotice tone="success" message={notice} onDismiss={() => setNotice(null)} />
-      ) : null}
-
-      {error ? (
+      {error && (
         <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
-      ) : null}
+      )}
 
-      {/* Current Plan Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E7EC] bg-white px-6 py-4">
-        <div>
-          <p className="text-xs font-medium text-[#525866]">
-            Current Workspace Plan
-          </p>
-          <p className="mt-0.5 font-display text-lg font-semibold capitalize text-[#0B0D12]">
-            {currentPlan}{" "}
-            <span className="ml-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
-              {cancelScheduled ? "cancels at period end" : currentStatus}
-            </span>
-          </p>
+      {/* Current Plan & Usage Summary Row */}
+      <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#EAECEF] bg-white p-6">
+          <div>
+            <p className="text-xs font-medium text-[#667085]">Current plan</p>
+            <div className="mt-2 flex items-center gap-2.5">
+              <span className="font-display text-2xl font-semibold capitalize tracking-[-0.02em] text-[#0B0D12]">
+                {currentPlan}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                {cancelScheduled ? "Cancels at end" : currentStatus}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-1 border-t border-[#F2F4F7] pt-3.5 text-xs text-[#667085]">
+            <p>
+              Provider:{" "}
+              <span className="font-medium text-[#0B0D12]">
+                {currentPlan === "free"
+                  ? "No card required"
+                  : currentProvider === "razorpay"
+                    ? "Razorpay"
+                    : "Dodo Payments"}
+              </span>
+            </p>
+            {periodEnd && (
+              <p suppressHydrationWarning className="tabular-nums">
+                Renews: <span className="font-medium text-[#0B0D12]">{formatLocalDate(periodEnd)}</span>
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {dodoReady && razorpayReady ? (
+        {usage && (
+          <div className="rounded-2xl border border-[#EAECEF] bg-white p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
+                Monthly usage
+              </h2>
+              <span suppressHydrationWarning className="text-xs text-[#667085] tabular-nums">
+                {formatMonthLabel(usage.monthKey)}
+                {usage.used.aiEstimatedCostUsd > 0
+                  ? ` · Est. AI $${usage.used.aiEstimatedCostUsd.toFixed(4)}`
+                  : ""}
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <MeterRow
+                label="AI Closer calls"
+                used={usage.used.aiCalls}
+                limit={usage.limits.aiCallsPerMonth}
+                sublabel={usage.hasByoKey ? "platform pool" : undefined}
+              />
+              <MeterRow
+                label="Monthly DMs sent"
+                used={usage.used.dmsSent}
+                limit={usage.limits.dmsPerMonth}
+              />
+              <MeterRow
+                label="Scheduled Reels"
+                used={usage.used.reelsScheduled}
+                limit={usage.limits.reelsPerMonth}
+              />
+              <MeterRow
+                label="API & MCP requests"
+                used={usage.used.apiRequests}
+                limit={usage.limits.apiRequestsPerMonth}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Landing-Matched Pricing Cards */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[#0B0D12]">
+              Choose your plan
+            </h2>
+            <p className="text-xs text-[#667085]">
+              Launch offer: 20% off with code <span className="font-semibold text-[#1D4ED8]">{launchCoupon}</span> applied automatically.
+            </p>
+          </div>
+
+          {dodoReady && razorpayReady && (
             <div
               role="group"
               aria-label="Select payment provider"
-              className="inline-flex rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] p-1"
+              className="inline-flex rounded-full border border-[#EAECEF] bg-white p-0.5 text-xs font-medium"
             >
               <button
                 type="button"
                 aria-pressed={activeGateway === "dodo"}
                 onClick={() => setGateway("dodo")}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-full px-3.5 py-1.5 transition-all",
                   activeGateway === "dodo"
-                    ? "bg-white text-[#0B0D12] shadow-xs"
+                    ? "bg-[#0B0D12] text-white"
                     : "text-[#525866] hover:text-[#0B0D12]"
                 )}
               >
-                Global · Dodo (USD)
+                Global · USD
               </button>
               <button
                 type="button"
                 aria-pressed={activeGateway === "razorpay"}
                 onClick={() => setGateway("razorpay")}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-full px-3.5 py-1.5 transition-all",
                   activeGateway === "razorpay"
-                    ? "bg-white text-[#0B0D12] shadow-xs"
+                    ? "bg-[#0B0D12] text-white"
                     : "text-[#525866] hover:text-[#0B0D12]"
                 )}
               >
-                India · Razorpay (INR/UPI)
+                India · UPI / INR
               </button>
             </div>
-          ) : null}
-
-          {currentProvider === "dodo_payments" && hasCustomer && isAdmin ? (
-            <button
-              type="button"
-              disabled={openingPortal}
-              onClick={openPortal}
-              className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
-            >
-              {openingPortal ? "Opening…" : "Manage Billing Portal"}
-            </button>
-          ) : null}
-
-          {currentProvider === "razorpay" &&
-          currentStatus === "active" &&
-          !cancelScheduled &&
-          isAdmin ? (
-            <button
-              type="button"
-              disabled={cancellingRazorpay}
-              onClick={cancelRazorpay}
-              className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
-            >
-              {cancellingRazorpay ? "Cancelling…" : "Cancel at Period End"}
-            </button>
-          ) : null}
+          )}
         </div>
-      </div>
 
-      {/* Live Monthly Usage & Hard Spend Caps */}
-      {usage ? (
-        <section className="space-y-4 rounded-2xl border border-[#EAECEF] bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-base font-semibold tracking-[-0.02em] text-[#0B0D12]">
-                Monthly usage &amp; spend guardrails
-              </h2>
-              <p className="mt-0.5 text-xs text-[#667085]">
-                Period {usage.monthKey} (UTC) · {usage.limits.apiRequestsPerMinute} API req/min cap
-                {usage.used.aiEstimatedCostUsd > 0
-                  ? ` · Est. AI $${usage.used.aiEstimatedCostUsd.toFixed(4)}`
-                  : ""}
-              </p>
-            </div>
-            {usage.hasByoKey ? (
-              <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
-                BYO AI key active ({usage.used.byoAiCalls.toLocaleString()} calls)
-              </span>
-            ) : null}
-          </div>
+        <div className="grid gap-5 md:grid-cols-3">
+          {plans.map((plan) => {
+            const isCurrent = currentPlan === plan.id;
+            const isPro = plan.id === "pro";
 
-          {usage.migrationRequired ? (
-            <p className="rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2.5 text-xs text-[#525866]">
-              Apply <code className="font-mono font-semibold">supabase/migrations/0006_usage_quotas.sql</code> in Supabase SQL Editor to persist monthly usage across restarts (in-memory safety caps remain active).
-            </p>
-          ) : null}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <MeterRow
-              label="AI Closer calls"
-              used={usage.used.aiCalls}
-              limit={usage.limits.aiCallsPerMonth}
-              sublabel={usage.hasByoKey ? "platform pool" : undefined}
-            />
-            <MeterRow
-              label="Monthly DMs sent"
-              used={usage.used.dmsSent}
-              limit={usage.limits.dmsPerMonth}
-            />
-            <MeterRow
-              label="Scheduled Reels"
-              used={usage.used.reelsScheduled}
-              limit={usage.limits.reelsPerMonth}
-            />
-            <MeterRow
-              label="API & MCP requests"
-              used={usage.used.apiRequests}
-              limit={usage.limits.apiRequestsPerMonth}
-            />
-          </div>
-        </section>
-      ) : null}
-
-      {/* 3 Tiers (Plain pattern: 1 highlighted Pro tier) */}
-      <div className="grid gap-5 md:grid-cols-3">
-        {plans.map((plan) => {
-          const isCurrent = currentPlan === plan.id;
-          const isPro = plan.id === "pro";
-          return (
-            <div
-              key={plan.id}
-              className={cn(
-                "flex flex-col rounded-2xl border p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]",
-                isPro
-                  ? "border-[#1D4ED8] bg-white ring-1 ring-[#1D4ED8]/15"
-                  : "border-[#E4E7EC] bg-white"
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-lg font-semibold text-[#0B0D12]">
-                  {plan.name}
-                </h3>
-                <span className="rounded-full border border-[#E4E7EC] bg-[#F8F9FB] px-2.5 py-0.5 font-mono text-[0.65rem] font-medium text-[#475467]">
-                  {plan.igAccountLimit}
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs text-[#525866]">{plan.summary}</p>
-
-              {activeGateway === "razorpay" ? (
-                <>
-                  <div className="mt-5 flex items-baseline gap-2">
-                    <span className="font-mono text-3xl font-semibold text-[#0B0D12] tabular-nums">
-                      ${plan.monthlyPriceUsd}
-                    </span>
-                    <span className="text-xs text-[#525866]">/mo eq. (billed in INR)</span>
-                  </div>
-                  <p className="mt-1 font-mono text-[0.68rem] font-medium text-[#1D4ED8]">
-                    Razorpay INR/UPI/cards · exact INR total shown at checkout
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="mt-5 flex items-baseline gap-2">
-                    <span className="font-mono text-3xl font-semibold text-[#0B0D12] tabular-nums">
-                      ${plan.discountedLaunchUsd}
-                    </span>
-                    <span className="font-mono text-xs text-[#667085] line-through tabular-nums">
-                      ${plan.monthlyPriceUsd}
-                    </span>
-                    <span className="text-xs text-[#525866]">/mo</span>
-                  </div>
-                  <p className="mt-1 font-mono text-[0.68rem] font-medium text-[#1D4ED8]">
-                    {plan.trialDays}-day free trial · {launchCoupon} (20% off)
-                  </p>
-                </>
-              )}
-
-              <ul className="mt-5 flex-1 space-y-2.5 text-xs text-[#344054]">
-                {plan.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <Check
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1D4ED8]"
-                      weight="bold"
-                    />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <button
-                type="button"
-                disabled={isCurrent || !isAdmin || !billingReady || loadingPlan !== null}
-                onClick={() => startCheckout(plan.id)}
+            return (
+              <div
+                key={plan.id}
                 className={cn(
-                  "mt-6 w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  "relative flex flex-col rounded-[22px] border bg-white p-6 transition-all",
                   isPro
-                    ? "bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
-                    : "border border-[#D0D5DD] bg-[#F8F9FB] text-[#0B0D12] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                    ? "border-[#1D4ED8] shadow-[0_14px_36px_rgba(29,78,216,0.09)] ring-1 ring-[#1D4ED8]/15"
+                    : "border-[#EAECEF]"
                 )}
               >
-                {isCurrent
-                  ? "Current Plan"
-                  : !isAdmin
-                    ? "Owner / Admin Only"
-                    : !billingReady
-                      ? "Billing Keys Needed"
-                      : loadingPlan === plan.id
-                        ? "Redirecting…"
-                        : activeGateway === "razorpay"
-                          ? `Subscribe via Razorpay`
-                          : `Start ${plan.name} Trial`}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#0B0D12]">
+                      {plan.name}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#667085]">
+                      {plan.summary}
+                    </p>
+                  </div>
+                  {isPro && (
+                    <span className="shrink-0 rounded-full bg-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-medium text-white">
+                      Most popular
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-6 flex items-baseline gap-2">
+                  <span className="font-display text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] tabular-nums">
+                    ${activeGateway === "razorpay" ? plan.monthlyPriceUsd : plan.discountedLaunchUsd}
+                  </span>
+                  {activeGateway !== "razorpay" && (
+                    <span className="text-sm text-[#98A2B3] line-through tabular-nums">
+                      ${plan.monthlyPriceUsd}
+                    </span>
+                  )}
+                  <span className="text-xs text-[#667085]">
+                    {activeGateway === "razorpay" ? "/mo (INR at checkout)" : "/mo"}
+                  </span>
+                </div>
+
+                <p className="mt-1 text-xs font-medium text-[#1D4ED8]">
+                  {plan.igAccountLimit} · {plan.trialDays}-day free trial
+                </p>
+
+                <ul className="mt-6 flex-1 space-y-2.5 border-t border-[#F2F4F7] pt-5 text-xs text-[#344054]">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2.5">
+                      <span
+                        className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]"
+                        aria-hidden="true"
+                      >
+                        <Check className="h-2.5 w-2.5" weight="bold" />
+                      </span>
+                      <span>{sanitizeFeatureLabel(f)}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <button
+                  type="button"
+                  disabled={isCurrent || !isAdmin || !billingReady || loadingPlan !== null}
+                  onClick={() => void startCheckout(plan.id)}
+                  className={cn(
+                    "mt-6 inline-flex h-10 w-full items-center justify-center rounded-full text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+                    isPro
+                      ? "bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
+                      : "border border-[#E4E7EC] bg-[#FAFAFB] text-[#0B0D12] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                  )}
+                >
+                  {isCurrent
+                    ? "Current plan"
+                    : !isAdmin
+                      ? "Owner or admin only"
+                      : !billingReady
+                        ? "Checkout unavailable"
+                        : loadingPlan === plan.id
+                          ? "Redirecting…"
+                          : `Choose ${plan.name}`}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-center text-xs text-[#8A94A6]">
+          Self-hosting is free forever under GNU AGPL-3.0. Cloud operates in Meta Tester Mode during App Review.
+        </p>
+      </section>
+
+      {/* Invoices & Receipts */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[#0B0D12]">
+            Invoices &amp; receipts
+          </h2>
+          {invoiceDetails.companyName && (
+            <span className="text-xs text-[#667085]">
+              Billed to {invoiceDetails.companyName}
+              {invoiceDetails.taxId ? ` · ${invoiceDetails.taxId}` : ""}
+            </span>
+          )}
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
+          {receipts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+              <Receipt className="h-6 w-6 text-[#98A2B3]" />
+              <p className="font-display mt-2.5 text-sm font-semibold text-[#0B0D12]">
+                No invoices yet
+              </p>
+              <p className="mt-1 text-xs text-[#667085]">
+                Once you subscribe to a paid plan, your invoices and printable receipts appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#EAECEF] bg-[#FAFAFB] text-[#667085]">
+                    <th className="px-5 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium">Receipt</th>
+                    <th className="px-4 py-3 font-medium">Description</th>
+                    <th className="px-4 py-3 font-medium">Provider</th>
+                    <th className="px-4 py-3 font-medium">Amount</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-5 py-3 text-right font-medium">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2F4F7]">
+                  {receipts.map((row) => (
+                    <tr key={row.id} className="transition-colors hover:bg-[#FAFAFB]">
+                      <td
+                        suppressHydrationWarning
+                        className="px-5 py-3.5 text-[#525866] tabular-nums"
+                      >
+                        {formatLocalDate(row.issuedAt)}
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-[#0B0D12] tabular-nums">
+                        {row.reference}
+                      </td>
+                      <td className="px-4 py-3.5 text-[#344054]">{row.description}</td>
+                      <td className="px-4 py-3.5 text-[#667085]">{row.provider}</td>
+                      <td className="px-4 py-3.5 font-medium text-[#0B0D12] tabular-nums">
+                        {row.amountLabel}
+                      </td>
+                      <td className="px-4 py-3.5 capitalize text-[#1D4ED8]">
+                        {row.status}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setActiveReceipt(row)}
+                          className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                        >
+                          View receipt
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Edit Billing & Tax Details Modal */}
+      <DialogModal
+        open={editBillingOpen}
+        onClose={() => setEditBillingOpen(false)}
+        title="Billing & tax details"
+        subtitle="Displayed on every downloadable receipt"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={saveBillingDetails} className="space-y-4">
+          <div>
+            <label htmlFor="bill-company" className="block text-xs font-medium text-[#344054]">
+              Company or full legal name
+            </label>
+            <input
+              id="bill-company"
+              type="text"
+              value={invoiceDetails.companyName}
+              onChange={(e) =>
+                setInvoiceDetails((prev) => ({ ...prev, companyName: e.target.value }))
+              }
+              placeholder="e.g. Acme Creator Studio"
+              className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+            />
+          </div>
+          <div>
+            <label htmlFor="bill-tax" className="block text-xs font-medium text-[#344054]">
+              GST / VAT / Tax ID (optional)
+            </label>
+            <input
+              id="bill-tax"
+              type="text"
+              value={invoiceDetails.taxId}
+              onChange={(e) =>
+                setInvoiceDetails((prev) => ({ ...prev, taxId: e.target.value }))
+              }
+              placeholder="e.g. 27ABCDE1234F1Z5"
+              className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+            />
+          </div>
+          <div>
+            <label htmlFor="bill-addr" className="block text-xs font-medium text-[#344054]">
+              Billing address
+            </label>
+            <textarea
+              id="bill-addr"
+              rows={3}
+              value={invoiceDetails.address}
+              onChange={(e) =>
+                setInvoiceDetails((prev) => ({ ...prev, address: e.target.value }))
+              }
+              placeholder="Street, city, postal code, country"
+              className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setEditBillingOpen(false)}
+              className="rounded-full px-4 py-2 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingDetails}
+              className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+            >
+              {savingDetails ? "Saving…" : "Save details"}
+            </button>
+          </div>
+        </form>
+      </DialogModal>
+
+      {/* Printable Formal Receipt Modal */}
+      <DialogModal
+        open={Boolean(activeReceipt)}
+        onClose={() => setActiveReceipt(null)}
+        title="Payment receipt"
+        subtitle={activeReceipt?.reference}
+        maxWidthClass="max-w-lg"
+      >
+        {activeReceipt && (
+          <div className="space-y-5 text-xs">
+            <div className="flex items-start justify-between border-b border-[#EAECEF] pb-4">
+              <div>
+                <p className="font-display text-base font-semibold text-[#0B0D12]">
+                  InboxHog
+                </p>
+                <p className="mt-0.5 text-[#667085]">billing@inboxhog.com</p>
+              </div>
+              <div className="text-right tabular-nums">
+                <p className="font-medium text-[#0B0D12]">{activeReceipt.reference}</p>
+                <p suppressHydrationWarning className="mt-0.5 text-[#667085]">
+                  {formatLocalDate(activeReceipt.issuedAt)}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="font-medium text-[#667085]">Billed to</p>
+                <p className="mt-1 font-medium text-[#0B0D12]">
+                  {invoiceDetails.companyName || workspaceName}
+                </p>
+                {customerEmail && <p className="text-[#525866]">{customerEmail}</p>}
+                {invoiceDetails.taxId && (
+                  <p className="mt-0.5 text-[#525866]">Tax ID: {invoiceDetails.taxId}</p>
+                )}
+                {invoiceDetails.address && (
+                  <p className="mt-0.5 whitespace-pre-line text-[#525866]">
+                    {invoiceDetails.address}
+                  </p>
+                )}
+              </div>
+              <div className="sm:text-right">
+                <p className="font-medium text-[#667085]">Payment method</p>
+                <p className="mt-1 font-medium text-[#0B0D12]">{activeReceipt.provider}</p>
+                <p className="mt-0.5 capitalize text-[#1D4ED8]">{activeReceipt.status}</p>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-[#EAECEF]">
+              <div className="flex items-center justify-between bg-[#FAFAFB] px-4 py-2.5 font-medium text-[#667085]">
+                <span>Description</span>
+                <span>Amount</span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3.5 text-[#0B0D12]">
+                <div>
+                  <p className="font-medium">{activeReceipt.description}</p>
+                  {activeReceipt.periodEnd && (
+                    <p suppressHydrationWarning className="mt-0.5 text-[11px] text-[#667085]">
+                      Current period ends {formatLocalDate(activeReceipt.periodEnd)}
+                    </p>
+                  )}
+                </div>
+                <span className="font-semibold tabular-nums">{activeReceipt.amountLabel}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => setActiveReceipt(null)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7]"
+              >
+                <X className="h-3.5 w-3.5" />
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print / Save PDF
               </button>
             </div>
-          );
-        })}
-      </div>
+          </div>
+        )}
+      </DialogModal>
     </div>
   );
 }

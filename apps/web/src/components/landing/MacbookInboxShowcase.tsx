@@ -5,10 +5,10 @@ import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import {
   Check,
   Clock,
+  Cpu,
   MagnifyingGlass,
   PaperPlaneTilt,
   ShieldCheck,
-  Sparkle,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -248,7 +248,7 @@ export function MacbookInboxShowcase() {
                         </>
                       ) : (
                         <>
-                          <Sparkle className="h-3.5 w-3.5" weight="fill" />
+                          <Cpu className="h-3.5 w-3.5" weight="fill" />
                           Pending AI Draft
                         </>
                       )}

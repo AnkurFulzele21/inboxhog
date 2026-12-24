@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   PaperPlaneRight,
+  PlayCircle,
   Plus,
-  Sparkle,
   ThumbsDown,
   ThumbsUp,
   Trash,
@@ -255,7 +255,7 @@ export function InboxHogAiClient({
             onClick={() => setPlaygroundOpen(true)}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#0B0D12] hover:bg-[#F8F9FA]"
           >
-            <Sparkle className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
+            <PlayCircle className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
             Test AI
           </button>
           {isAdmin && (

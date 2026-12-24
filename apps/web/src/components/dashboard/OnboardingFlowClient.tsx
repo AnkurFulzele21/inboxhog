@@ -7,9 +7,9 @@ import {
   ArrowRight,
   ChatCircleDots,
   Check,
+  Cpu,
   InstagramLogo,
   Robot,
-  Sparkle,
   Users,
 } from "@phosphor-icons/react";
 import { InstagramPhonePreview } from "./InstagramPhonePreview";
@@ -51,7 +51,7 @@ const GOAL_OPTIONS: GoalOption[] = [
     keyword: "PRICE",
     comment: "How much is Pro?",
     dmReply: "Pro is $79/mo flat with unlimited contacts and 5 accounts.",
-    icon: Sparkle,
+    icon: Cpu,
   },
   {
     id: "mcp-agent",

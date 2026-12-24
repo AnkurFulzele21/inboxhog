@@ -1,15 +1,11 @@
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { CopySnippetCard } from "@/components/dashboard/CopySnippetCard";
 import {
-  WorkspaceApiKeysPanel,
-  type WorkspaceApiKeyItem,
-} from "@/components/dashboard/WorkspaceApiKeysPanel";
-import {
-  AgentConnectionsPanel,
-  type AgentProxyItem,
-  type AgentTokenItem,
-} from "@/components/dashboard/AgentConnectionsPanel";
+  AgentHubClient,
+  type AgentHubApiKey,
+  type AgentHubProxy,
+  type AgentHubToken,
+} from "@/components/dashboard/AgentHubClient";
 
 function isMissingTable(msg: string | undefined): boolean {
   if (!msg) return false;
@@ -25,12 +21,12 @@ export default async function AgentsPage() {
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "") ||
     "https://inboxhog.com";
-  const canManageProxies =
+  const canManage =
     context?.role === "owner" || context?.role === "admin";
 
-  let proxyConnections: AgentProxyItem[] = [];
-  let activeTokens: AgentTokenItem[] = [];
-  let apiKeys: WorkspaceApiKeyItem[] = [];
+  let proxyConnections: AgentHubProxy[] = [];
+  let activeTokens: AgentHubToken[] = [];
+  let apiKeys: AgentHubApiKey[] = [];
   let apiKeysMigrationMissing = false;
   let loadError: string | null = null;
 
@@ -74,59 +70,21 @@ export default async function AgentsPage() {
       }
     }
 
-    proxyConnections = (proxyRes.data ?? []) as AgentProxyItem[];
-    activeTokens = (tokenRes.data ?? []) as AgentTokenItem[];
-    apiKeys = (apiKeyRes.data ?? []) as WorkspaceApiKeyItem[];
+    proxyConnections = (proxyRes.data ?? []) as AgentHubProxy[];
+    activeTokens = (tokenRes.data ?? []) as AgentHubToken[];
+    apiKeys = (apiKeyRes.data ?? []) as AgentHubApiKey[];
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0B0D12]">
-          Agent Connect
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-[#525866]">
-          Pair local coding agents via browser OAuth 2.1 + PKCE, remote assistants via Streamable HTTP MCP, or n8n/Zapier/Make via static API keys.
-        </p>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <CopySnippetCard
-          label="Local CLI Door"
-          snippet={`npx inboxhog login --url ${appUrl}`}
-          note="Opens browser OAuth 2.1 + PKCE consent (with inline 1-click Instagram connect) and stores credentials at ~/.inboxhog/credentials.json (0600)."
-        />
-        <CopySnippetCard
-          label="Remote MCP URL"
-          snippet={`${appUrl}/api/mcp`}
-          note="Paste into Claude or ChatGPT custom MCP settings. Dynamic Client Registration and OAuth 2.1 discovery are built in."
-        />
-        <CopySnippetCard
-          label="Install Agent Skill"
-          snippet="npx skills add AnkurFulzele21/inboxhog --skill inboxhog"
-          note="Teaches coding agents Reel scheduling, automation setup, Draft & Approve, and Lead export via SKILL.md."
-        />
-        <CopySnippetCard
-          label="n8n / Zapier / Make Endpoint"
-          snippet={`${appUrl}/api/v1/reels/schedule`}
-          note="Send requests with header X-API-Key: ih_live_... generated below (no browser OAuth needed)."
-        />
-      </div>
-
-      <WorkspaceApiKeysPanel
-        initialKeys={apiKeys}
-        canManageKeys={Boolean(canManageProxies)}
-        migrationMissing={apiKeysMigrationMissing}
-        appUrl={appUrl}
-      />
-
-      <AgentConnectionsPanel
-        initialTokens={activeTokens}
-        initialProxies={proxyConnections}
-        canManageProxies={Boolean(canManageProxies)}
-        currentUserId={context?.userId ?? ""}
-        loadError={loadError}
-      />
-    </div>
+    <AgentHubClient
+      appUrl={appUrl}
+      initialKeys={apiKeys}
+      initialTokens={activeTokens}
+      initialProxies={proxyConnections}
+      canManage={Boolean(canManage)}
+      currentUserId={context?.userId ?? ""}
+      apiKeysMigrationMissing={apiKeysMigrationMissing}
+      loadError={loadError}
+    />
   );
 }

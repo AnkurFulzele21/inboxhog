@@ -40,8 +40,7 @@ export interface LeadTagLinkRow {
   tag_id: string;
 }
 
-const UTC_DATE_FMT = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
+const LOCAL_DATE_FMT = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
 });
@@ -49,7 +48,7 @@ const UTC_DATE_FMT = new Intl.DateTimeFormat("en-US", {
 function formatUtcDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : UTC_DATE_FMT.format(d);
+  return Number.isNaN(d.getTime()) ? "—" : LOCAL_DATE_FMT.format(d);
 }
 
 function intentDot(intent: LeadRow["intent"]): string {

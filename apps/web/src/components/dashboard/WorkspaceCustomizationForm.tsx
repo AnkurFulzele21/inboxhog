@@ -263,9 +263,8 @@ export function WorkspaceCustomizationForm({
               ) : null}
             </div>
           </div>
-          <p className="text-[0.7rem] text-[#667085]">
-            Dispatches signed <code className="font-mono">lead.captured</code> and{" "}
-            <code className="font-mono">lead.hot</code> events via DNS-pinned HTTPS.
+          <p className="text-xs text-[#667085]">
+            Dispatches signed lead-captured and hot-lead events over encrypted HTTPS.
           </p>
         </div>
       </div>
@@ -275,9 +274,9 @@ export function WorkspaceCustomizationForm({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+            className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
           >
-            {saving ? "Saving…" : "Save Settings"}
+            {saving ? "Saving…" : "Save settings"}
           </button>
           <button
             type="button"
@@ -287,10 +286,10 @@ export function WorkspaceCustomizationForm({
               webhookUrl.trim() !== savedWebhookUrl.trim()
             }
             onClick={handleTestWebhook}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-sm font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
           >
-            <PaperPlaneRight className="h-4 w-4" />
-            {testing ? "Sending…" : "Send Test Event"}
+            <PaperPlaneRight className="h-3.5 w-3.5" />
+            {testing ? "Sending…" : "Send test event"}
           </button>
           {webhookUrl.trim() && webhookUrl.trim() !== savedWebhookUrl.trim() ? (
             <span className="text-[0.7rem] text-[#667085]">

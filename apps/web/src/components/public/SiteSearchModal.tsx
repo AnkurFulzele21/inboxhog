@@ -6,9 +6,9 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowElbowDownLeft,
   Code,
+  Cpu,
   FileText,
   MagnifyingGlass,
-  Sparkle,
 } from "@phosphor-icons/react";
 import { SEARCH_INDEX } from "@/lib/public-docs-data";
 import { cn } from "@/lib/utils";
@@ -158,7 +158,7 @@ export function SiteSearchModal({
                             item.group === "API & MCP"
                               ? Code
                               : item.group === "Pages"
-                                ? Sparkle
+                                ? Cpu
                                 : FileText;
                           return (
                             <li key={item.id}>

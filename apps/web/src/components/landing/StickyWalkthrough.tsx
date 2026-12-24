@@ -7,9 +7,9 @@ import {
   CheckCircle,
   Clock,
   FilmSlate,
+  Lightning,
   LockKey,
   ShieldCheck,
-  Sparkle,
 } from "@phosphor-icons/react";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -126,7 +126,7 @@ function StepVisualCard({ stepIndex }: { stepIndex: number }) {
       <div className="rounded-[24px] border border-[var(--color-accent-solid)]/30 bg-white p-6 shadow-[0_16px_42px_rgba(29,78,216,0.08)]">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-accent-text)]">
-            <Sparkle className="h-4 w-4" weight="fill" />
+            <Lightning className="h-4 w-4" weight="fill" />
             AI Draft Awaiting Review
           </span>
           <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--color-text-muted)] tabular-nums">
@@ -209,11 +209,10 @@ export function StickyWalkthrough() {
                   key={step.index}
                   type="button"
                   onClick={() => setActive(idx)}
-                  className={`block w-full border-l-2 py-5 pl-6 text-left transition-all duration-500 lg:min-h-[34vh] lg:py-10 ${
-                    isCurrent
-                      ? "border-[var(--color-accent-solid)] opacity-100"
-                      : "border-[var(--color-border-hairline)] opacity-45 hover:opacity-75"
-                  }`}
+                  className={`block w-full border-l-2 py-5 pl-6 text-left transition-all duration-500 lg:min-h-[34vh] lg:py-10 ${isCurrent
+                    ? "border-[var(--color-accent-solid)] opacity-100"
+                    : "border-[var(--color-border-hairline)] opacity-45 hover:opacity-75"
+                    }`}
                 >
                   <span className="font-mono text-xs font-medium text-[var(--color-accent-text)] tabular-nums">
                     {step.index} · {step.eyebrow}
@@ -243,11 +242,10 @@ export function StickyWalkthrough() {
                     key={step.index}
                     type="button"
                     onClick={() => setActive(idx)}
-                    className={`h-2 rounded-full transition-all duration-400 ${
-                      idx === active
-                        ? "w-8 bg-[var(--color-accent-solid)]"
-                        : "w-2 bg-[var(--color-border-control)]/35 hover:bg-[var(--color-border-control)]/60"
-                    }`}
+                    className={`h-2 rounded-full transition-all duration-400 ${idx === active
+                      ? "w-8 bg-[var(--color-accent-solid)]"
+                      : "w-2 bg-[var(--color-border-control)]/35 hover:bg-[var(--color-border-control)]/60"
+                      }`}
                     aria-label={`Jump to step ${step.index}`}
                   />
                 ))}

@@ -77,6 +77,8 @@ const NAV_GROUPS = [
 interface DashboardShellProps {
   workspaceName: string;
   userEmail: string;
+  userFullName?: string | null;
+  userAvatarUrl?: string | null;
   plan: string;
   accounts?: ShellAccount[];
   schemaMissing?: boolean;
@@ -86,6 +88,8 @@ interface DashboardShellProps {
 function SidebarNavInner({
   workspaceName,
   userEmail,
+  userFullName,
+  userAvatarUrl,
   plan,
   accounts,
   initials,
@@ -94,6 +98,8 @@ function SidebarNavInner({
 }: {
   workspaceName: string;
   userEmail: string;
+  userFullName: string | null;
+  userAvatarUrl: string | null;
   plan: string;
   accounts: ShellAccount[];
   initials: string;
@@ -416,13 +422,23 @@ function SidebarNavInner({
           type="button"
           aria-haspopup="menu"
           aria-expanded={profileMenuOpen}
-          title={expanded ? undefined : userEmail}
+          title={expanded ? undefined : userFullName || userEmail}
           onClick={() => setProfileMenuOpen((prev) => !prev)}
           className="flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left text-xs font-medium text-[#344054] transition-colors hover:bg-white/90 hover:text-[#0B0D12]"
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
-            <UserCircle className="h-5 w-5" weight="fill" />
-          </span>
+          {userAvatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={userAvatarUrl}
+              alt={userFullName || userEmail}
+              referrerPolicy="no-referrer"
+              className="h-6 w-6 shrink-0 rounded-full border border-[#E4E7EC] object-cover"
+            />
+          ) : (
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
+              <UserCircle className="h-5 w-5" weight="fill" />
+            </span>
+          )}
           <motion.span
             initial={false}
             animate={{
@@ -435,7 +451,9 @@ function SidebarNavInner({
             aria-hidden={!expanded}
             className="flex min-w-0 flex-1 items-center justify-between gap-1 overflow-hidden whitespace-nowrap"
           >
-            <span className="truncate text-xs text-[#475467]">{userEmail}</span>
+            <span className="truncate text-xs text-[#475467]">
+              {userFullName || userEmail}
+            </span>
             <CaretDown className="h-3 w-3 shrink-0 rotate-180 text-[#667085]" />
           </motion.span>
         </button>
@@ -447,6 +465,8 @@ function SidebarNavInner({
 export function DashboardShell({
   workspaceName,
   userEmail,
+  userFullName = null,
+  userAvatarUrl = null,
   plan,
   accounts = [],
   schemaMissing = false,
@@ -457,6 +477,25 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [liveName, setLiveName] = useState<string | null>(userFullName);
+  const [liveAvatar, setLiveAvatar] = useState<string | null>(userAvatarUrl);
+
+  useEffect(() => {
+    setLiveName(userFullName);
+    setLiveAvatar(userAvatarUrl);
+  }, [userFullName, userAvatarUrl]);
+
+  useEffect(() => {
+    const onProfile = (e: Event) => {
+      const detail = (e as CustomEvent<{ fullName?: string | null; avatarUrl?: string | null }>).detail;
+      if (detail) {
+        if ("fullName" in detail) setLiveName(detail.fullName || null);
+        if ("avatarUrl" in detail) setLiveAvatar(detail.avatarUrl || null);
+      }
+    };
+    window.addEventListener("inboxhog:profile-updated", onProfile);
+    return () => window.removeEventListener("inboxhog:profile-updated", onProfile);
+  }, []);
 
   useEffect(() => {
     setPendingHref(null);
@@ -525,6 +564,8 @@ export function DashboardShell({
           <SidebarNavInner
             workspaceName={workspaceName}
             userEmail={userEmail}
+            userFullName={liveName}
+            userAvatarUrl={liveAvatar}
             plan={plan}
             accounts={accounts}
             initials={initials}

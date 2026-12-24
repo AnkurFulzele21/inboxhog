@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle,
   Clock,
+  Cpu,
   EnvelopeSimple,
   Info,
   Lightning,
@@ -18,7 +19,6 @@ import {
   Play,
   Robot,
   Smiley,
-  Sparkle,
   Star,
   Tag,
   Trash,
@@ -111,17 +111,15 @@ const QUICK_REPLIES = [
   "Thanks for reaching out!",
 ];
 
-const UTC_TIME_FMT = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
+const LOCAL_TIME_FMT = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
   minute: "2-digit",
-  hour12: true,
-  timeZone: "UTC",
 });
 
-function formatUtcTime(iso: string | null | undefined): string {
+function formatLocalTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : UTC_TIME_FMT.format(d);
+  return Number.isNaN(d.getTime()) ? "—" : LOCAL_TIME_FMT.format(d);
 }
 
 function formatWindowRemaining(lastInboundAt: string, nowMs: number | null): {
@@ -193,7 +191,7 @@ export function RealtimeInbox({
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [reconnectNonce, setReconnectNonce] = useState(0);
-  const [showInspector, setShowInspector] = useState(true);
+  const [showInspector, setShowInspector] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<"profile" | "history">("profile");
 
   // Pro Inbox Popovers & Modes
@@ -960,8 +958,13 @@ export function RealtimeInbox({
       const targetConvId = selected.id;
       setSending(true);
       setError(null);
-      const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-      const line = `[Note ${stamp} UTC] ${trimmed}`;
+      const stamp = new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(new Date());
+      const line = `[Note ${stamp}] ${trimmed}`;
       const nextNotes = matchedLead?.notes?.trim()
         ? `${matchedLead.notes.trim()}\n${line}`.slice(0, 2000)
         : line.slice(0, 2000);
@@ -1458,7 +1461,11 @@ export function RealtimeInbox({
                     className="inline-flex items-center gap-1 rounded-full border border-[#EAECEF] bg-[#F5F6F8] px-2.5 py-1 text-[11px] font-medium text-[#0B0D12]"
                   >
                     <Bell className="h-3 w-3" weight="fill" />
-                    {selected.reminder_at.slice(5, 10)} · {formatUtcTime(selected.reminder_at)} UTC
+                    {new Intl.DateTimeFormat(undefined, {
+                      month: "short",
+                      day: "numeric",
+                    }).format(new Date(selected.reminder_at))}{" "}
+                    · {formatLocalTime(selected.reminder_at)}
                     <button
                       type="button"
                       aria-label="Clear reminder"
@@ -1715,7 +1722,7 @@ export function RealtimeInbox({
                             <span>@{selected.participant_handle.replace(/^@/, "")}</span>
                           )}
                           <span>·</span>
-                          <span>{formatUtcTime(m.created_at)} UTC</span>
+                          <span suppressHydrationWarning>{formatLocalTime(m.created_at)}</span>
                           {m.delivery_state === "queued" ? <span>· Sending…</span> : null}
                           {m.delivery_state === "blocked" ? <span>· Dismissed</span> : null}
                         </span>
@@ -1742,7 +1749,7 @@ export function RealtimeInbox({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8]">
-                        <Sparkle className="h-3.5 w-3.5" weight="fill" />
+                        <Cpu className="h-3.5 w-3.5" weight="fill" />
                         AI Draft ready · {draft.is_comment_draft ? "7d Comment Private Reply" : "24h DM"}
                       </span>
                       {draftExpired ? (

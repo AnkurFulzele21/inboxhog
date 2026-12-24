@@ -34,8 +34,7 @@ function dayKeyUtc(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-const SHORT_DAY_UTC = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
+const SHORT_DAY_LOCAL = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
 });
@@ -86,7 +85,7 @@ export function AnalyticsDashboardClient({
         const key = dayKeyUtc(d);
         csvBuckets.push({
           key,
-          label: SHORT_DAY_UTC.format(d),
+          label: SHORT_DAY_LOCAL.format(d),
           inbound: 0,
           sent: 0,
         });
@@ -201,7 +200,7 @@ export function AnalyticsDashboardClient({
               Daily messaging volume
             </h2>
             <p className="text-xs text-[#667085]">
-              Inbound comments &amp; DMs vs outbound replies delivered (UTC)
+              Inbound comments &amp; DMs vs outbound replies delivered
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs text-[#525866]">

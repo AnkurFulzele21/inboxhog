@@ -43,8 +43,7 @@ export interface OverviewChecklistItem {
   ready: boolean;
 }
 
-const UTC_DATE_FMT = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
+const LOCAL_DATE_FMT = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
   hour: "numeric",
@@ -53,7 +52,7 @@ const UTC_DATE_FMT = new Intl.DateTimeFormat("en-US", {
 
 function formatShortUtc(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "Scheduled" : `${UTC_DATE_FMT.format(d)} UTC`;
+  return Number.isNaN(d.getTime()) ? "Scheduled" : LOCAL_DATE_FMT.format(d);
 }
 
 export function DashboardOverviewClient({

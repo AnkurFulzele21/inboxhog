@@ -164,9 +164,9 @@ export function InstagramPhonePreview({
       </div>
 
       {/* Authentic Slim Hardware Bezel */}
-      <div className="relative w-[290px] overflow-hidden rounded-[42px] border-[7px] border-[#111318] bg-[#111318] shadow-[0_24px_60px_rgba(11,13,18,0.16)]">
+      <div className="relative w-[282px] overflow-hidden rounded-[40px] border-[7px] border-[#111318] bg-[#111318] shadow-[0_24px_60px_rgba(11,13,18,0.16)]">
         {/* Screen */}
-        <div className="relative h-[572px] w-full overflow-hidden rounded-[35px] bg-white">
+        <div className="relative h-[510px] w-full overflow-hidden rounded-[33px] bg-white">
           {/* Dynamic Island */}
           <div
             aria-hidden="true"

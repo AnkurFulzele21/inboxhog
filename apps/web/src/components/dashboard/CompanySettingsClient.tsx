@@ -11,15 +11,26 @@ import {
   Key,
   Plug,
   Trash,
+  UploadSimple,
+  UserCircle,
   UsersThree,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { DisconnectAccountButton } from "./DisconnectAccountButton";
 import { WorkspaceCustomizationForm } from "./WorkspaceCustomizationForm";
+import { notifyDashboard } from "./DashboardNotifications";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
+
+export interface UserProfileState {
+  email: string;
+  fullName: string;
+  jobTitle: string;
+  bio: string;
+  avatarUrl: string | null;
+}
 
 export interface SettingsAccountRow {
   id: string;
@@ -66,6 +77,7 @@ export interface CompanyPrefsState {
 }
 
 type SettingsSection =
+  | "profile"
   | "channels"
   | "general"
   | "notifications"
@@ -82,6 +94,7 @@ export function CompanySettingsClient({
   accounts,
   customization,
   initialPrefs,
+  initialProfile,
   initialMembers,
   initialInvitations,
   migrationRequired,
@@ -101,12 +114,16 @@ export function CompanySettingsClient({
     hasWebhookSecret: boolean;
   };
   initialPrefs: CompanyPrefsState;
+  initialProfile: UserProfileState;
   initialMembers: SettingsTeamMember[];
   initialInvitations: SettingsInvitation[];
   migrationRequired: boolean;
   complianceMigrationRequired?: boolean;
 }) {
-  const [section, setSection] = useState<SettingsSection>("channels");
+  const [section, setSection] = useState<SettingsSection>("profile");
+  const [profile, setProfile] = useState<UserProfileState>(initialProfile);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [accountRows, setAccountRows] = useState<SettingsAccountRow[]>(accounts);
   const [clearingAccountId, setClearingAccountId] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<CompanyPrefsState>(initialPrefs);
@@ -229,7 +246,150 @@ export function CompanySettingsClient({
     }
   };
 
+  const handleAvatarUpload = async (file: File) => {
+    setError(null);
+    const validType = file.type === "image/jpeg" || file.type === "image/png";
+    if (!validType) {
+      setError("Profile photo must be a JPG or PNG image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Profile photo must be 5 MB or smaller.");
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const presignRes = await fetch("/api/media/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mimeType: file.type,
+          fileSizeBytes: file.size,
+        }),
+      });
+      const presignJson = (await presignRes.json().catch(() => ({}))) as {
+        uploadUrl?: string;
+        objectKey?: string;
+        error?: string;
+      };
+      if (!presignRes.ok || !presignJson.uploadUrl || !presignJson.objectKey) {
+        throw new Error(presignJson.error || "Image upload is unavailable right now.");
+      }
+      const parsedPut = new URL(presignJson.uploadUrl);
+      if (
+        parsedPut.protocol !== "https:" ||
+        !parsedPut.hostname.toLowerCase().endsWith(".r2.cloudflarestorage.com")
+      ) {
+        throw new Error("Blocked unexpected upload destination.");
+      }
+      const putRes = await fetch(presignJson.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!putRes.ok) {
+        throw new Error("Could not upload profile photo to storage.");
+      }
+      const saveRes = await fetch("/api/settings/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarObjectKey: presignJson.objectKey }),
+      });
+      const saveJson = (await saveRes.json().catch(() => ({}))) as {
+        profile?: UserProfileState;
+        error?: string;
+      };
+      if (!saveRes.ok || !saveJson.profile) {
+        throw new Error(saveJson.error || "Could not save profile photo.");
+      }
+      setProfile(saveJson.profile);
+      window.dispatchEvent(
+        new CustomEvent("inboxhog:profile-updated", {
+          detail: {
+            fullName: saveJson.profile.fullName,
+            avatarUrl: saveJson.profile.avatarUrl,
+          },
+        })
+      );
+      notifyDashboard({ message: "Profile photo updated.", tone: "success" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload profile photo.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/settings/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: profile.fullName.trim(),
+          jobTitle: profile.jobTitle.trim(),
+          bio: profile.bio.trim(),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        profile?: UserProfileState;
+        error?: string;
+      };
+      if (!res.ok || !json.profile) {
+        throw new Error(json.error || "Could not save profile.");
+      }
+      setProfile(json.profile);
+      window.dispatchEvent(
+        new CustomEvent("inboxhog:profile-updated", {
+          detail: {
+            fullName: json.profile.fullName,
+            avatarUrl: json.profile.avatarUrl,
+          },
+        })
+      );
+      notifyDashboard({ message: "Profile saved.", tone: "success" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setSavingProfile(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/settings/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarObjectKey: null }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        profile?: UserProfileState;
+        error?: string;
+      };
+      if (!res.ok || !json.profile) {
+        throw new Error(json.error || "Could not remove photo.");
+      }
+      setProfile(json.profile);
+      window.dispatchEvent(
+        new CustomEvent("inboxhog:profile-updated", {
+          detail: { avatarUrl: null },
+        })
+      );
+      notifyDashboard({ message: "Profile photo removed.", tone: "info" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove photo.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   const navItems: Array<{ id: SettingsSection; label: string; icon: typeof GearSix }> = [
+    { id: "profile", label: "My Profile", icon: UserCircle },
     { id: "channels", label: "Channels", icon: InstagramLogo },
     { id: "general", label: "General", icon: GearSix },
     { id: "notifications", label: "Notifications", icon: Bell },
@@ -296,6 +456,139 @@ export function CompanySettingsClient({
         </nav>
 
         <div className="min-w-0 space-y-5">
+          {section === "profile" && (
+            <form
+              onSubmit={handleSaveProfile}
+              className="space-y-6 rounded-2xl border border-[#EAECEF] bg-white p-6"
+            >
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
+                  My profile
+                </h2>
+                <p className="mt-1 text-xs text-[#525866]">
+                  Add your display name and photo shown across your InboxHog dashboard.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 border-b border-[#F2F4F7] pb-5">
+                {profile.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.fullName || profile.email}
+                    referrerPolicy="no-referrer"
+                    className="h-16 w-16 rounded-full border border-[#E4E7EC] object-cover"
+                  />
+                ) : (
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
+                    <UserCircle className="h-10 w-10" weight="fill" />
+                  </span>
+                )}
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3.5 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FB]">
+                      <UploadSimple className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                      {uploadingAvatar ? "Uploading…" : "Upload photo"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png"
+                        disabled={uploadingAvatar}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleAvatarUpload(file);
+                          e.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                    {profile.avatarUrl && (
+                      <button
+                        type="button"
+                        disabled={savingProfile || uploadingAvatar}
+                        onClick={() => void handleRemoveAvatar()}
+                        className="rounded-full px-3 py-1.5 text-xs font-medium text-[#667085] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    JPG or PNG, up to 5 MB.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="prof-name" className="block text-xs font-medium text-[#344054]">
+                    Full name
+                  </label>
+                  <input
+                    id="prof-name"
+                    type="text"
+                    maxLength={80}
+                    value={profile.fullName}
+                    onChange={(e) => setProfile((p) => ({ ...p, fullName: e.target.value }))}
+                    placeholder="Your name"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-role" className="block text-xs font-medium text-[#344054]">
+                    Role or title
+                  </label>
+                  <input
+                    id="prof-role"
+                    type="text"
+                    maxLength={80}
+                    value={profile.jobTitle}
+                    onChange={(e) => setProfile((p) => ({ ...p, jobTitle: e.target.value }))}
+                    placeholder="e.g. Founder, Creator, Growth Lead"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="prof-email" className="block text-xs font-medium text-[#344054]">
+                  Email address
+                </label>
+                <input
+                  id="prof-email"
+                  type="email"
+                  disabled
+                  value={profile.email}
+                  className="mt-1.5 w-full max-w-md rounded-xl border border-[#EAECEF] bg-[#F5F6F8] px-3.5 py-2 text-sm text-[#667085]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prof-bio" className="block text-xs font-medium text-[#344054]">
+                  Short bio (optional)
+                </label>
+                <textarea
+                  id="prof-bio"
+                  rows={2}
+                  maxLength={280}
+                  value={profile.bio}
+                  onChange={(e) => setProfile((p) => ({ ...p, bio: e.target.value }))}
+                  placeholder="What are you building or creating?"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={savingProfile || uploadingAvatar}
+                  className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                >
+                  {savingProfile ? "Saving…" : "Save profile"}
+                </button>
+              </div>
+            </form>
+          )}
+
           {section === "channels" && (
             <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -393,8 +686,13 @@ export function CompanySettingsClient({
                               {acct.circuit_breaker_reason ||
                                 "Meta safety shield paused automated sending temporarily."}{" "}
                               (until{" "}
-                              {new Date(breakerUntilMs).toISOString().slice(11, 16)}{" "}
-                              UTC)
+                              <span suppressHydrationWarning>
+                                {new Intl.DateTimeFormat(undefined, {
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                }).format(new Date(breakerUntilMs))}
+                              </span>
+                              )
                             </span>
                             {isAdmin && (
                               <button
@@ -873,7 +1171,7 @@ export function CompanySettingsClient({
                     Inbound n8n, Zapier &amp; Make API Keys
                   </h3>
                   <p className="mt-0.5 text-xs text-[#525866]">
-                    Generate revocable <code className="font-mono">ih_live_...</code> keys to automate headlessly.
+                    Generate revocable API keys to connect n8n, Zapier, or custom scripts.
                   </p>
                 </div>
                 <Link

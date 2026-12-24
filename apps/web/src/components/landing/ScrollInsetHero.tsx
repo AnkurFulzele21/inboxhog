@@ -19,13 +19,13 @@ import {
   Clock,
   Copy,
   FilmSlate,
+  Lightning,
   LockKey,
   PaperPlaneTilt,
   Pause,
   Play,
   Robot,
   ShieldCheck,
-  Sparkle,
   TerminalWindow,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
@@ -95,7 +95,7 @@ interface TutorialTab {
   id: TabId;
   label: string;
   url: string;
-  icon: typeof Sparkle;
+  icon: typeof Lightning;
 }
 
 const TUTORIAL_TABS: TutorialTab[] = [
@@ -103,7 +103,7 @@ const TUTORIAL_TABS: TutorialTab[] = [
     id: "playbooks",
     label: "Playbooks",
     url: "app.inboxhog.com/dashboard/playbooks",
-    icon: Sparkle,
+    icon: Lightning,
   },
   {
     id: "schedule",
@@ -864,7 +864,7 @@ export function ScrollInsetHero() {
                           <div className="mx-auto max-w-lg rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC]/70 p-4 sm:p-5">
                             <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E40AF]">
                               <span className="inline-flex items-center gap-1.5 font-semibold">
-                                <Sparkle className="h-3.5 w-3.5" weight="fill" />
+                                <Lightning className="h-3.5 w-3.5" weight="fill" />
                                 Best time to post:
                               </span>{" "}
                               Your followers engage most on Thu around 6:00 PM
@@ -925,7 +925,7 @@ export function ScrollInsetHero() {
                             </div>
 
                             <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#E4E7EC] bg-white px-3 py-2 text-xs text-[#334155]">
-                              <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="fill" />
+                              <Lightning className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="fill" />
                               <span className="truncate">
                                 Attached Playbook:{" "}
                                 <strong className="text-[#0B0D12]">Reel Launch Funnel (GUIDE)</strong>
@@ -1060,7 +1060,7 @@ export function ScrollInsetHero() {
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="flex items-center gap-1.5 text-xs font-semibold">
-                                  <Sparkle className="h-4 w-4" weight="fill" />
+                                  <Lightning className="h-4 w-4" weight="fill" />
                                   {draftApproved
                                     ? "Delivered via Meta Graph API · Lead synced"
                                     : "Pending AI Closer Draft"}

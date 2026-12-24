@@ -47,6 +47,8 @@ export default async function DashboardLayout({
     <DashboardShell
       workspaceName={context?.workspaceName ?? "Pending Setup"}
       userEmail={context?.email ?? userEmail ?? "Signed in"}
+      userFullName={context?.userFullName ?? null}
+      userAvatarUrl={context?.userAvatarUrl ?? null}
       plan={context?.plan ?? "free"}
       accounts={accounts}
       schemaMissing={schemaMissing}
