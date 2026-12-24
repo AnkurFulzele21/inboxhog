@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Plus } from "@phosphor-icons/react";
-import { DialogModal } from "@/components/ui/dialog-modal";
+import { ArrowRight, CalendarBlank, Check, Plus } from "@phosphor-icons/react";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
+import { notifyDashboard } from "./DashboardNotifications";
+import { HomeAccountCard, type HomeAccountItem } from "./HomeAccountCard";
+import { HomeKpiCard } from "./HomeKpiCard";
+import { HomeVelocityCard, type OverviewDailyPoint } from "./HomeVelocityCard";
 
-export interface OverviewAccount {
-  id: string;
-  handle: string;
-  token_expires_at: string | null;
-}
+export type OverviewAccount = HomeAccountItem;
+export type { OverviewDailyPoint };
 
 export interface OverviewPlaybook {
   id: string;
@@ -32,15 +33,10 @@ export interface OverviewPost {
 export interface OverviewLead {
   id: string;
   ig_handle: string;
-  full_name: string | null;
+  full_name?: string | null;
   email: string | null;
   intent: "hot" | "warm" | "cold";
   created_at: string;
-}
-
-export interface OverviewChecklistItem {
-  label: string;
-  ready: boolean;
 }
 
 const LOCAL_DATE_FMT = new Intl.DateTimeFormat(undefined, {
@@ -50,13 +46,30 @@ const LOCAL_DATE_FMT = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-function formatShortUtc(iso: string): string {
+const LOCAL_SHORT_DATE = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
+function formatLocalDateTime(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "Scheduled" : LOCAL_DATE_FMT.format(d);
 }
 
+function formatLocalShort(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : LOCAL_SHORT_DATE.format(d);
+}
+
+function getLocalGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export function DashboardOverviewClient({
-  workspaceName,
+  greetingName,
   inboundCaught,
   dmsSent,
   emailsCaptured,
@@ -65,12 +78,15 @@ export function DashboardOverviewClient({
   failedPosts,
   activePlaybookCount,
   connectedAccounts,
-  playbooks,
+  playbooks: initialPlaybooks,
   upcomingPosts,
   recentLeads,
-  checklist,
+  dailySeries,
+  accountActivity,
+  playbookCounts,
+  loadError = false,
 }: {
-  workspaceName: string;
+  greetingName: string;
   inboundCaught: number;
   dmsSent: number;
   emailsCaptured: number;
@@ -82,20 +98,37 @@ export function DashboardOverviewClient({
   playbooks: OverviewPlaybook[];
   upcomingPosts: OverviewPost[];
   recentLeads: OverviewLead[];
-  checklist: OverviewChecklistItem[];
+  dailySeries: OverviewDailyPoint[];
+  accountActivity: Record<string, number[]>;
+  playbookCounts: Record<string, number>;
+  loadError?: boolean;
 }) {
-  const [statusOpen, setStatusOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [playbooks, setPlaybooks] = useState<OverviewPlaybook[]>(initialPlaybooks);
+  const [activeCount, setActiveCount] = useState(activePlaybookCount);
+  const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+  const togglingRef = useRef<Set<string>>(new Set());
+  const [activityTab, setActivityTab] = useState<"contacts" | "reels">("contacts");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    setPlaybooks(initialPlaybooks);
+  }, [initialPlaybooks]);
+
+  useEffect(() => {
+    setActiveCount(activePlaybookCount);
+  }, [activePlaybookCount]);
+
   const hasAccount = connectedAccounts.length > 0;
-  const readyCount = checklist.filter((c) => c.ready).length;
+  const replyRate =
+    inboundCaught > 0 ? Math.min(100, Math.round((dmsSent / inboundCaught) * 100)) : 0;
+
   const setupSteps = [
     { label: "Connect Instagram", done: hasAccount, href: "/dashboard/settings" },
-    { label: "Publish a Playbook", done: activePlaybookCount > 0, href: "/dashboard/schedule" },
+    { label: "Publish an automation", done: activeCount > 0, href: "/dashboard/schedule" },
     { label: "Deliver first DM", done: dmsSent > 0, href: "/dashboard/inbox" },
   ];
   const setupComplete = setupSteps.every((s) => s.done);
@@ -119,7 +152,7 @@ export function DashboardOverviewClient({
               cta: "Connect Instagram",
               href: "/dashboard/settings",
             }
-          : activePlaybookCount === 0
+          : activeCount === 0
             ? {
                 title: "Launch your first Comment-to-DM automation",
                 cta: "Open Studio",
@@ -127,65 +160,181 @@ export function DashboardOverviewClient({
               }
             : null;
 
-  return (
-    <div className="space-y-6">
-      {/* Calm Single-Row Editorial Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[clamp(1.65rem,2.6vw,2.15rem)] font-semibold tracking-[-0.03em] text-[#0B0D12]">
-            Good day,{" "}
-            <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
-              {workspaceName}
-            </span>
-          </h1>
-        </div>
+  const handleTogglePlaybook = async (pb: OverviewPlaybook, nextActive: boolean) => {
+    const prevActive = pb.is_active;
+    if (prevActive === nextActive || togglingRef.current.has(pb.id)) return;
+    togglingRef.current.add(pb.id);
+    const appliedDelta = nextActive ? 1 : -1;
+    setTogglingIds((prev) => ({ ...prev, [pb.id]: true }));
+    setPlaybooks((prev) =>
+      prev.map((row) => (row.id === pb.id ? { ...row, is_active: nextActive } : row))
+    );
+    setActiveCount((prev) => Math.max(0, prev + appliedDelta));
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setStatusOpen(true)}
-            className="inline-flex h-9 items-center gap-2 rounded-full border border-[#EAECEF] bg-white px-3.5 text-xs font-medium text-[#525866] transition-colors hover:border-[#D0D5DD] hover:text-[#0B0D12]"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
-            System {readyCount}/{checklist.length}
-          </button>
-          <Link
-            href="/dashboard/inbox"
-            className="inline-flex h-9 items-center rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FA]"
-          >
-            Inbox{pendingDrafts > 0 ? ` (${pendingDrafts})` : ""}
-          </Link>
-          <Link
-            href="/dashboard/schedule"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
-          >
-            <Plus className="h-3.5 w-3.5" weight="bold" />
-            New Playbook
-          </Link>
+    try {
+      const res = await fetch(`/api/playbooks/${encodeURIComponent(pb.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        playbook?: { is_active?: boolean };
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "Could not update automation.");
+      }
+      const serverActive =
+        typeof json.playbook?.is_active === "boolean"
+          ? json.playbook.is_active
+          : nextActive;
+      if (serverActive !== nextActive) {
+        setPlaybooks((prev) =>
+          prev.map((row) => (row.id === pb.id ? { ...row, is_active: serverActive } : row))
+        );
+        setActiveCount((prev) =>
+          Math.max(0, prev + (serverActive ? 1 : -1) - appliedDelta)
+        );
+      }
+      notifyDashboard({
+        message: serverActive
+          ? `${pb.name} is now active.`
+          : `${pb.name} paused.`,
+        tone: "success",
+      });
+    } catch (err) {
+      setPlaybooks((prev) =>
+        prev.map((row) => (row.id === pb.id ? { ...row, is_active: prevActive } : row))
+      );
+      setActiveCount((prev) => Math.max(0, prev - appliedDelta));
+      notifyDashboard({
+        message: err instanceof Error ? err.message : "Could not update automation.",
+        tone: "error",
+      });
+    } finally {
+      togglingRef.current.delete(pb.id);
+      setTogglingIds((prev) => {
+        const next = { ...prev };
+        delete next[pb.id];
+        return next;
+      });
+    }
+  };
+
+  const recent14 = dailySeries.slice(-14);
+  const rawPrimary = connectedAccounts[0]?.handle?.replace(/^@+/, "").trim() || "";
+  const primaryHandle = rawPrimary ? `@${rawPrimary}` : null;
+
+  const heroSubtitle = !hasAccount
+    ? "Connect Instagram to turn Reel comments into instant DMs and qualified leads."
+    : activeCount === 0
+      ? `Connected as ${primaryHandle} · launch your first automation to go live.`
+      : `${activeCount} active automation${activeCount === 1 ? "" : "s"}${primaryHandle ? ` across ${connectedAccounts.length === 1 ? primaryHandle : `${connectedAccounts.length} accounts`}` : ""}${inboundCaught > 0 ? ` · ${replyRate}% reply rate` : ""}`;
+
+  return (
+    <div className="space-y-5">
+      {/* Editorial Cobalt Meadow Welcome Hero */}
+      <header className="relative overflow-hidden rounded-[24px] border border-[#DBEAFE] bg-white px-6 py-7 shadow-[0_14px_40px_-20px_rgba(29,78,216,0.18)] sm:px-8 sm:py-8">
+        <img
+          src="/images/hero-cobalt-meadow.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-[center_72%]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/95 via-white/92 to-white/25"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white/40 to-transparent"
+        />
+
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
+          <div className="max-w-xl">
+            <h1
+              suppressHydrationWarning
+              className="font-display text-[clamp(1.7rem,2.7vw,2.25rem)] font-semibold leading-tight tracking-[-0.03em] text-[#0B0D12]"
+            >
+              {mounted ? getLocalGreeting() : "Good day"},{" "}
+              <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+                {greetingName}
+              </span>
+            </h1>
+            <p className="mt-1.5 text-sm font-medium text-[#475467]">
+              {heroSubtitle}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/dashboard/inbox"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/85 bg-white/90 px-4 text-xs font-semibold text-[#0B0D12] shadow-[0_4px_14px_rgba(11,19,43,0.08)] backdrop-blur-md transition-colors hover:bg-white"
+            >
+              Inbox
+              {pendingDrafts > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1D4ED8] px-1.5 text-[10px] font-semibold text-white tabular-nums">
+                  {pendingDrafts}
+                </span>
+              )}
+            </Link>
+            <Link
+              href="/dashboard/schedule"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4.5 text-xs font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.28)] transition-colors hover:bg-[#1E40AF]"
+            >
+              <Plus className="h-3.5 w-3.5" weight="bold" />
+              New automation
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Unified Monochrome Metric Bar (zero boxed card clutter) */}
-      <section className="grid grid-cols-2 divide-x divide-y divide-[#EAECEF] overflow-hidden rounded-2xl border border-[#EAECEF] bg-white sm:grid-cols-4 sm:divide-y-0">
-        {[
-          { label: "Inbound", value: inboundCaught },
-          { label: "DMs sent", value: dmsSent },
-          { label: "Emails", value: emailsCaptured },
-          { label: "Hot leads", value: hotLeads },
-        ].map((metric) => (
-          <div key={metric.label} className="px-5 py-4 sm:px-6 sm:py-5">
-            <p className="text-xs font-medium text-[#667085]">{metric.label}</p>
-            <p
-              suppressHydrationWarning
-              className="font-display mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-[#0B0D12] tabular-nums"
-            >
-              {mounted ? metric.value.toLocaleString("en-US") : metric.value}
-            </p>
-          </div>
-        ))}
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#EAECEF] bg-white px-5 py-3 text-xs font-medium text-[#B42318]"
+        >
+          Some workspace metrics could not be loaded right now. Refresh the page to retry.
+        </div>
+      )}
+
+      {/* 4 Interactive KPI Insight Cards with 14-day Hoverable Sparkbars */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <HomeKpiCard
+          label="Inbound"
+          value={inboundCaught}
+          subtitle="Comments & DMs"
+          icon="inbound"
+          href="/dashboard/inbox"
+          series={recent14.map((d) => ({ date: d.date, value: d.inbound }))}
+        />
+        <HomeKpiCard
+          label="DMs sent"
+          value={dmsSent}
+          subtitle={inboundCaught > 0 ? `${replyRate}% reply rate` : "Delivered automatically"}
+          icon="sent"
+          href="/dashboard/analytics"
+          series={recent14.map((d) => ({ date: d.date, value: d.dmsSent }))}
+        />
+        <HomeKpiCard
+          label="Emails"
+          value={emailsCaptured}
+          subtitle="Captured in DMs"
+          icon="email"
+          href="/dashboard/leads"
+          series={recent14.map((d) => ({ date: d.date, value: d.emails }))}
+        />
+        <HomeKpiCard
+          label="Hot leads"
+          value={hotLeads}
+          subtitle="High purchase intent"
+          icon="hot"
+          href="/dashboard/leads"
+          series={recent14.map((d) => ({ date: d.date, value: d.hotLeads }))}
+        />
       </section>
 
-      {/* Single Focused Next-Step Cue */}
+      {/* Single Focused Action Cue */}
       {primaryCue && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAECEF] bg-white px-5 py-3.5">
           <div className="flex items-center gap-2.5 text-sm font-medium text-[#0B0D12]">
@@ -202,10 +351,243 @@ export function DashboardOverviewClient({
         </div>
       )}
 
-      {/* Calm 2-Column Workspace Canvas */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
-          {/* Compact 3-step checklist only while incomplete */}
+      {/* 12-Column Interactive Bento Workspace */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Left: Scrubbable Velocity Chart + Live Automations */}
+        <div className="space-y-5 lg:col-span-7">
+          <HomeVelocityCard dailySeries={dailySeries} />
+
+          <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
+            <div className="flex items-center justify-between pb-3.5">
+              <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
+                Automations
+              </h2>
+              <Link
+                href="/dashboard/schedule"
+                className="text-xs font-medium text-[#1D4ED8] hover:underline"
+              >
+                Manage
+              </Link>
+            </div>
+
+            {playbooks.length === 0 ? (
+              <div className="flex flex-col items-center rounded-xl border border-dashed border-[#D0D5DD] bg-[#FAFAFB] px-4 py-8 text-center">
+                <p className="text-xs font-semibold text-[#0B0D12]">
+                  No automations yet
+                </p>
+                <p className="mt-1 text-[11px] text-[#667085]">
+                  Build a step-by-step comment-to-DM flow in under a minute.
+                </p>
+                <Link
+                  href="/dashboard/schedule"
+                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+                >
+                  <Plus className="h-3.5 w-3.5" weight="bold" />
+                  Create your first automation
+                </Link>
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#F2F4F7]">
+                {playbooks.slice(0, 6).map((pb) => {
+                  const chats = playbookCounts[pb.id] ?? 0;
+                  const kw =
+                    pb.trigger_keywords[0] ||
+                    pb.trigger_type.replace(/_/g, " ");
+                  return (
+                    <li
+                      key={pb.id}
+                      className="flex items-center justify-between gap-3 py-3 text-xs"
+                    >
+                      <Link
+                        href="/dashboard/schedule"
+                        className="flex min-w-0 flex-1 items-center gap-2.5 hover:text-[#1D4ED8]"
+                      >
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 shrink-0 rounded-full",
+                            pb.is_active ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
+                          )}
+                        />
+                        <span className="truncate font-semibold text-[#0B0D12]">
+                          {pb.name}
+                        </span>
+                        <span className="hidden shrink-0 rounded-full bg-[#F5F6F8] px-2 py-0.5 text-[10px] font-medium text-[#525866] sm:inline">
+                          {kw}
+                        </span>
+                      </Link>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="hidden text-[11px] text-[#667085] tabular-nums sm:inline">
+                          {chats} {chats === 1 ? "chat" : "chats"}
+                        </span>
+                        <span className="hidden text-[11px] text-[#8A94A6] md:inline">
+                          {pb.safety_mode === "auto_send" ? "Auto" : "Draft"}
+                        </span>
+                        <ToggleSwitch
+                          size="sm"
+                          checked={pb.is_active}
+                          disabled={Boolean(togglingIds[pb.id])}
+                          ariaLabel={`Toggle ${pb.name} automation`}
+                          onChange={(next) => void handleTogglePlaybook(pb, next)}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        {/* Right: Connected Accounts + Tabbed Contacts/Reels + Quick Setup */}
+        <div className="space-y-5 lg:col-span-5">
+          <HomeAccountCard
+            accounts={connectedAccounts}
+            accountActivity={accountActivity}
+          />
+
+          <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
+            <div className="flex items-center justify-between gap-2 pb-3.5">
+              <div
+                role="group"
+                aria-label="Recent workspace activity"
+                className="inline-flex rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium"
+              >
+                <button
+                  type="button"
+                  aria-pressed={activityTab === "contacts"}
+                  onClick={() => setActivityTab("contacts")}
+                  className={cn(
+                    "rounded-full px-3 py-1 transition-all",
+                    activityTab === "contacts"
+                      ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
+                      : "text-[#667085] hover:text-[#0B0D12]"
+                  )}
+                >
+                  Contacts
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={activityTab === "reels"}
+                  onClick={() => setActivityTab("reels")}
+                  className={cn(
+                    "rounded-full px-3 py-1 transition-all",
+                    activityTab === "reels"
+                      ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
+                      : "text-[#667085] hover:text-[#0B0D12]"
+                  )}
+                >
+                  Reels
+                </button>
+              </div>
+
+              <Link
+                href={
+                  activityTab === "contacts"
+                    ? "/dashboard/leads"
+                    : "/dashboard/schedule?tab=calendar"
+                }
+                className="text-xs font-medium text-[#1D4ED8] hover:underline"
+              >
+                {activityTab === "contacts" ? "View all" : "Calendar"}
+              </Link>
+            </div>
+
+            {activityTab === "contacts" ? (
+              recentLeads.length === 0 ? (
+                <p className="py-10 text-center text-xs text-[#667085]">
+                  Captured handles and emails appear here automatically.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#F2F4F7]">
+                  {recentLeads.slice(0, 5).map((lead) => {
+                    const cleanHandle =
+                      lead.ig_handle.replace(/^@+/, "").trim() || "instagram";
+                    return (
+                      <li
+                        key={lead.id}
+                        className="flex items-center justify-between gap-3 py-3 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F6F8] text-[10px] font-semibold text-[#344054]">
+                            {cleanHandle.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[#0B0D12]">
+                              @{cleanHandle}
+                            </p>
+                            <p className="truncate text-[11px] text-[#667085]">
+                              {lead.email || (mounted ? formatLocalShort(lead.created_at) : "New contact")}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium capitalize text-[#525866]">
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                lead.intent === "hot"
+                                  ? "bg-[#0B0D12]"
+                                  : lead.intent === "warm"
+                                    ? "bg-[#1D4ED8]"
+                                    : "bg-[#CBD5E1]"
+                              )}
+                            />
+                            {lead.intent}
+                          </span>
+                          {lead.email && mounted && (
+                            <p
+                              suppressHydrationWarning
+                              className="mt-0.5 text-[10px] text-[#8A94A6] tabular-nums"
+                            >
+                              {formatLocalShort(lead.created_at)}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )
+            ) : upcomingPosts.length === 0 ? (
+              <div className="flex flex-col items-center rounded-xl border border-dashed border-[#D0D5DD] bg-[#FAFAFB] px-4 py-8 text-center">
+                <CalendarBlank className="h-5 w-5 text-[#667085]" />
+                <p className="mt-2.5 text-xs font-semibold text-[#0B0D12]">
+                  No upcoming Reels
+                </p>
+                <p className="mt-1 text-[11px] text-[#667085]">
+                  Queue a Reel and link it to an automation flow.
+                </p>
+                <Link
+                  href="/dashboard/schedule?tab=calendar"
+                  className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-semibold text-[#0B0D12] transition-colors hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                >
+                  Schedule a Reel
+                </Link>
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#F2F4F7]">
+                {upcomingPosts.slice(0, 4).map((post) => (
+                  <li
+                    key={post.id}
+                    className="flex items-center justify-between gap-3 py-3 text-xs"
+                  >
+                    <span className="truncate font-medium text-[#0B0D12]">
+                      {post.caption || "Untitled Reel"}
+                    </span>
+                    <span
+                      suppressHydrationWarning
+                      className="shrink-0 text-[11px] text-[#667085] tabular-nums"
+                    >
+                      {mounted ? formatLocalDateTime(post.scheduled_for) : "Scheduled"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           {!setupComplete && (
             <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
               <div className="flex items-center justify-between pb-3">
@@ -253,173 +635,8 @@ export function DashboardOverviewClient({
               </ul>
             </section>
           )}
-
-          {/* Active Automations */}
-          <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
-            <div className="flex items-center justify-between pb-3">
-              <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
-                Automations
-              </h2>
-              <Link
-                href="/dashboard/schedule"
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Manage
-              </Link>
-            </div>
-            {playbooks.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[#667085]">
-                No Playbooks yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[#F2F4F7]">
-                {playbooks.slice(0, 4).map((pb) => (
-                  <li key={pb.id}>
-                    <Link
-                      href="/dashboard/schedule"
-                      className="flex items-center justify-between gap-3 py-2.5 text-xs hover:text-[#1D4ED8]"
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className={cn(
-                            "h-1.5 w-1.5 shrink-0 rounded-full",
-                            pb.is_active ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
-                          )}
-                        />
-                        <span className="truncate font-medium text-[#0B0D12]">
-                          {pb.name}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-[#667085]">
-                        {pb.trigger_keywords[0] || pb.trigger_type.replace("_", " ")}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Upcoming Reels */}
-          {upcomingPosts.length > 0 && (
-            <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
-              <div className="flex items-center justify-between pb-3">
-                <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
-                  Upcoming Reels
-                </h2>
-                <Link
-                  href="/dashboard/schedule?tab=calendar"
-                  className="text-xs font-medium text-[#1D4ED8] hover:underline"
-                >
-                  Calendar
-                </Link>
-              </div>
-              <ul className="divide-y divide-[#F2F4F7]">
-                {upcomingPosts.slice(0, 3).map((post) => (
-                  <li
-                    key={post.id}
-                    className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                  >
-                    <span className="truncate font-medium text-[#0B0D12]">
-                      {post.caption || "Untitled Reel"}
-                    </span>
-                    <span className="shrink-0 text-[#667085]">
-                      {formatShortUtc(post.scheduled_for)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
-
-        {/* Right: Recent Contacts */}
-        <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
-          <div className="flex items-center justify-between pb-3">
-            <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
-              Recent contacts
-            </h2>
-            <Link
-              href="/dashboard/leads"
-              className="text-xs font-medium text-[#1D4ED8] hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-          {recentLeads.length === 0 ? (
-            <p className="py-10 text-center text-xs text-[#667085]">
-              Captured handles and emails appear here automatically.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[#F2F4F7]">
-              {recentLeads.slice(0, 6).map((lead) => (
-                <li
-                  key={lead.id}
-                  className="flex items-center justify-between gap-3 py-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-[#0B0D12]">
-                      @{lead.ig_handle.replace(/^@+/, "")}
-                    </p>
-                    {lead.email && (
-                      <p className="truncate text-[11px] text-[#667085]">
-                        {lead.email}
-                      </p>
-                    )}
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium capitalize text-[#525866]">
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        lead.intent === "hot"
-                          ? "bg-[#0B0D12]"
-                          : lead.intent === "warm"
-                            ? "bg-[#1D4ED8]"
-                            : "bg-[#CBD5E1]"
-                      )}
-                    />
-                    {lead.intent}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
-
-      {/* System Status Modal (keeps main screen whisper-clean) */}
-      <DialogModal
-        open={statusOpen}
-        onClose={() => setStatusOpen(false)}
-        title="System readiness"
-        subtitle={`${readyCount} of ${checklist.length} integrations configured`}
-        maxWidthClass="max-w-sm"
-      >
-        <ul className="divide-y divide-[#F2F4F7]">
-          {checklist.map((item) => (
-            <li
-              key={item.label}
-              className="flex items-center justify-between py-2.5 text-xs"
-            >
-              <span className="font-medium text-[#0B0D12]">{item.label}</span>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 font-medium",
-                  item.ready ? "text-[#1D4ED8]" : "text-[#8A94A6]"
-                )}
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    item.ready ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
-                  )}
-                />
-                {item.ready ? "Ready" : "Pending"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </DialogModal>
     </div>
   );
 }
