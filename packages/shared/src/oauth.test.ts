@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   OAUTH_SCOPES,
+  WORKSPACE_API_KEY_PREFIX,
   computePkceS256Challenge,
   isAllowedDcrRedirectUri,
   isAllowedRedirectUri,
+  isWorkspaceApiKeyFormat,
   normalizeRequestedScopes,
+  sanitizeMetaReturnTo,
   sha256Hex,
   verifyPkceS256,
 } from "./oauth.js";
@@ -92,5 +95,56 @@ describe("normalizeRequestedScopes", () => {
       normalizeRequestedScopes("inbox:read evil:admin mcp:tools inbox:read")
     ).toEqual(["inbox:read", "mcp:tools"]);
     expect(normalizeRequestedScopes("unknown:only")).toEqual([]);
+  });
+});
+
+describe("workspace API key format & Meta returnTo sanitization", () => {
+  it("validates ih_live_ + 48 lowercase hex chars", () => {
+    const valid = `${WORKSPACE_API_KEY_PREFIX}${"a1b2c3d4".repeat(6)}`;
+    expect(isWorkspaceApiKeyFormat(valid)).toBe(true);
+    expect(isWorkspaceApiKeyFormat(`  ${valid}  `)).toBe(true);
+    expect(isWorkspaceApiKeyFormat("ih_at_abcdef")).toBe(false);
+    expect(isWorkspaceApiKeyFormat(`${WORKSPACE_API_KEY_PREFIX}SHORT`)).toBe(false);
+    expect(
+      isWorkspaceApiKeyFormat(`${WORKSPACE_API_KEY_PREFIX}${"A1B2C3D4".repeat(6)}`)
+    ).toBe(false);
+    expect(
+      isWorkspaceApiKeyFormat(`${WORKSPACE_API_KEY_PREFIX}${"g1b2c3d4".repeat(6)}`)
+    ).toBe(false);
+  });
+
+  it("allows only /dashboard/settings or /oauth/authorize and strips meta query flags", () => {
+    expect(sanitizeMetaReturnTo(null)).toBe("/dashboard/settings");
+    expect(sanitizeMetaReturnTo("")).toBe("/dashboard/settings");
+    expect(
+      sanitizeMetaReturnTo(
+        "/oauth/authorize?client_id=inboxhog-cli&state=abc&meta_error=old&meta_connected=1#frag"
+      )
+    ).toBe("/oauth/authorize?client_id=inboxhog-cli&state=abc");
+    expect(
+      sanitizeMetaReturnTo("/dashboard/settings?meta_connected=1")
+    ).toBe("/dashboard/settings");
+
+    // Reject open redirects, wrong routes, backslashes, control chars, oversize paths
+    expect(sanitizeMetaReturnTo("https://evil.com/oauth/authorize")).toBe(
+      "/dashboard/settings"
+    );
+    expect(sanitizeMetaReturnTo("//evil.com/oauth/authorize")).toBe(
+      "/dashboard/settings"
+    );
+    expect(sanitizeMetaReturnTo("/\\evil.com")).toBe("/dashboard/settings");
+    expect(sanitizeMetaReturnTo("/dashboard/billing")).toBe(
+      "/dashboard/settings"
+    );
+    expect(sanitizeMetaReturnTo("/oauth/authorize\r\nSet-Cookie:x=1")).toBe(
+      "/dashboard/settings"
+    );
+    expect(sanitizeMetaReturnTo(`/oauth/authorize?x=${"a".repeat(2100)}`)).toBe(
+      "/dashboard/settings"
+    );
+    // Reject non-ASCII strings that expand past 1500 bytes after percent-encoding
+    expect(sanitizeMetaReturnTo(`/oauth/authorize?state=${"é".repeat(300)}`)).toBe(
+      "/dashboard/settings"
+    );
   });
 });

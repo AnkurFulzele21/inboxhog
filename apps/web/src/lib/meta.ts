@@ -625,3 +625,102 @@ export async function publishInstagramContainer(params: {
   }
   return { mediaId: String(json.id) };
 }
+
+export interface InstagramMediaItem {
+  id: string;
+  caption: string;
+  mediaType: "REELS" | "VIDEO" | "IMAGE" | "CAROUSEL_ALBUM" | string;
+  mediaUrl: string | null;
+  thumbnailUrl: string | null;
+  permalink: string | null;
+  timestamp: string | null;
+  commentsCount: number | null;
+  likeCount: number | null;
+}
+
+function safeHttpsUrl(raw: unknown, allowedHostSuffixes?: string[]): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (allowedHostSuffixes && allowedHostSuffixes.length > 0) {
+      const host = parsed.hostname.toLowerCase();
+      const allowed = allowedHostSuffixes.some(
+        (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+      );
+      if (!allowed) return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches recent published Instagram media (Reels, Images, Carousels)
+ * using the existing `instagram_business_basic` scope.
+ * All returned URLs are strictly sanitized to HTTPS without userinfo.
+ */
+export async function fetchInstagramMedia(params: {
+  igAccountId: string;
+  accessToken: string;
+  limit?: number;
+}): Promise<InstagramMediaItem[]> {
+  const rawLimit = Number(params.limit);
+  const safeLimit = Number.isFinite(rawLimit)
+    ? Math.min(Math.max(Math.floor(rawLimit), 1), 24)
+    : 18;
+  const url = new URL(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/media`
+  );
+  url.searchParams.set(
+    "fields",
+    "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,comments_count,like_count"
+  );
+  url.searchParams.set("limit", String(safeLimit));
+
+  const res = await fetch(url.toString(), {
+    method: "GET",
+    headers: { Authorization: `Bearer ${params.accessToken}` },
+    signal: AbortSignal.timeout(12_000),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw buildMetaApiError(res.status, text);
+  }
+
+  const json = parseMetaJson<{
+    data?: Array<Record<string, unknown>>;
+  }>(text, res.status);
+
+  const items = Array.isArray(json.data) ? json.data : [];
+  return items
+    .map((raw): InstagramMediaItem | null => {
+      const id = typeof raw.id === "string" || typeof raw.id === "number"
+        ? String(raw.id).trim()
+        : "";
+      if (!id) return null;
+      return {
+        id,
+        caption: typeof raw.caption === "string" ? raw.caption.slice(0, 600) : "",
+        mediaType:
+          typeof raw.media_type === "string"
+            ? raw.media_type.toUpperCase()
+            : "IMAGE",
+        mediaUrl: safeHttpsUrl(raw.media_url, ["cdninstagram.com", "fbcdn.net", "instagram.com"]),
+        thumbnailUrl: safeHttpsUrl(raw.thumbnail_url, ["cdninstagram.com", "fbcdn.net", "instagram.com"]),
+        permalink: safeHttpsUrl(raw.permalink, ["instagram.com"]),
+        timestamp: typeof raw.timestamp === "string" ? raw.timestamp : null,
+        commentsCount:
+          typeof raw.comments_count === "number" && Number.isFinite(raw.comments_count)
+            ? raw.comments_count
+            : null,
+        likeCount:
+          typeof raw.like_count === "number" && Number.isFinite(raw.like_count)
+            ? raw.like_count
+            : null,
+      };
+    })
+    .filter((item): item is InstagramMediaItem => item !== null);
+}

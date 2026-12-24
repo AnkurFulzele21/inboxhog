@@ -54,7 +54,7 @@ function PhoneScreenSplit() {
 
         {/* Top Reel Published Node */}
         <div className="mx-auto mt-4 inline-flex flex-col items-center rounded-xl bg-[#FEF3C7] px-5 py-2 text-[#78350F] shadow-sm">
-          <span className="text-[0.6rem] font-medium uppercase tracking-wider opacity-80">
+          <span className="text-[10px] font-medium opacity-80">
             Reel Published
           </span>
           <span className="font-mono text-sm font-bold tabular-nums">12,480 views</span>
@@ -111,7 +111,7 @@ function PhoneScreenSystem() {
         <div className="mt-5 space-y-2.5 text-left">
           <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[0.6rem] font-semibold uppercase tracking-wider text-[#92400E]">
+              <span className="font-sans text-[11px] font-semibold text-[#92400E]">
                 01 · Trigger
               </span>
               <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[0.58rem] font-semibold text-[#92400E]">
@@ -128,7 +128,7 @@ function PhoneScreenSystem() {
 
           <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[0.6rem] font-semibold uppercase tracking-wider text-[#1E40AF]">
+              <span className="font-sans text-[11px] font-semibold text-[#1E40AF]">
                 02 · Queue
               </span>
               <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[0.58rem] font-semibold text-[#1E40AF]">
@@ -145,7 +145,7 @@ function PhoneScreenSystem() {
 
           <div className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[0.6rem] font-semibold uppercase tracking-wider text-[#047857]">
+              <span className="font-sans text-[11px] font-semibold text-[#047857]">
                 03 · Safety Gate
               </span>
               <CheckCircle className="h-3.5 w-3.5 text-[#047857]" weight="fill" />

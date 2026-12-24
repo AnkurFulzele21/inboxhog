@@ -376,9 +376,13 @@ export async function scheduleReelForWorkspace(
   try {
     const qstashRes = await publishQstashJob({
       path: "/api/workers/publish-reel",
-      body: { scheduledPostId: ins.data.id, phase: "create_container" },
+      body: {
+        postId: ins.data.id,
+        stage: "create",
+        attempt: 0,
+      },
       delaySeconds,
-      deduplicationId: `reel-schedule-${ins.data.id}`,
+      deduplicationId: `reel-${ins.data.id}-create`,
       retries: 3,
       fallbackOrigin: canonicalOrigin,
     });
@@ -392,6 +396,25 @@ export async function scheduleReelForWorkspace(
       console.error(
         "[inbox-actions] failed to store qstash_message_id:",
         qstashUpd.error.message
+      );
+    }
+
+    const auditRes = await admin.from("audit_logs").insert({
+      workspace_id: workspaceId,
+      action: "reel.scheduled",
+      resource_type: "scheduled_post",
+      resource_id: ins.data.id,
+      metadata: {
+        socialAccountId,
+        playbookId: input.playbookId ?? null,
+        scheduledFor: ins.data.scheduled_for,
+        source: "agent_action",
+      },
+    });
+    if (auditRes.error) {
+      console.error(
+        "[inbox-actions] failed to write reel.scheduled audit log:",
+        auditRes.error.message
       );
     }
 

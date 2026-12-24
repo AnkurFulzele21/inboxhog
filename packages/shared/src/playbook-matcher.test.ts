@@ -77,6 +77,48 @@ describe("matchPlaybook", () => {
       matchPlaybook(makeEvent({ eventType: "dm_inbound", text: "what is your pricing?" }), [dmPb])?.id
     ).toBe("dm_kw");
   });
+
+  it("matches specific_post only on targetMediaId and prioritizes it over any_post", () => {
+    const anyPost = makePlaybook({
+      id: "any_post",
+      triggerType: "keyword",
+      triggerKeywords: ["guide"],
+      targetScope: "any_post",
+    });
+    const specificPost = makePlaybook({
+      id: "spec_post",
+      triggerType: "any_comment",
+      targetScope: "specific_post",
+      targetMediaId: "m_special",
+    });
+
+    expect(
+      matchPlaybook(makeEvent({ mediaId: "m_special", text: "guide please" }), [
+        anyPost,
+        specificPost,
+      ])?.id
+    ).toBe("spec_post");
+
+    expect(
+      matchPlaybook(makeEvent({ mediaId: "m_other", text: "guide please" }), [
+        anyPost,
+        specificPost,
+      ])?.id
+    ).toBe("any_post");
+
+    expect(
+      matchPlaybook(makeEvent({ mediaId: "m_other", text: "nice video" }), [specificPost])
+    ).toBeNull();
+
+    const nextPost = makePlaybook({
+      id: "next_post",
+      triggerType: "any_comment",
+      targetScope: "next_post",
+    });
+    expect(
+      matchPlaybook(makeEvent({ mediaId: "m_existing", text: "guide please" }), [nextPost])
+    ).toBeNull();
+  });
 });
 
 describe("renderPlaybookTemplate", () => {

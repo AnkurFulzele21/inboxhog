@@ -169,13 +169,13 @@ export function DreamMachineGrid() {
                 <path d="M140 0V14C140 24 236 16 236 42" stroke="#94A3B8" strokeWidth="1.75" strokeDasharray="3 3" />
               </svg>
               <div className="grid w-full max-w-[300px] grid-cols-3 gap-2.5 text-center">
-                <div className="rounded-2xl bg-[#DBEAFE] px-2 py-4 text-[0.65rem] font-semibold uppercase tracking-wider text-[#1E3A8A]">
+                <div className="rounded-2xl bg-[#DBEAFE] px-2 py-4 text-xs font-semibold text-[#1E3A8A]">
                   Reels
                 </div>
-                <div className="rounded-2xl bg-[#D1FAE5] px-2 py-4 text-[0.65rem] font-semibold uppercase tracking-wider text-[#065F46]">
+                <div className="rounded-2xl bg-[#D1FAE5] px-2 py-4 text-xs font-semibold text-[#065F46]">
                   Inbox DMs
                 </div>
-                <div className="rounded-2xl bg-[#E0E7FF] px-2 py-4 text-[0.65rem] font-semibold uppercase tracking-wider text-[#312E81]">
+                <div className="rounded-2xl bg-[#E0E7FF] px-2 py-4 text-xs font-semibold text-[#312E81]">
                   Hot Leads
                 </div>
               </div>

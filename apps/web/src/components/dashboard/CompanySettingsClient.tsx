@@ -1,0 +1,806 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  Bell,
+  CheckCircle,
+  CreditCard,
+  GearSix,
+  InstagramLogo,
+  Key,
+  Plug,
+  Trash,
+  UsersThree,
+  WarningCircle,
+} from "@phosphor-icons/react";
+import { DisconnectAccountButton } from "./DisconnectAccountButton";
+import { WorkspaceCustomizationForm } from "./WorkspaceCustomizationForm";
+import { DialogModal } from "@/components/ui/dialog-modal";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { cn } from "@/lib/utils";
+
+export interface SettingsAccountRow {
+  id: string;
+  channel: string;
+  handle: string;
+  token_expires_at: string | null;
+  daily_dm_count: number;
+  is_active: boolean;
+}
+
+export interface SettingsTeamMember {
+  user_id: string;
+  role: string;
+  created_at: string;
+}
+
+export interface SettingsInvitation {
+  id: string;
+  email: string;
+  role: string;
+  group_name: string;
+  status: string;
+  created_at: string;
+}
+
+export interface CompanyPrefsState {
+  timezone: string;
+  language: "en" | "es" | "fr" | "de" | "pt" | "hi";
+  disableUrlShortener: boolean;
+  desktopNewMessage: boolean;
+  desktopAssigned: boolean;
+  emailDigest: boolean;
+  failedReelAlerts: boolean;
+  notificationEmail: string;
+  notificationPhone: string;
+  invoiceCompanyName: string;
+  invoiceTaxId: string;
+  invoiceAddress: string;
+}
+
+type SettingsSection =
+  | "channels"
+  | "general"
+  | "notifications"
+  | "team"
+  | "billing"
+  | "developer";
+
+export function CompanySettingsClient({
+  isAdmin,
+  role,
+  plan,
+  maxDailyDms,
+  accounts,
+  customization,
+  initialPrefs,
+  initialMembers,
+  initialInvitations,
+  migrationRequired,
+}: {
+  isAdmin: boolean;
+  role: string;
+  plan: string;
+  maxDailyDms: number;
+  accounts: SettingsAccountRow[];
+  customization: {
+    workspaceName: string;
+    byoLlmProvider: "gemini" | "openai" | "anthropic" | null;
+    hasByoLlmKey: boolean;
+    webhookUrl: string;
+    hasWebhookSecret: boolean;
+  };
+  initialPrefs: CompanyPrefsState;
+  initialMembers: SettingsTeamMember[];
+  initialInvitations: SettingsInvitation[];
+  migrationRequired: boolean;
+}) {
+  const [section, setSection] = useState<SettingsSection>("channels");
+  const [prefs, setPrefs] = useState<CompanyPrefsState>(initialPrefs);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [invitations, setInvitations] =
+    useState<SettingsInvitation[]>(initialInvitations);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
+  const [inviteGroup, setInviteGroup] = useState("General");
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const saveCompanyPrefs = async (patch: Record<string, unknown>, successMsg: string) => {
+    if (!isAdmin) return;
+    setError(null);
+    setNotice(null);
+    setSavingPrefs(true);
+    try {
+      const res = await fetch("/api/settings/company", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Failed to save settings.");
+      setNotice(successMsg);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save settings.");
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setInviteError(null);
+    setError(null);
+    setNotice(null);
+    setInviting(true);
+    try {
+      const res = await fetch("/api/settings/team", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: inviteEmail.trim(),
+          role: inviteRole,
+          groupName: inviteGroup.trim() || "General",
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        invitation?: SettingsInvitation;
+        error?: string;
+      };
+      if (!res.ok || !json.invitation) {
+        throw new Error(json.error || "Failed to invite teammate.");
+      }
+      setInvitations((prev) => [json.invitation!, ...prev]);
+      setInviteEmail("");
+      setInviteRole("member");
+      setInviteGroup("General");
+      setInviteError(null);
+      setInviteModalOpen(false);
+      setNotice(`Invitation recorded for ${json.invitation.email} (${json.invitation.group_name}) — email delivery coming soon.`);
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : "Failed to save invite.");
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const handleRevokeInvite = async (inv: SettingsInvitation) => {
+    if (!isAdmin) return;
+    const prev = invitations;
+    setInvitations((list) => list.filter((i) => i.id !== inv.id));
+    try {
+      const res = await fetch(`/api/settings/team?id=${encodeURIComponent(inv.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to revoke invitation.");
+      setNotice(`Revoked invite for ${inv.email}.`);
+    } catch {
+      setInvitations(prev);
+      setError("Could not revoke invitation.");
+    }
+  };
+
+  const navItems: Array<{ id: SettingsSection; label: string; icon: typeof GearSix }> = [
+    { id: "channels", label: "Channels", icon: InstagramLogo },
+    { id: "general", label: "General", icon: GearSix },
+    { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "team", label: "Team & Groups", icon: UsersThree },
+    { id: "billing", label: "Billing & Invoices", icon: CreditCard },
+    { id: "developer", label: "Webhooks & AI Keys", icon: Key },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {migrationRequired && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]">
+          <WarningCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525866]" weight="fill" />
+          <span>
+            Apply <code className="font-mono font-semibold">supabase/migrations/0005_company_saas_os.sql</code> in Supabase SQL Editor to persist General, Notifications, Invoice Details, and Team Invites.
+          </span>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-[#EAECEF] bg-white px-4 py-3 text-xs text-[#B42318]">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]">
+          <CheckCircle className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
+          {notice}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        {/* Left Settings Sub-Nav (ManyChat-style) */}
+        <nav aria-label="Settings sections" className="flex flex-wrap gap-1 lg:flex-col">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-colors",
+                  active
+                    ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                    : "text-[#525866] hover:bg-white hover:text-[#0B0D12]"
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" weight={active ? "fill" : "regular"} />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="min-w-0 space-y-5">
+          {section === "channels" && (
+            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
+                    Instagram Connections
+                  </h2>
+                  <p className="mt-1 max-w-xl text-xs text-[#525866]">
+                    Official Meta Instagram API tokens encrypted at rest with AES-256-GCM.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/dashboard/accounts"
+                    className="rounded-full border border-[#E4E7EC] bg-[#F8F9FB] px-4 py-2 text-xs font-semibold text-[#344054] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                  >
+                    Manage accounts
+                  </Link>
+                  {isAdmin && (
+                    <a
+                      href="/api/auth/meta/connect"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                    >
+                      <Plug className="h-3.5 w-3.5" weight="bold" />
+                      Connect Instagram
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {accounts.length === 0 ? (
+                <div className="mt-5 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8F9FB] px-5 py-6 text-center text-sm text-[#525866]">
+                  No Instagram accounts connected yet.
+                </div>
+              ) : (
+                <ul className="mt-5 space-y-3">
+                  {accounts.map((acct) => (
+                    <li
+                      key={acct.id}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] px-4 py-3.5"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#0B0D12]">
+                          @{acct.handle.replace(/^@+/, "")}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#525866] tabular-nums">
+                          Daily DMs: {acct.daily_dm_count}/{maxDailyDms} ·{" "}
+                          {acct.token_expires_at &&
+                          !Number.isNaN(new Date(acct.token_expires_at).getTime())
+                            ? `Expires ${new Date(acct.token_expires_at).toISOString().slice(0, 10)}`
+                            : "Never expires (System User token)"}
+                        </p>
+                      </div>
+                      {isAdmin && (
+                        <DisconnectAccountButton
+                          accountId={acct.id}
+                          handle={acct.handle}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {section === "general" && (
+            <div className="space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
+                  General preferences
+                </h2>
+                <p className="mt-1 text-xs text-[#525866]">
+                  Set workspace timezone, language, and link-shortening behavior.
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="ws-tz" className="block text-xs font-medium text-[#344054]">
+                    Time zone
+                  </label>
+                  <select
+                    id="ws-tz"
+                    disabled={!isAdmin}
+                    value={prefs.timezone}
+                    onChange={(e) => setPrefs((p) => ({ ...p, timezone: e.target.value }))}
+                    className="mt-1.5 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                  >
+                    {["UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Singapore"].map(
+                      (tz) => (
+                        <option key={tz} value={tz}>
+                          {tz}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="ws-lang" className="block text-xs font-medium text-[#344054]">
+                    Language
+                  </label>
+                  <select
+                    id="ws-lang"
+                    disabled={!isAdmin}
+                    value={prefs.language}
+                    onChange={(e) =>
+                      setPrefs((p) => ({
+                        ...p,
+                        language: e.target.value as CompanyPrefsState["language"],
+                      }))
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                  >
+                    <option value="en">English</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="hi">Hindi</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] p-4">
+                <div>
+                  <p className="text-sm font-medium text-[#0B0D12]">
+                    Disable card URL shortener
+                  </p>
+                  <p className="text-xs text-[#525866]">
+                    Send direct approved HTTPS links inside DMs without redirecting through a shortener.
+                  </p>
+                </div>
+                <ToggleSwitch
+                  disabled={!isAdmin}
+                  checked={prefs.disableUrlShortener}
+                  ariaLabel="Disable card URL shortener"
+                  onChange={(val) =>
+                    setPrefs((p) => ({ ...p, disableUrlShortener: val }))
+                  }
+                />
+              </div>
+
+              {isAdmin && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={savingPrefs}
+                    onClick={() =>
+                      void saveCompanyPrefs(
+                        {
+                          timezone: prefs.timezone,
+                          language: prefs.language,
+                          disableUrlShortener: prefs.disableUrlShortener,
+                        },
+                        "General settings saved."
+                      )
+                    }
+                    className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                  >
+                    {savingPrefs ? "Saving…" : "Save preferences"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === "notifications" && (
+            <div className="space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
+                  Notification settings
+                </h2>
+                <p className="mt-1 text-xs text-[#525866]">
+                  Choose how your team receives inbox, lead, and failed-Reel alerts.
+                </p>
+              </div>
+
+              <div className="divide-y divide-[#F2F4F7] rounded-2xl border border-[#EAECEF] px-4">
+                {[
+                  { key: "desktopNewMessage" as const, label: "New message in Inbox" },
+                  { key: "desktopAssigned" as const, label: "Conversation assigned to me" },
+                  { key: "emailDigest" as const, label: "Daily email lead summary" },
+                  { key: "failedReelAlerts" as const, label: "Failed scheduled Reel alerts" },
+                ].map((opt) => (
+                  <div
+                    key={opt.key}
+                    className="flex items-center justify-between gap-3 py-3.5 text-sm text-[#0B0D12]"
+                  >
+                    <span>{opt.label}</span>
+                    <ToggleSwitch
+                      disabled={!isAdmin}
+                      checked={prefs[opt.key]}
+                      ariaLabel={opt.label}
+                      onChange={(next) =>
+                        setPrefs((p) => ({ ...p, [opt.key]: next }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="notif-email" className="block text-xs font-medium text-[#344054]">
+                    Alert email
+                  </label>
+                  <input
+                    id="notif-email"
+                    type="email"
+                    disabled={!isAdmin}
+                    value={prefs.notificationEmail}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, notificationEmail: e.target.value }))
+                    }
+                    placeholder="alerts@yourbrand.com"
+                    className="mt-1.5 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="notif-phone" className="block text-xs font-medium text-[#344054]">
+                    Alert phone number
+                  </label>
+                  <input
+                    id="notif-phone"
+                    type="tel"
+                    disabled={!isAdmin}
+                    value={prefs.notificationPhone}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, notificationPhone: e.target.value }))
+                    }
+                    placeholder="+1 555 010 1234"
+                    className="mt-1.5 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                  />
+                </div>
+              </div>
+
+              {isAdmin && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={savingPrefs}
+                    onClick={() =>
+                      void saveCompanyPrefs(
+                        {
+                          notificationPrefs: {
+                            desktopNewMessage: prefs.desktopNewMessage,
+                            desktopAssigned: prefs.desktopAssigned,
+                            emailDigest: prefs.emailDigest,
+                            failedReelAlerts: prefs.failedReelAlerts,
+                          },
+                          notificationEmail: prefs.notificationEmail,
+                          notificationPhone: prefs.notificationPhone,
+                        },
+                        "Notification preferences saved."
+                      )
+                    }
+                    className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                  >
+                    {savingPrefs ? "Saving…" : "Save notifications"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === "team" && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-[#EAECEF] bg-white p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-sm font-semibold text-[#0B0D12]">
+                      Active members ({initialMembers.length})
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#667085]">
+                      Roster saved inside Postgres · invite email delivery coming soon.
+                    </p>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setInviteModalOpen(true)}
+                      className="inline-flex h-9 items-center rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                    >
+                      Invite teammate
+                    </button>
+                  )}
+                </div>
+
+                <DialogModal
+                  open={inviteModalOpen}
+                  onClose={() => {
+                    setInviteError(null);
+                    setInviteModalOpen(false);
+                  }}
+                  title="Invite a teammate"
+                  subtitle="Saved to workspace roster (email delivery coming soon)"
+                  maxWidthClass="max-w-sm"
+                >
+                  <form onSubmit={handleInvite} className="space-y-4">
+                    {inviteError && (
+                      <p
+                        role="alert"
+                        className="rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
+                      >
+                        {inviteError}
+                      </p>
+                    )}
+                    <div>
+                      <label className="block text-xs font-medium text-[#344054]">
+                        Work email
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        autoFocus
+                        aria-label="Teammate email"
+                        value={inviteEmail}
+                        onChange={(e) => setInviteEmail(e.target.value)}
+                        placeholder="teammate@company.com"
+                        className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <p className="mb-1.5 text-xs font-medium text-[#344054]">Role</p>
+                      <div className="grid grid-cols-2 rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium">
+                        {(["member", "admin"] as const).map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            aria-pressed={inviteRole === r}
+                            onClick={() => setInviteRole(r)}
+                            className={cn(
+                              "rounded-full py-1.5 capitalize transition-all",
+                              inviteRole === r
+                                ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
+                                : "text-[#667085]"
+                            )}
+                          >
+                            {r}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#344054]">
+                        Group
+                      </label>
+                      <input
+                        type="text"
+                        aria-label="Group name"
+                        value={inviteGroup}
+                        onChange={(e) => setInviteGroup(e.target.value)}
+                        placeholder="Sales, Support, Creators…"
+                        className="mt-1.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] sm:text-xs"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setInviteModalOpen(false)}
+                        className="rounded-full px-4 py-2 text-xs font-medium text-[#525866]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={inviting}
+                        className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                      >
+                        {inviting ? "Saving…" : "Save invite"}
+                      </button>
+                    </div>
+                  </form>
+                </DialogModal>
+
+                <ul className="mt-3 divide-y divide-[#F2F4F7] text-xs">
+                  {initialMembers.map((m) => (
+                    <li key={m.user_id} className="flex items-center justify-between py-2.5">
+                      <span className="font-mono text-[#344054]">
+                        {m.user_id.slice(0, 8)}…
+                      </span>
+                      <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-semibold capitalize text-[#1D4ED8]">
+                        {m.role}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                {invitations.length > 0 && (
+                  <div className="mt-6 border-t border-[#F2F4F7] pt-4">
+                    <h3 className="font-display text-sm font-semibold text-[#0B0D12]">
+                      Pending invitations ({invitations.length})
+                    </h3>
+                    <ul className="mt-3 divide-y divide-[#F2F4F7] text-xs">
+                      {invitations.map((inv) => (
+                        <li
+                          key={inv.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                        >
+                          <div>
+                            <p className="font-medium text-[#0B0D12]">{inv.email}</p>
+                            <p className="text-[#667085]">
+                              {inv.group_name} · {inv.role}
+                            </p>
+                          </div>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              aria-label={`Revoke ${inv.email}`}
+                              onClick={() => void handleRevokeInvite(inv)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] text-[#667085] hover:bg-red-50 hover:text-red-700"
+                            >
+                              <Trash className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === "billing" && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
+                      Current plan: <span className="capitalize text-[#1D4ED8]">{plan}</span>
+                    </h2>
+                    <p className="mt-1 text-xs text-[#525866]">
+                      Manage upgrades, payment history, receipts, or cancellations via Dodo Payments.
+                    </p>
+                  </div>
+                  <Link
+                    href="/dashboard/billing"
+                    className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                  >
+                    Open Billing &amp; Portal
+                  </Link>
+                </div>
+              </div>
+
+              <div className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+                <h3 className="font-display text-base font-semibold text-[#0B0D12]">
+                  Invoice details
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    disabled={!isAdmin}
+                    aria-label="Company legal name"
+                    value={prefs.invoiceCompanyName}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, invoiceCompanyName: e.target.value }))
+                    }
+                    placeholder="Company legal name"
+                    className="rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] sm:text-sm"
+                  />
+                  <input
+                    type="text"
+                    disabled={!isAdmin}
+                    aria-label="GST or VAT tax ID"
+                    value={prefs.invoiceTaxId}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, invoiceTaxId: e.target.value }))
+                    }
+                    placeholder="GST / VAT / Tax ID"
+                    className="rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] sm:text-sm"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  disabled={!isAdmin}
+                  aria-label="Billing address"
+                  value={prefs.invoiceAddress}
+                  onChange={(e) =>
+                    setPrefs((p) => ({ ...p, invoiceAddress: e.target.value }))
+                  }
+                  placeholder="Billing street address, city, postal code, country"
+                  className="w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 py-2 text-base text-[#0B0D12] sm:text-sm"
+                />
+                {isAdmin && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={savingPrefs}
+                      onClick={() =>
+                        void saveCompanyPrefs(
+                          {
+                            invoiceDetails: {
+                              companyName: prefs.invoiceCompanyName,
+                              taxId: prefs.invoiceTaxId,
+                              address: prefs.invoiceAddress,
+                            },
+                          },
+                          "Invoice details saved."
+                        )
+                      }
+                      className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                    >
+                      {savingPrefs ? "Saving…" : "Save invoice details"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === "developer" && (
+            <div className="space-y-5">
+              <WorkspaceCustomizationForm
+                initial={customization}
+                isAdmin={isAdmin}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white px-6 py-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#0B0D12]">
+                    Inbound n8n, Zapier &amp; Make API Keys
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#525866]">
+                    Generate revocable <code className="font-mono">ih_live_...</code> keys to automate headlessly.
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/agents#api-keys"
+                  className="rounded-full border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-semibold text-[#344054] hover:bg-[#F2F4F7]"
+                >
+                  Manage API Keys →
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Legal footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-white px-5 py-4 text-xs text-[#525866]">
+            <span>
+              Your role: <strong className="capitalize text-[#0B0D12]">{role}</strong>
+            </span>
+            <div className="flex flex-wrap gap-4">
+              <Link href="/privacy" className="font-medium text-[#1D4ED8] hover:underline">
+                Privacy Policy
+              </Link>
+              <Link href="/terms" className="font-medium text-[#1D4ED8] hover:underline">
+                Terms of Service
+              </Link>
+              <Link href="/data-deletion" className="font-medium text-[#1D4ED8] hover:underline">
+                Data Deletion
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

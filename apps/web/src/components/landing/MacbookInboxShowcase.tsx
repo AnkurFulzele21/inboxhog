@@ -104,7 +104,7 @@ export function MacbookInboxShowcase() {
       className="overflow-x-clip bg-transparent px-4 py-24 md:px-8 md:py-36"
     >
       <div className="mx-auto max-w-3xl text-center">
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#60A5FA]">
+        <p className="font-display text-xs font-semibold text-[#60A5FA]">
           Realtime 3-Pane Inbox
         </p>
         <h2 className="mt-3 text-[clamp(2.125rem,4.5vw,3.5rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-white [text-wrap:balance]">

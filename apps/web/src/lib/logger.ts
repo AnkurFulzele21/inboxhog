@@ -9,7 +9,7 @@ import {
 type LogLevel = "info" | "warn" | "error";
 
 const SENSITIVE_KEY_RE =
-  /(token|secret|password|authorization|cookie|api_?key|private_?key|signing_?key|encryption_?key|service_?role_?key|webhook_?key|access_?key|credential|signature|email|enc$)/i;
+  /(token|secret|password|authorization|cookie|api_?key|x[-_]?api[-_]?key|raw[-_]?key|private_?key|signing_?key|encryption_?key|service_?role_?key|webhook_?key|access_?key|credential|signature|email|enc$)/i;
 
 const ALERT_COOLDOWN_MS = 10_000;
 const MAX_COOLDOWN_KEYS = 500;
@@ -19,6 +19,7 @@ function scrubString(value: string): string {
   const clipped = value.length > 500 ? `${value.slice(0, 500)}…` : value;
   return clipped
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
+    .replace(/\bih_(?:live|at|rt|code)_[A-Za-z0-9_-]+/g, "[REDACTED_KEY]")
     .replace(/([?&](?:access_token|token|code|key|secret)=)[^&\s]+/gi, "$1[REDACTED]");
 }
 

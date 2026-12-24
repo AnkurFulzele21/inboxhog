@@ -1,0 +1,165 @@
+import { z } from "zod";
+import { NextRequest, NextResponse } from "next/server";
+import { ApprovedLinkSchema, SlidingWindowRateLimiter } from "@inboxhog/shared";
+import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { runAiCloser } from "@/lib/ai-closer";
+import { getCanonicalAppUrl } from "@/lib/qstash";
+import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+const playgroundLimiter = new SlidingWindowRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 20,
+  maxTrackedKeys: 2_000,
+});
+
+const PlaygroundSchema = z.object({
+  question: z.string().trim().min(1).max(600),
+});
+
+export async function POST(request: NextRequest) {
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
+    return NextResponse.json(
+      { error: "Cross-origin request denied." },
+      { status: 403, headers: NO_STORE }
+    );
+  }
+
+  const { authenticated, context } = await getActiveWorkspaceContext();
+  if (!authenticated || !context) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: NO_STORE });
+  }
+
+  const rl = playgroundLimiter.check(`ai-playground:${context.workspaceId}`);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many test prompts. Please wait a minute." },
+      { status: 429, headers: { ...NO_STORE, "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
+  const body = await readBoundedJson(request, 4_096);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE });
+  }
+  const parsed = PlaygroundSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Enter a test question between 1 and 600 characters." },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const [srcRes, pbRes] = await Promise.all([
+    supabase
+      .from("ai_knowledge_sources")
+      .select("title, content, source_url, is_active")
+      .eq("workspace_id", context.workspaceId)
+      .eq("is_active", true)
+      .limit(10),
+    supabase
+      .from("playbooks")
+      .select("name, ai_closer_goal, approved_links")
+      .eq("workspace_id", context.workspaceId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ]);
+
+  const sources = !srcRes.error && Array.isArray(srcRes.data) ? srcRes.data : [];
+  const playbooks = !pbRes.error && Array.isArray(pbRes.data) ? pbRes.data : [];
+
+  const qLower = parsed.data.question.toLowerCase();
+  const matchedSource =
+    sources.find(
+      (s) =>
+        s.title.toLowerCase().split(/\s+/).some((w: string) => w.length > 3 && qLower.includes(w)) ||
+        s.content.toLowerCase().includes(qLower.slice(0, 12))
+    ) ?? sources[0] ?? null;
+
+  const knowledgeSummary = sources
+    .filter((s) => typeof s.content === "string" && s.content.trim().length > 0)
+    .map((s) => `[${s.title}]: ${s.content.slice(0, 260)}`)
+    .join("\n")
+    .slice(0, 1200);
+
+  const rawApproved = Array.isArray(playbooks[0]?.approved_links)
+    ? playbooks[0].approved_links
+    : [];
+  const approvedParsed = z.array(ApprovedLinkSchema).safeParse(rawApproved);
+  const approvedLinks = approvedParsed.success ? approvedParsed.data : [];
+
+  // Optional BYO key lookup scoped strictly to this workspace.
+  let byoProvider: string | null = null;
+  let byoKeyEnc: string | null = null;
+  try {
+    const admin = createSupabaseAdminClient();
+    const wsRes = await admin
+      .from("workspaces")
+      .select("byo_llm_provider, byo_llm_key_enc")
+      .eq("id", context.workspaceId)
+      .maybeSingle();
+    byoProvider = wsRes.data?.byo_llm_provider ?? null;
+    byoKeyEnc = wsRes.data?.byo_llm_key_enc ?? null;
+  } catch {
+    // Continue safely with platform provider fallback if configured
+  }
+
+  const aiRes = await runAiCloser({
+    aiCloserGoal:
+      playbooks[0]?.ai_closer_goal ??
+      "Helpfully answer questions about the workspace offer.",
+    knowledgeBaseText: knowledgeSummary || undefined,
+    approvedLinks,
+    history: [],
+    latestInboundText: parsed.data.question,
+    safetyMode: "draft_approve",
+    aiPaused: false,
+    lastInboundAt: new Date().toISOString(),
+    byoProvider,
+    byoKeyEnc,
+  });
+
+  if (aiRes.ok) {
+    return NextResponse.json(
+      {
+        reply: aiRes.output.replyText,
+        intent: aiRes.output.intent,
+        citedSource: matchedSource?.title ?? playbooks[0]?.name ?? "Workspace Playbook",
+        provider: aiRes.provider,
+        liveModel: true,
+      },
+      { status: 200, headers: NO_STORE }
+    );
+  }
+
+  // Grounded deterministic preview fallback when no LLM provider key is configured
+  const fallbackReason = aiRes.reason.includes("byo_key")
+    ? "byo_key_error"
+    : aiRes.reason === "no_ai_provider_configured"
+      ? "no_key"
+      : "provider_error";
+
+  const fallbackReply = matchedSource?.content?.trim()
+    ? `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`
+    : playbooks[0]?.ai_closer_goal
+      ? `Based on your "${playbooks[0].name}" Playbook goal: ${playbooks[0].ai_closer_goal.slice(0, 220)}`
+      : "Add a Knowledge source (FAQ or brand text) and configure an AI provider key in Settings to run live AI replies here.";
+
+  return NextResponse.json(
+    {
+      reply: fallbackReply,
+      intent: "warm",
+      citedSource: matchedSource?.title ?? playbooks[0]?.name ?? "Preview mode",
+      provider: "preview",
+      liveModel: false,
+      fallbackReason,
+    },
+    { status: 200, headers: NO_STORE }
+  );
+}

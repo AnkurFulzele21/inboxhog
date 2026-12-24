@@ -3,8 +3,10 @@ import https from "node:https";
 import net from "node:net";
 import { after, type NextRequest } from "next/server";
 import {
+  WORKSPACE_API_KEY_PREFIX,
   isPrivateOrReservedIp,
   isSafeOutboundWebhookUrl,
+  isWorkspaceApiKeyFormat,
   sha256Hex,
   type OAuthScope,
 } from "@inboxhog/shared";
@@ -37,24 +39,169 @@ function buildWwwAuthenticate(requestOrigin: string, errorCode?: string): string
 }
 
 /**
- * Validates an OAuth 2.1 `Authorization: Bearer <token>` header against
- * SHA-256-hashed, non-revoked, unexpired rows in `oauth_tokens`.
+ * Validates either an OAuth 2.1 `Authorization: Bearer <token>` header or a
+ * static workspace API key (`X-API-Key: ih_live_...` / `Bearer ih_live_...`)
+ * against SHA-256-hashed, non-revoked, unexpired rows in Postgres.
  */
 export async function authenticateBearerToken(
   request: NextRequest,
   requiredScope?: OAuthScope | readonly OAuthScope[]
 ): Promise<BearerAuthResult> {
   const authHeader = request.headers.get("authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) {
+  const apiKeyHeader = request.headers.get("x-api-key")?.trim() ?? "";
+
+  const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  const rawToken =
+    bearerMatch?.[1]?.trim() ||
+    (apiKeyHeader.startsWith(WORKSPACE_API_KEY_PREFIX) ? apiKeyHeader : "");
+
+  if (!rawToken) {
     return {
       ok: false,
       status: 401,
-      error: "Missing Bearer OAuth token.",
+      error: "Missing Bearer OAuth token or X-API-Key header.",
       wwwAuthenticate: buildWwwAuthenticate(request.nextUrl.origin),
     };
   }
 
-  const rawToken = authHeader.slice(7).trim();
+  if (rawToken.startsWith(WORKSPACE_API_KEY_PREFIX)) {
+    if (!isWorkspaceApiKeyFormat(rawToken)) {
+      return {
+        ok: false,
+        status: 401,
+        error: "Invalid workspace API key format.",
+        wwwAuthenticate: buildWwwAuthenticate(
+          request.nextUrl.origin,
+          "invalid_token"
+        ),
+      };
+    }
+
+    const keyHash = sha256Hex(rawToken);
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin
+      .from("workspace_api_keys")
+      .select(
+        "id, workspace_id, created_by_user_id, name, scopes, expires_at, revoked_at"
+      )
+      .eq("key_hash", keyHash)
+      .is("revoked_at", null)
+      .maybeSingle();
+
+    if (error || !data) {
+      return {
+        ok: false,
+        status: 401,
+        error: "Invalid or revoked workspace API key.",
+        wwwAuthenticate: buildWwwAuthenticate(
+          request.nextUrl.origin,
+          "invalid_token"
+        ),
+      };
+    }
+
+    if (data.expires_at) {
+      const expiresMs = new Date(data.expires_at).getTime();
+      if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+        return {
+          ok: false,
+          status: 401,
+          error: "Workspace API key has expired.",
+          wwwAuthenticate: buildWwwAuthenticate(
+            request.nextUrl.origin,
+            "invalid_token"
+          ),
+        };
+      }
+    }
+
+    const scopes = Array.isArray(data.scopes) ? (data.scopes as string[]) : [];
+    if (requiredScope) {
+      const requiredList = Array.isArray(requiredScope)
+        ? requiredScope
+        : [requiredScope];
+      const hasScope = requiredList.some((s) => scopes.includes(s));
+      if (!hasScope) {
+        return {
+          ok: false,
+          status: 403,
+          error: `Missing required API key scope: ${requiredList.join(" or ")}.`,
+          wwwAuthenticate: buildWwwAuthenticate(
+            request.nextUrl.origin,
+            "insufficient_scope"
+          ),
+        };
+      }
+    }
+
+    const memberRes = await admin
+      .from("workspace_members")
+      .select("user_id")
+      .eq("workspace_id", data.workspace_id)
+      .eq("user_id", data.created_by_user_id)
+      .maybeSingle();
+
+    if (memberRes.error) {
+      return {
+        ok: false,
+        status: 401,
+        error: "Could not verify workspace membership.",
+        wwwAuthenticate: buildWwwAuthenticate(
+          request.nextUrl.origin,
+          "invalid_token"
+        ),
+      };
+    }
+
+    if (!memberRes.data) {
+      const { error: revErr } = await admin
+        .from("workspace_api_keys")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("id", data.id);
+      if (revErr) {
+        console.error("[oauth] failed to revoke removed-member API key:", revErr.message);
+      }
+      return {
+        ok: false,
+        status: 401,
+        error: "Workspace membership has been revoked.",
+        wwwAuthenticate: buildWwwAuthenticate(
+          request.nextUrl.origin,
+          "invalid_token"
+        ),
+      };
+    }
+
+    const keyId = data.id;
+    const touchKey = async () => {
+      const { error: touchErr } = await admin
+        .from("workspace_api_keys")
+        .update({ last_used_at: new Date().toISOString() })
+        .eq("id", keyId);
+      if (touchErr) {
+        console.error("[oauth] api key last_used_at update failed:", touchErr.message);
+      }
+    };
+    try {
+      after(touchKey);
+    } catch {
+      void touchKey();
+    }
+
+    return {
+      ok: true,
+      agent: {
+        tokenId: data.id,
+        clientId: `api-key:${data.name}`,
+        workspaceId: data.workspace_id,
+        userId: data.created_by_user_id,
+        scopes,
+        targetMode: "cloud",
+        proxyConnectionId: null,
+      },
+    };
+  }
+
   if (!rawToken || rawToken.length < 24 || rawToken.length > 256) {
     return {
       ok: false,

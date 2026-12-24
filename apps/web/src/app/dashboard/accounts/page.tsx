@@ -1,0 +1,122 @@
+import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  AccountsManagerClient,
+  type ManagedAccountRow,
+  type WorkspaceTemplateRow,
+} from "@/components/dashboard/AccountsManagerClient";
+
+export default async function AccountsPage() {
+  const { context } = await getActiveWorkspaceContext();
+  let accounts: ManagedAccountRow[] = [];
+  let templates: WorkspaceTemplateRow[] = [];
+  let totalLeads = 0;
+  let migrationRequired = false;
+
+  if (context) {
+    const supabase = await createSupabaseServerClient();
+
+    const fullAcct = await supabase
+      .from("social_accounts")
+      .select(
+        "id, channel, handle, is_active, is_pinned, is_hidden, daily_dm_count, token_expires_at"
+      )
+      .eq("workspace_id", context.workspaceId)
+      .order("is_pinned", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    let rawAccts: Array<{
+      id: string;
+      channel: string;
+      handle: string;
+      is_active: boolean;
+      is_pinned?: boolean;
+      is_hidden?: boolean;
+      daily_dm_count: number;
+      token_expires_at: string | null;
+    }> = [];
+
+    if (fullAcct.error) {
+      if (
+        fullAcct.error.code === "42703" ||
+        fullAcct.error.code === "PGRST204"
+      ) {
+        migrationRequired = true;
+      }
+      const baseAcct = await supabase
+        .from("social_accounts")
+        .select("id, channel, handle, is_active, daily_dm_count, token_expires_at")
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false });
+      rawAccts = baseAcct.data ?? [];
+    } else {
+      rawAccts = fullAcct.data ?? [];
+    }
+
+    const [countEntries, leadRes, tplRes] = await Promise.all([
+      Promise.all(
+        rawAccts.map(async (a) => {
+          const res = await supabase
+            .from("conversations")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", a.id);
+          return [a.id, res.count ?? 0] as const;
+        })
+      ),
+      supabase
+        .from("leads")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", context.workspaceId),
+      supabase
+        .from("user_templates")
+        .select("id, name, description, created_at")
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+
+    const chatCounts: Record<string, number> = Object.fromEntries(countEntries);
+
+    accounts = rawAccts.map((a) => ({
+      id: a.id,
+      channel: a.channel,
+      handle: a.handle,
+      is_active: a.is_active,
+      is_pinned: Boolean(a.is_pinned),
+      is_hidden: Boolean(a.is_hidden),
+      daily_dm_count: a.daily_dm_count,
+      chat_count: chatCounts[a.id] ?? 0,
+      token_expires_at: a.token_expires_at,
+    }));
+    totalLeads = leadRes.count ?? 0;
+    if (!tplRes.error && tplRes.data) {
+      templates = tplRes.data as WorkspaceTemplateRow[];
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-[clamp(1.7rem,2.8vw,2.15rem)] font-semibold tracking-[-0.03em] text-[#0B0D12]">
+          Manage{" "}
+          <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+            accounts
+          </span>
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-[#525866]">
+          Switch, pin, hide, and scale multiple Instagram Creator &amp; Business profiles inside one unified workspace.
+        </p>
+      </div>
+
+      <AccountsManagerClient
+        initialAccounts={accounts}
+        initialTemplates={templates}
+        plan={context?.plan ?? "free"}
+        role={context?.role ?? "member"}
+        totalLeads={totalLeads}
+        migrationRequired={migrationRequired}
+      />
+    </div>
+  );
+}

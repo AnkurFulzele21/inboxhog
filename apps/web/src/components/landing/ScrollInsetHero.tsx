@@ -1,107 +1,247 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
-  ArrowUp,
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import {
+  ArrowRight,
+  CalendarBlank,
+  ChartLineUp,
   ChatCircleDots,
   Check,
-  CheckCircle,
   Clock,
   Copy,
-  EnvelopeSimple,
   FilmSlate,
   LockKey,
   PaperPlaneTilt,
+  Pause,
   Play,
   Robot,
   ShieldCheck,
   Sparkle,
   TerminalWindow,
-  X,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { InboxHogLogo } from "./InboxHogLogo";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const CLI_CMD = "npx inboxhog login";
 
-interface QuickGoal {
+interface HeadlineSlide {
   id: string;
-  label: string;
-  prompt: string;
-  trigger: string;
-  goal: string;
-  safety: string;
-  tutorialStep: 0 | 1 | 2;
-  icon: typeof FilmSlate;
+  accent: string;
+  connector: string;
+  badgeText?: string;
+  badgeBg: string;
+  badgeKind: "text" | "mcp" | "oss";
+  subject: string;
 }
 
-const QUICK_GOALS: QuickGoal[] = [
+const HEADLINE_SLIDES: HeadlineSlide[] = [
   {
-    id: "reels",
-    label: "Schedule Reels",
-    prompt: "Schedule 4 Reels this week with Playbooks attached",
-    trigger: "On Reel publish + comment",
-    goal: "Attach R2 MP4 & send launch resource",
-    safety: "draft_approve · 24h window safe",
-    tutorialStep: 0,
-    icon: FilmSlate,
+    id: "manychat",
+    accent: "80% cheaper",
+    connector: "than",
+    badgeText: "MC",
+    badgeBg: "#0084FF",
+    badgeKind: "text",
+    subject: "ManyChat",
   },
   {
-    id: "comments",
-    label: "Auto-reply",
-    prompt: 'Reply when someone comments "VIBE" and send the link',
-    trigger: 'Comment includes "VIBE"',
-    goal: "Rotate public reply + send private DM",
-    safety: "3–15s anti-ban jitter enabled",
-    tutorialStep: 1,
+    id: "linkdm",
+    accent: "70% cheaper",
+    connector: "than",
+    badgeText: "LD",
+    badgeBg: "#7C3AED",
+    badgeKind: "text",
+    subject: "LinkDM",
+  },
+  {
+    id: "inro",
+    accent: "80% cheaper",
+    connector: "than",
+    badgeText: "IN",
+    badgeBg: "#10B981",
+    badgeKind: "text",
+    subject: "Inrō",
+  },
+  {
+    id: "agents",
+    accent: "straight from",
+    connector: "",
+    badgeBg: "#1D4ED8",
+    badgeKind: "mcp",
+    subject: "AI agents",
+  },
+  {
+    id: "oss",
+    accent: "100% free",
+    connector: "&",
+    badgeBg: "#0B132B",
+    badgeKind: "oss",
+    subject: "self-hosted",
+  },
+];
+
+type TabId = "playbooks" | "schedule" | "inbox" | "leads" | "agents";
+
+interface TutorialTab {
+  id: TabId;
+  label: string;
+  url: string;
+  icon: typeof Sparkle;
+}
+
+const TUTORIAL_TABS: TutorialTab[] = [
+  {
+    id: "playbooks",
+    label: "Playbooks",
+    url: "app.inboxhog.com/dashboard/playbooks",
+    icon: Sparkle,
+  },
+  {
+    id: "schedule",
+    label: "Schedule",
+    url: "app.inboxhog.com/dashboard/reels",
+    icon: CalendarBlank,
+  },
+  {
+    id: "inbox",
+    label: "Inbox",
+    url: "app.inboxhog.com/dashboard/inbox",
     icon: ChatCircleDots,
   },
   {
-    id: "emails",
-    label: "Capture emails",
-    prompt: "Collect creator emails from DMs and sync to CRM",
-    trigger: "DM reply or Story reply",
-    goal: "Deliver PDF guide and ask for best email",
-    safety: "URL whitelist enforced",
-    tutorialStep: 2,
-    icon: EnvelopeSimple,
+    id: "leads",
+    label: "Leads",
+    url: "app.inboxhog.com/dashboard/leads",
+    icon: ChartLineUp,
   },
   {
-    id: "mcp",
-    label: "Claude MCP",
-    prompt: "Connect Claude Desktop or ChatGPT over Remote MCP",
-    trigger: "OAuth 2.1 /api/mcp",
-    goal: "Let agents draft replies & export Hot leads",
-    safety: "Zero API keys pasted in chat",
-    tutorialStep: 2,
+    id: "agents",
+    label: "Agents & MCP",
+    url: "app.inboxhog.com/dashboard/agents",
     icon: Robot,
   },
+];
+
+interface KeywordPreset {
+  keyword: string;
+  publicReply: string;
+  dmText: string;
+  approvedUrl: string;
+}
+
+const KEYWORD_PRESETS: KeywordPreset[] = [
   {
-    id: "selfhost",
-    label: "Self-host",
-    prompt: "Deploy InboxHog free with Docker Compose",
-    trigger: "GNU AGPL-3.0 repo",
-    goal: "Run on your own Meta App, Supabase & LLM key",
-    safety: "Cloud Proxy optional for MCP",
-    tutorialStep: 2,
-    icon: TerminalWindow,
+    keyword: "GUIDE",
+    publicReply: "Just sent the full setup guide to your DMs!",
+    dmText: "Hey! Here is the InboxHog guide you asked for. Want the Docker Compose template too?",
+    approvedUrl: "https://inboxhog.com/guide",
+  },
+  {
+    keyword: "LINK",
+    publicReply: "Check your DMs — dropped the direct link.",
+    dmText: "Here is the direct link to the live playbook checklist. Reply with your email for updates.",
+    approvedUrl: "https://inboxhog.com/docs",
+  },
+  {
+    keyword: "TEMPLATE",
+    publicReply: "Sent our 3-field Playbook template right over!",
+    dmText: "Here is the exact Reel-to-DM Playbook template we use on launch videos.",
+    approvedUrl: "https://inboxhog.com/templates",
+  },
+  {
+    keyword: "PRICE",
+    publicReply: "DM'd you the flat pricing breakdown (no viral overage).",
+    dmText: "InboxHog Cloud starts at $29/mo with unlimited contacts — or self-host free under AGPL-3.0.",
+    approvedUrl: "https://inboxhog.com/pricing",
   },
 ];
 
-const TUTORIAL_STEPS = [
-  { id: 0 as const, short: "01 Schedule + Playbook", rail: "Reels" },
-  { id: 1 as const, short: "02 Comment → DM", rail: "Playbooks" },
-  { id: 2 as const, short: "03 Approve & Sync", rail: "Inbox (2)" },
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const TIMES = ["9:00 AM", "12:00 PM", "3:00 PM", "6:00 PM"] as const;
+
+type LeadFilter = "all" | "hot" | "email";
+
+interface SampleLead {
+  handle: string;
+  keyword: string;
+  email: string | null;
+  intent: "Hot" | "Warm";
+  status: string;
+}
+
+const SAMPLE_LEADS: SampleLead[] = [
+  {
+    handle: "@maya.builds",
+    keyword: "GUIDE",
+    email: "maya@studio.example",
+    intent: "Hot",
+    status: "Synced to CRM",
+  },
+  {
+    handle: "@dev.arjun",
+    keyword: "TEMPLATE",
+    email: "arjun@shipfast.example",
+    intent: "Hot",
+    status: "Replied · 2m ago",
+  },
+  {
+    handle: "@sara.growth",
+    keyword: "PRICE",
+    email: "sara@agency.example",
+    intent: "Warm",
+    status: "Link delivered",
+  },
+  {
+    handle: "@kyle.ships",
+    keyword: "LINK",
+    email: null,
+    intent: "Warm",
+    status: "Awaiting email",
+  },
 ];
 
-const RAIL_ITEMS = [
-  { label: "Reels", step: 0 as const, icon: FilmSlate },
-  { label: "Playbooks", step: 1 as const, icon: ChatCircleDots },
-  { label: "Inbox (2)", step: 2 as const, icon: EnvelopeSimple },
-  { label: "Leads CRM", step: 2 as const, icon: CheckCircle },
-  { label: "CLI & MCP", step: 2 as const, icon: Robot },
+type AgentMode = "mcp" | "cli" | "n8n";
+
+const AGENT_SNIPPETS: Record<
+  AgentMode,
+  { label: string; caption: string; command: string }
+> = {
+  mcp: {
+    label: "Remote MCP",
+    caption: "Streamable HTTP · Zero-key OAuth 2.1",
+    command: `claude mcp add inboxhog --transport http \\
+  https://inboxhog.com/api/mcp`,
+  },
+  cli: {
+    label: "CLI (npx)",
+    caption: "Operate Playbooks, Reels & CRM from terminal",
+    command: `npx inboxhog login
+npx inboxhog leads export --intent hot --format csv`,
+  },
+  n8n: {
+    label: "n8n / Zapier",
+    caption: "Revocable ih_live_ API key · SHA-256 hashed at rest",
+    command: `curl "https://inboxhog.com/api/v1/stats/daily" \\
+  -H "X-API-Key: ih_live_your_workspace_key"`,
+  },
+};
+
+const MCP_TOOLS = [
+  "list_playbooks",
+  "draft_reply",
+  "approve_draft",
+  "schedule_reel",
+  "get_daily_lead_report",
+  "export_leads",
 ];
 
 function LaurelLeft() {
@@ -118,100 +258,132 @@ function LaurelLeft() {
       <ellipse cx="9" cy="43" rx="4.5" ry="2.2" transform="rotate(-38 9 43)" fill="currentColor" opacity="0.65" />
       <ellipse cx="6.5" cy="34" rx="4.5" ry="2.2" transform="rotate(-18 6.5 34)" fill="currentColor" opacity="0.7" />
       <ellipse cx="7" cy="25" rx="4.5" ry="2.2" transform="rotate(8 7 25)" fill="currentColor" opacity="0.75" />
-      <ellipse cx="10" cy="16" rx="4.2" ry="2.1" transform="rotate(28 10 16)" fill="currentColor" opacity="0.8" />
-      <ellipse cx="15" cy="9" rx="3.8" ry="1.9" transform="rotate(48 15 9)" fill="currentColor" opacity="0.85" />
-      <ellipse cx="15.5" cy="46" rx="3.8" ry="1.8" transform="rotate(-65 15.5 46)" fill="currentColor" opacity="0.55" />
-      <ellipse cx="13" cy="37" rx="3.6" ry="1.8" transform="rotate(-55 13 37)" fill="currentColor" opacity="0.6" />
-      <ellipse cx="13.5" cy="27" rx="3.4" ry="1.7" transform="rotate(-40 13.5 27)" fill="currentColor" opacity="0.65" />
+      <ellipse cx="9.5" cy="17" rx="4.2" ry="2.1" transform="rotate(28 9.5 17)" fill="currentColor" opacity="0.8" />
     </svg>
   );
 }
 
 function LaurelRight() {
   return (
-    <div className="scale-x-[-1]">
-      <LaurelLeft />
-    </div>
+    <svg
+      width="28"
+      height="66"
+      viewBox="0 0 24 58"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 -scale-x-100 text-[#94A3B8]"
+    >
+      <path d="M18 54C9 44 6 30 14 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <ellipse cx="9" cy="43" rx="4.5" ry="2.2" transform="rotate(-38 9 43)" fill="currentColor" opacity="0.65" />
+      <ellipse cx="6.5" cy="34" rx="4.5" ry="2.2" transform="rotate(-18 6.5 34)" fill="currentColor" opacity="0.7" />
+      <ellipse cx="7" cy="25" rx="4.5" ry="2.2" transform="rotate(8 7 25)" fill="currentColor" opacity="0.75" />
+      <ellipse cx="9.5" cy="17" rx="4.2" ry="2.1" transform="rotate(28 9.5 17)" fill="currentColor" opacity="0.8" />
+    </svg>
   );
 }
 
 export function ScrollInsetHero() {
+  const prefersReducedMotion = useReducedMotion();
   const heroRef = useRef<HTMLDivElement>(null);
-  const [goalInput, setGoalInput] = useState("");
-  const [selectedGoal, setSelectedGoal] = useState<QuickGoal | null>(null);
-  const [tutorialStep, setTutorialStep] = useState<0 | 1 | 2>(0);
-  const [draftApproved, setDraftApproved] = useState(false);
-  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
 
-  const { scrollYProgress } = useScroll({
+  // Rotating MailCheap-style headline
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [headlinePaused, setHeadlinePaused] = useState(false);
+
+  // Interactive tutorial tabs
+  const [activeTab, setActiveTab] = useState<TabId>("playbooks");
+
+  // Tab 1: Playbooks state
+  const [selectedKeyword, setSelectedKeyword] = useState<string>("GUIDE");
+  const [safetyMode, setSafetyMode] = useState<"draft" | "auto">("draft");
+  const [simulated, setSimulated] = useState(false);
+
+  // Tab 2: Schedule state
+  const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>("Thu");
+  const [selectedTime, setSelectedTime] = useState<(typeof TIMES)[number]>("6:00 PM");
+  const [scheduled, setScheduled] = useState(false);
+
+  // Tab 3: Inbox state
+  const [aiPaused, setAiPaused] = useState(false);
+  const [draftApproved, setDraftApproved] = useState(false);
+
+  // Tab 4: Leads state
+  const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
+  const [csvExported, setCsvExported] = useState(false);
+
+  // Tab 5: Agents & MCP state
+  const [agentMode, setAgentMode] = useState<AgentMode>("mcp");
+  const [copiedKey, setCopiedKey] = useState(false);
+
+  // Smooth Fruitful-style ambient card parallax
+  const { scrollYProgress: heroScrollProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
+  const smoothHeroY = useSpring(heroScrollProgress, {
+    stiffness: 120,
+    damping: 28,
+    mass: 0.25,
+  });
+  const driftUpSlow = useTransform(smoothHeroY, [0, 1], [0, -70]);
+  const driftDownSlow = useTransform(smoothHeroY, [0, 1], [0, 60]);
+  const driftUpFast = useTransform(smoothHeroY, [0, 1], [0, -110]);
 
-  const smooth = useSpring(scrollYProgress, {
-    stiffness: 32,
-    damping: 24,
-    mass: 1.25,
+  // Subtle scroll parallax on the cobalt meadow artwork
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ["start end", "end start"],
+  });
+  const backdropY = useTransform(scrollYProgress, [0, 1], [-18, 22]);
+
+  useEffect(() => {
+    if (prefersReducedMotion || headlinePaused) return;
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % HEADLINE_SLIDES.length);
+    }, 3400);
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion, headlinePaused]);
+
+  const currentSlide = HEADLINE_SLIDES[slideIndex];
+  const currentTabIndex = TUTORIAL_TABS.findIndex((t) => t.id === activeTab);
+  const currentTab = TUTORIAL_TABS[currentTabIndex];
+  const nextTab = TUTORIAL_TABS[(currentTabIndex + 1) % TUTORIAL_TABS.length];
+
+  const activePreset =
+    KEYWORD_PRESETS.find((k) => k.keyword === selectedKeyword) ?? KEYWORD_PRESETS[0];
+
+  const filteredLeads = SAMPLE_LEADS.filter((lead) => {
+    if (leadFilter === "hot") return lead.intent === "Hot";
+    if (leadFilter === "email") return Boolean(lead.email);
+    return true;
   });
 
-  // Gentle depth-of-field drift on blurred ambient cards + laptop rise (transform only)
-  const driftUpSlow = useTransform(smooth, [0, 1], [0, -72]);
-  const driftDownSlow = useTransform(smooth, [0, 1], [0, 62]);
-  const driftUpFast = useTransform(smooth, [0, 1], [0, -104]);
-  const laptopScale = useTransform(smooth, [0, 1], [1, 0.96]);
-  const laptopY = useTransform(smooth, [0, 1], [0, 32]);
-
-  const activePreview: QuickGoal | null = selectedGoal;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = goalInput.trim();
-    if (!text) {
-      handlePickGoal(QUICK_GOALS[1]);
-      return;
-    }
-    const lower = text.toLowerCase();
-    const matched =
-      QUICK_GOALS.find(
-        (g) =>
-          lower.includes(g.id) ||
-          g.label.toLowerCase().split(" ").some((w) => w.length > 3 && lower.includes(w))
-      ) ?? {
-        id: "custom",
-        label: "Custom Playbook",
-        prompt: text,
-        trigger: "Comment or Story reply matching your keyword",
-        goal: text,
-        safety: "draft_approve · URL whitelist guard",
-        tutorialStep: 0 as const,
-        icon: ChatCircleDots,
-      };
-    setSelectedGoal(matched);
-    setTutorialStep(matched.tutorialStep);
+  const handleSimulateComment = () => {
+    setSimulated(true);
+    window.setTimeout(() => setSimulated(false), 3200);
   };
 
-  const handlePickGoal = (goal: QuickGoal) => {
-    setGoalInput(goal.prompt);
-    setSelectedGoal(goal);
-    setTutorialStep(goal.tutorialStep);
+  const handleExportCsv = () => {
+    setCsvExported(true);
+    window.setTimeout(() => setCsvExported(false), 2500);
   };
 
-  const handleCopyCli = async (cmd = CLI_CMD) => {
+  const handleCopyAgentSnippet = async () => {
     try {
-      await navigator.clipboard.writeText(cmd);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(AGENT_SNIPPETS[agentMode].command);
+      setCopiedKey(true);
+      window.setTimeout(() => setCopiedKey(false), 2000);
     } catch {
-      setCopied(false);
+      setCopiedKey(true);
+      window.setTimeout(() => setCopiedKey(false), 2000);
     }
   };
 
   return (
-    <div id="hero" ref={heroRef} className="relative overflow-x-clip">
-      {/* Luminous Ice-Blue Hero Stage with Centered Copy + Goal Bar + Interactive MacBook Tutorial */}
+    <div id="hero" ref={heroRef} className="relative overflow-x-clip bg-white">
       <section
-        className="relative px-5 pb-12 pt-28 md:px-10 md:pb-16 md:pt-32"
+        className="relative px-4 pb-12 pt-28 sm:pt-32 md:px-8 md:pb-16 md:pt-36"
         style={{
           background:
             "linear-gradient(180deg, #EAF3FB 0%, #D9EBF9 42%, #EEF5FC 74%, #FFFFFF 100%)",
@@ -223,10 +395,13 @@ export function ScrollInsetHero() {
           className="pointer-events-none absolute left-1/2 top-16 h-[560px] w-[1080px] -translate-x-1/2 rounded-full bg-white/55 blur-3xl"
         />
 
-        {/* 5 softly blurred ambient depth cards */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden overflow-hidden md:block">
+        {/* 5 softly blurred ambient depth cards (Fruitful sky backdrop) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden overflow-hidden md:block"
+        >
           <motion.div
-            style={{ y: driftUpSlow }}
+            style={prefersReducedMotion ? undefined : { y: driftUpSlow }}
             className="absolute -left-10 top-32 w-64 rounded-3xl border border-white/70 bg-white/70 p-5 opacity-60 shadow-lg blur-[11px]"
           >
             <div className="h-3 w-24 rounded-full bg-[#F59E0B]/70" />
@@ -235,7 +410,7 @@ export function ScrollInsetHero() {
           </motion.div>
 
           <motion.div
-            style={{ y: driftDownSlow }}
+            style={prefersReducedMotion ? undefined : { y: driftDownSlow }}
             className="absolute left-6 top-[46%] w-64 rounded-3xl border border-white/70 bg-white/75 p-5 opacity-55 shadow-lg blur-[11px]"
           >
             <div className="flex items-center gap-2.5">
@@ -246,7 +421,7 @@ export function ScrollInsetHero() {
           </motion.div>
 
           <motion.div
-            style={{ y: driftDownSlow }}
+            style={prefersReducedMotion ? undefined : { y: driftDownSlow }}
             className="absolute right-6 top-28 w-68 rounded-3xl border border-white/70 bg-white/70 p-5 opacity-60 shadow-lg blur-[11px]"
           >
             <div className="flex items-center justify-between">
@@ -257,7 +432,7 @@ export function ScrollInsetHero() {
           </motion.div>
 
           <motion.div
-            style={{ y: driftUpFast }}
+            style={prefersReducedMotion ? undefined : { y: driftUpFast }}
             className="absolute -right-8 top-[42%] w-72 rounded-3xl border border-white/70 bg-[#DBEAFE]/75 p-5 opacity-60 shadow-lg blur-[11px]"
           >
             <div className="h-9 w-28 rounded-xl bg-[#1D4ED8]/45" />
@@ -265,488 +440,890 @@ export function ScrollInsetHero() {
           </motion.div>
 
           <motion.div
-            style={{ y: driftUpSlow }}
-            className="absolute right-[10%] bottom-24 w-64 rounded-3xl border border-white/70 bg-white/75 p-5 opacity-55 shadow-lg blur-[11px]"
+            style={prefersReducedMotion ? undefined : { y: driftUpSlow }}
+            className="absolute bottom-24 right-[10%] w-64 rounded-3xl border border-white/70 bg-white/75 p-5 opacity-55 shadow-lg blur-[11px]"
           >
             <div className="h-3.5 w-28 rounded-full bg-[#E11D48]/35" />
             <div className="mt-3 h-3 w-44 rounded-full bg-[#CBD5E1]/70" />
           </motion.div>
         </div>
 
-        {/* Centered Hero Copy Stack */}
-        <div className="relative z-10 mx-auto w-full max-w-[960px] text-center">
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, ease: EDITORIAL_EASE }}
-            className="font-display mx-auto text-[clamp(3.15rem,5.8vw,5.25rem)] font-medium leading-[1.05] tracking-[-0.04em] text-[#0B0D12]"
+        {/* Top Editorial Header */}
+        <div className="relative z-10 mx-auto max-w-5xl px-2 text-center sm:px-6">
+          <Link
+            href="/docs#self-hosting"
+            className="inline-flex items-center gap-2 rounded-full border border-[#DBEAFE] bg-white/85 px-3.5 py-1.5 text-xs font-medium text-[#1E40AF] shadow-[0_2px_10px_rgba(29,78,216,0.06)] backdrop-blur-sm transition-colors hover:bg-white"
           >
-            Turn every IG Reel
-            <br className="hidden sm:inline" /> into closed DM leads.
-          </motion.h1>
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+            <span>Open-Source GNU AGPL-3.0 · Official Meta Graph API</span>
+            <ArrowRight className="h-3 w-3" weight="bold" />
+          </Link>
 
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.1, ease: EDITORIAL_EASE }}
-            className="mx-auto mt-5 max-w-2xl text-[1.125rem] leading-[1.52] text-[#475569] md:text-[1.225rem] [text-wrap:pretty]"
-          >
-            Get an open-source, agent-first Instagram engine that turns comments
-            into leads. Reels, replies, AI drafts, CRM — all handled.
-          </motion.p>
+          <h1 className="font-display mt-6 text-[clamp(2.35rem,4.9vw,4.35rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12]">
+            <span className="block">Run your Instagram DMs</span>
 
-          {/* Wide 740px Fruitful Squircle Goal Prompt Input */}
-          <motion.form
-            onSubmit={handleSubmit}
-            initial={{ opacity: 0, y: 18, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.78, delay: 0.2, ease: EDITORIAL_EASE }}
-            className="mx-auto mt-9 flex w-full max-w-[740px] items-center gap-3 rounded-[22px] border border-white bg-white py-2.5 pl-7 pr-2.5 shadow-[0_16px_44px_rgba(15,23,42,0.08)]"
-          >
-            <input
-              type="text"
-              value={goalInput}
-              onChange={(e) => setGoalInput(e.target.value)}
-              placeholder="What's your biggest Instagram goal?"
-              aria-label="Enter your Instagram growth goal"
-              className="w-full min-w-0 bg-transparent text-[1.0625rem] text-[#0B0D12] placeholder:text-[#64748B] focus:outline-none"
-            />
-            <button
-              type="submit"
-              aria-label="Generate Playbook preview"
-              className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-white transition-all duration-200 hover:bg-[#1E40AF] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+            <span
+              className="mt-1 flex min-h-[1.22em] cursor-pointer select-none items-center justify-center sm:mt-0.5"
+              onMouseEnter={() => setHeadlinePaused(true)}
+              onMouseLeave={() => setHeadlinePaused(false)}
+              onFocus={() => setHeadlinePaused(true)}
+              onBlur={() => setHeadlinePaused(false)}
+              onClick={() => setSlideIndex((prev) => (prev + 1) % HEADLINE_SLIDES.length)}
+              role="button"
+              tabIndex={0}
+              aria-label={`Comparison highlight: ${currentSlide.accent} ${currentSlide.connector} ${currentSlide.subject}. Click to cycle.`}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSlideIndex((prev) => (prev + 1) % HEADLINE_SLIDES.length);
+                }
+              }}
             >
-              <ArrowUp className="h-5.5 w-5.5" weight="bold" />
-            </button>
-          </motion.form>
-
-          {/* Single-Row 5 Quick-Action Pills */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.3, ease: EDITORIAL_EASE }}
-            className="mx-auto mt-5 flex max-w-[780px] flex-wrap items-center justify-center gap-3"
-          >
-            {QUICK_GOALS.map((item) => {
-              const Icon = item.icon;
-              const active = selectedGoal?.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handlePickGoal(item)}
-                  className={cn(
-                    "inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-4.5 py-2.5 text-[0.9375rem] font-medium shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white",
-                    active
-                      ? "border-[#1D4ED8] bg-white text-[#1E40AF]"
-                      : "border-white/90 bg-white/90 text-[#334155]"
-                  )}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={currentSlide.id}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 12, filter: "blur(8px)" }
+                  }
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 1, y: 0, filter: "blur(0px)" }
+                  }
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -12, filter: "blur(8px)" }
+                  }
+                  transition={{ duration: 0.48, ease: EDITORIAL_EASE }}
+                  className="inline-flex flex-wrap items-center justify-center gap-x-[0.22em] gap-y-1"
                 >
-                  <Icon className="h-4.5 w-4.5 shrink-0 text-[#475569]" weight="regular" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </motion.div>
+                  <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
+                    {currentSlide.accent}
+                  </span>
+                  {currentSlide.connector && (
+                    <span className="font-display font-semibold text-[#0B0D12]">
+                      {currentSlide.connector}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-[0.18em]">
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: currentSlide.badgeBg }}
+                      className="inline-flex h-[0.86em] w-[0.86em] items-center justify-center rounded-[0.22em] align-[-0.08em] font-mono text-[0.36em] font-bold text-white shadow-[0_4px_14px_rgba(11,19,43,0.18)]"
+                    >
+                      {currentSlide.badgeKind === "text" && currentSlide.badgeText}
+                      {currentSlide.badgeKind === "mcp" && (
+                        <Robot className="h-[1.55em] w-[1.55em]" weight="fill" />
+                      )}
+                      {currentSlide.badgeKind === "oss" && (
+                        <TerminalWindow className="h-[1.55em] w-[1.55em]" weight="bold" />
+                      )}
+                    </span>
+                    <span className="font-display font-semibold text-[#0B0D12]">
+                      {currentSlide.subject}
+                    </span>
+                  </span>
+                </motion.span>
+              </AnimatePresence>
+            </span>
+          </h1>
 
-          {/* Optional Instant Playbook Preview Strip */}
-          <AnimatePresence>
-            {activePreview && (
-              <motion.div
-                key={activePreview.id + activePreview.prompt}
-                initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
-                className="mx-auto mt-6 max-w-[740px] rounded-[22px] border border-[#BFDBFE] bg-white/96 p-5 text-left shadow-[0_14px_38px_rgba(15,23,42,0.08)] backdrop-blur-md"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-[#1E40AF]">
-                      Instant 3-field Playbook preview
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-[#0B0D12]">
-                      {activePreview.prompt}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedGoal(null)}
-                    aria-label="Close preview"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]"
-                  >
-                    <X className="h-3.5 w-3.5" weight="bold" />
-                  </button>
-                </div>
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-xl bg-[#F4F7FC] px-3.5 py-2.5">
-                    <p className="font-mono text-[0.66rem] text-[#1E40AF]">01 Trigger</p>
-                    <p className="mt-0.5 text-xs font-medium text-[#0B0D12]">{activePreview.trigger}</p>
-                  </div>
-                  <div className="rounded-xl bg-[#F4F7FC] px-3.5 py-2.5">
-                    <p className="font-mono text-[0.66rem] text-[#1E40AF]">02 AI Goal</p>
-                    <p className="mt-0.5 text-xs font-medium text-[#0B0D12]">{activePreview.goal}</p>
-                  </div>
-                  <div className="rounded-xl bg-[#F4F7FC] px-3.5 py-2.5">
-                    <p className="font-mono text-[0.66rem] text-[#1E40AF]">03 Safety</p>
-                    <p className="mt-0.5 text-xs font-medium text-[#0B0D12]">{activePreview.safety}</p>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <p className="mx-auto mt-5 max-w-[580px] text-[1.05rem] leading-[1.55] text-[#475569] sm:text-[1.125rem]">
+            Schedule Reels, auto-reply to comments, and close DMs with AI. Flat pricing from $29/mo with unlimited contacts — or self-host free forever.
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.28)] transition-all hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+            >
+              <span>Get started</span>
+              <ArrowRight className="h-4 w-4" weight="bold" />
+            </Link>
+            <Link
+              href="/compare"
+              className="inline-flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-5 py-3 text-[0.95rem] font-medium text-[#0B0D12] shadow-[0_2px_8px_rgba(11,13,18,0.04)] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+            >
+              Compare plans
+            </Link>
+          </div>
         </div>
 
-        {/* Interactive MacBook Pro SaaS Tutorial Mockup */}
-        <motion.div
-          style={{ scale: laptopScale, y: laptopY }}
-          initial={{ opacity: 0, y: 36 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.36, ease: EDITORIAL_EASE }}
-          className="relative z-10 mx-auto mt-12 flex w-full max-w-[1040px] origin-top flex-col items-center md:mt-14"
+        {/* Folio-Topaz Scenic Cobalt Meadow Showcase Frame + MailCheap Interactive Browser Window */}
+        <div
+          ref={stageRef}
+          className="relative z-10 mx-auto mt-10 max-w-[1220px] px-4 sm:mt-12 sm:px-6"
         >
-          {/* Laptop Lid / Bezel */}
-          <div className="relative z-10 w-full overflow-hidden rounded-t-[22px] bg-[#111318] p-2.5 ring-1 ring-black/10 shadow-[0_32px_90px_rgba(15,23,42,0.18)] sm:p-3">
-            {/* Camera Dot */}
-            <div aria-hidden="true" className="mx-auto mb-1.5 h-2 w-2 rounded-full bg-[#2B303A]" />
+          <div className="relative overflow-hidden rounded-[26px] border border-[#DBEAFE] bg-[#0B132B] px-3 pb-8 pt-6 shadow-[0_28px_80px_-24px_rgba(11,19,43,0.28)] sm:rounded-[34px] sm:px-8 sm:pb-12 sm:pt-8 md:px-12 md:pb-14 md:pt-10">
+            {/* Bespoke Painterly Cobalt Hills & Wildflower Meadow Backdrop */}
+            <motion.img
+              style={prefersReducedMotion ? undefined : { y: backdropY, scale: 1.06 }}
+              src="/images/hero-cobalt-meadow.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
+            />
+            {/* Top atmospheric mist fade so pill tabs stay effortlessly crisp */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[32%] bg-gradient-to-b from-white/75 via-[#EFF6FF]/25 to-transparent"
+            />
+            {/* Subtle bottom vignette framing the wildflower meadow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-[#0B132B]/45 via-transparent to-transparent"
+            />
 
-            {/* Inner Interactive SaaS Studio Window */}
-            <div className="overflow-hidden rounded-t-[12px] bg-white text-left">
-              {/* Top Browser / Tutorial Step Chrome */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2.5">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5" aria-hidden="true">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#F87171]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#FBBF24]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]" />
-                  </div>
-                  <span className="hidden rounded-lg border border-[#E4E7EC] bg-white px-3 py-1 font-mono text-[0.72rem] text-[#475569] sm:inline-block">
-                    app.inboxhog.com/studio/tutorial
-                  </span>
-                </div>
-
-                {/* Clickable 3-Step Tutorial Switcher */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {TUTORIAL_STEPS.map((step) => {
-                    const active = tutorialStep === step.id;
-                    return (
-                      <button
-                        key={step.id}
-                        type="button"
-                        onClick={() => setTutorialStep(step.id)}
-                        className={cn(
-                          "relative rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                          active
-                            ? "text-white"
-                            : "bg-white text-[#475569] ring-1 ring-[#E4E7EC] hover:text-[#0B0D12]"
-                        )}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="hero-tutorial-tab"
-                            transition={{ type: "spring", stiffness: 320, damping: 28 }}
-                            className="absolute inset-0 rounded-full bg-[#1D4ED8]"
-                          />
-                        )}
-                        <span className="relative z-10">{step.short}</span>
-                      </button>
-                    );
-                  })}
-
+            {/* MailCheap-style 5-button interactive tab bar */}
+            <div
+              role="tablist"
+              aria-label="Interactive product walkthrough"
+              className="relative z-10 mx-auto mb-6 flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-full border border-white/85 bg-white/86 p-1.5 shadow-[0_12px_32px_rgba(11,19,43,0.12)] backdrop-blur-md"
+            >
+              {TUTORIAL_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
                   <button
+                    key={tab.id}
                     type="button"
-                    onClick={() => setWalkthroughOpen(true)}
-                    className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-[#0F1117] px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-[#1E293B]"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      "relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-[0.8125rem]",
+                      isActive ? "text-white" : "text-[#334155] hover:text-[#0B0D12]"
+                    )}
                   >
-                    <Play className="h-3 w-3" weight="fill" />
-                    <span className="hidden sm:inline">Play 45s walkthrough</span>
-                    <span className="sm:hidden">Watch</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="hero-tutorial-tab"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-[#1D4ED8] shadow-[0_6px_18px_rgba(29,78,216,0.34)]"
+                      />
+                    )}
+                    <Icon
+                      className="relative z-10 h-3.5 w-3.5"
+                      weight={isActive ? "fill" : "regular"}
+                    />
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
+                );
+              })}
+            </div>
+
+            {/* Elevated Interactive Browser Window */}
+            <div className="relative z-10 mx-auto max-w-[980px] overflow-hidden rounded-[20px] border border-white/85 bg-white shadow-[0_32px_90px_-14px_rgba(11,19,43,0.48)]">
+              {/* Browser Top Bar */}
+              <div className="flex items-center justify-between gap-3 border-b border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2.5">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
                 </div>
+
+                <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-1 font-mono text-[11px] text-[#475569] sm:text-xs">
+                  <LockKey className="h-3 w-3 shrink-0 text-[#047857]" weight="fill" />
+                  <span className="truncate">{currentTab.url}</span>
+                </div>
+
+                <span className="hidden items-center gap-1.5 rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-semibold text-[#1E40AF] sm:inline-flex">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1D4ED8] opacity-60" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                  </span>
+                  Interactive demo
+                </span>
               </div>
 
-              {/* Studio Layout: Left Sidebar + Right Live Interactive Canvas */}
-              <div className="grid min-h-[340px] sm:grid-cols-12">
-                {/* Left Mini Rail */}
-                <aside className="hidden border-r border-[#E4E7EC] bg-[#F8FAFC] p-4 sm:col-span-3 sm:flex sm:flex-col sm:justify-between">
+              {/* 2-Column App Shell */}
+              <div className="grid md:grid-cols-[196px_1fr]">
+                {/* Synced Left Sidebar */}
+                <aside className="hidden flex-col justify-between border-r border-[#E4E7EC] bg-[#F8FAFC]/80 p-3.5 md:flex">
                   <div>
-                    <InboxHogLogo size={20} wordmarkClassName="text-[0.95rem]" />
-                    <p className="mt-4 px-2 font-mono text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
-                      Interactive Guide
-                    </p>
-                    <ul className="mt-2 space-y-1">
-                      {RAIL_ITEMS.map((item) => {
+                    <div className="px-2 pb-4 pt-1">
+                      <InboxHogLogo size={22} wordmarkClassName="text-[0.95rem]" />
+                    </div>
+                    <nav className="space-y-1" aria-label="Demo app navigation">
+                      {TUTORIAL_TABS.map((item) => {
                         const Icon = item.icon;
-                        const active =
-                          (item.label === "Reels" && tutorialStep === 0) ||
-                          (item.label === "Playbooks" && tutorialStep === 1) ||
-                          (item.label === "Inbox (2)" && tutorialStep === 2);
+                        const active = activeTab === item.id;
                         return (
-                          <li key={item.label}>
-                            <button
-                              type="button"
-                              onClick={() => setTutorialStep(item.step)}
-                              className={cn(
-                                "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
-                                active
-                                  ? "bg-[#EFF6FF] text-[#1E40AF]"
-                                  : "text-[#475569] hover:bg-white hover:text-[#0B0D12]"
-                              )}
-                            >
-                              <Icon className="h-3.5 w-3.5" weight={active ? "fill" : "regular"} />
-                              <span>{item.label}</span>
-                            </button>
-                          </li>
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setActiveTab(item.id)}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors",
+                              active
+                                ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                                : "text-[#475569] hover:bg-white hover:text-[#0B0D12]"
+                            )}
+                          >
+                            <Icon
+                              className="h-3.5 w-3.5 shrink-0"
+                              weight={active ? "fill" : "regular"}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </button>
                         );
                       })}
-                    </ul>
+                    </nav>
                   </div>
 
-                  <div className="rounded-xl bg-[#0F1117] p-3 text-white">
-                    <p className="font-mono text-[0.65rem] text-[#60A5FA]">CLI READY</p>
-                    <p className="mt-1 truncate font-mono text-[0.7rem]">$ npx inboxhog</p>
+                  <div className="rounded-xl border border-[#E4E7EC] bg-white p-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0B132B] text-[10px] font-bold text-white">
+                        CS
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-[11px] font-semibold text-[#0B0D12]">
+                          @creator.studio
+                        </p>
+                        <p className="flex items-center gap-1 text-[10px] font-medium text-[#047857]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" />
+                          Meta API Live
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </aside>
 
-                {/* Right Tutorial Step Canvas */}
-                <div className="flex flex-col justify-between p-5 sm:col-span-9 sm:p-7">
-                  <AnimatePresence mode="wait">
-                    {tutorialStep === 0 && (
-                      <motion.div
-                        key="step-0"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0F1117] text-white">
-                              <FilmSlate className="h-5 w-5" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold text-[#0B0D12]">
-                                reel-launch-demo.mp4
-                              </p>
-                              <p className="font-mono text-xs text-[#64748B]">
-                                Direct Cloudflare R2 · Scheduled Tue 14:00
-                              </p>
-                            </div>
-                          </div>
-                          <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1E40AF]">
-                            Ready to publish
-                          </span>
-                        </div>
-
-                        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                          <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
-                            <p className="font-mono text-[0.7rem] font-semibold text-[#1E40AF]">
-                              01 · Trigger
-                            </p>
-                            <p className="mt-1.5 text-sm font-medium text-[#0B0D12]">
-                              Comment includes &ldquo;VIBE&rdquo; or Story reply
-                            </p>
-                          </div>
-                          <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
-                            <p className="font-mono text-[0.7rem] font-semibold text-[#1E40AF]">
-                              02 · Goal &amp; Approved URL
-                            </p>
-                            <p className="mt-1.5 text-sm font-medium text-[#0B0D12]">
-                              Deliver guide link &amp; ask for best email
-                            </p>
-                          </div>
-                          <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
-                            <p className="font-mono text-[0.7rem] font-semibold text-[#1E40AF]">
-                              03 · Safety Mode
-                            </p>
-                            <p className="mt-1.5 text-sm font-medium text-[#0B0D12]">
-                              Draft &amp; Approve (review before sending)
-                            </p>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-
-                    {tutorialStep === 1 && (
-                      <motion.div
-                        key="step-1"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-                        className="space-y-3.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3">
-                          <div className="flex items-center gap-2 text-xs text-[#0B0D12]">
-                            <LockKey className="h-4 w-4 text-[#1D4ED8]" weight="fill" />
-                            <span className="font-mono font-semibold">POST /api/webhooks/meta</span>
-                            <span className="hidden text-[#64748B] sm:inline">
-                              · HMAC-SHA256 verified
-                            </span>
-                          </div>
-                          <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.7rem] font-semibold text-[#047857]">
-                            200 OK · &lt;200ms
-                          </span>
-                        </div>
-
-                        <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4">
-                          <p className="flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
-                            <ChatCircleDots className="h-4 w-4 text-[#1D4ED8]" weight="fill" />
-                            Rotated public comment reply · 8s human jitter
-                          </p>
-                          <p className="mt-2 rounded-xl bg-[#F4F7FC] px-4 py-2.5 text-sm font-medium text-[#0B0D12]">
-                            Just sent the full checklist to your DMs.
-                          </p>
-                        </div>
-
-                        <div className="rounded-2xl bg-[#0F1117] p-4 text-white">
-                          <div className="flex items-center justify-between font-mono text-[0.72rem] text-[#60A5FA]">
-                            <span>Private Reply DM</span>
-                            <span>Queue #14 · QStash</span>
-                          </div>
-                          <p className="mt-1.5 text-sm text-[#E2E8F0]">
-                            Hey — here is the setup guide you commented for. Want the Docker Compose file too?
-                          </p>
-                        </div>
-                      </motion.div>
-                    )}
-
-                    {tutorialStep === 2 && (
-                      <motion.div
-                        key="step-2"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-                        className="space-y-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
-                          <div className="flex items-center gap-2.5">
-                            <img
-                              src="/images/creator-card-1.jpg"
-                              alt="@maya.builds"
-                              className="h-9 w-9 rounded-full object-cover object-top"
-                            />
-                            <div>
-                              <p className="font-mono text-xs font-semibold text-[#0B0D12]">@maya.builds</p>
-                              <p className="text-[0.72rem] text-[#64748B]">Hot lead · maya@studio.example</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 font-mono text-[0.7rem] text-[#475569] tabular-nums">
-                              <Clock className="h-3 w-3" /> 23h 58m
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[0.7rem] font-semibold text-[#047857]">
-                              <ShieldCheck className="h-3.5 w-3.5" weight="fill" /> URL whitelist passed
-                            </span>
-                          </div>
-                        </div>
-
-                        <div
-                          className={cn(
-                            "rounded-2xl border p-4 transition-colors",
-                            draftApproved
-                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                              : "border-[#BFDBFE] bg-[#EFF6FF] text-[#0B0D12]"
-                          )}
+                {/* Right Interactive Canvas */}
+                <div className="flex min-h-[430px] flex-col justify-between bg-white sm:min-h-[450px]">
+                  <div className="flex-1 p-5 sm:p-6">
+                    <AnimatePresence mode="wait">
+                      {activeTab === "playbooks" && (
+                        <motion.div
+                          key="panel-playbooks"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                          className="space-y-4"
                         >
-                          <p className="flex items-center gap-1.5 text-xs font-semibold">
-                            <Sparkle className="h-4 w-4" weight="fill" />
-                            {draftApproved ? "Sent via Meta Graph API · Hot lead synced to CRM" : "Pending AI Draft"}
-                          </p>
-                          <p className="mt-1.5 text-sm leading-relaxed">
-                            Sent the Docker Compose file and Playbook template right over! Reply here anytime if setup gets stuck.
-                          </p>
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            {!draftApproved ? (
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
+                            <div>
+                              <p className="text-[11px] font-medium text-[#64748B]">
+                                Playbooks &rsaquo; <span className="font-semibold text-[#0B0D12]">Reel Launch Funnel</span>
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="inline-flex rounded-full border border-[#E4E7EC] bg-[#F8FAFC] p-0.5 text-[11px] font-semibold">
+                                <button
+                                  type="button"
+                                  onClick={() => setSafetyMode("draft")}
+                                  className={cn(
+                                    "rounded-full px-2.5 py-1 transition-colors",
+                                    safetyMode === "draft"
+                                      ? "bg-white text-[#0B0D12] shadow-xs"
+                                      : "text-[#64748B] hover:text-[#0B0D12]"
+                                  )}
+                                >
+                                  Draft &amp; Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSafetyMode("auto")}
+                                  className={cn(
+                                    "rounded-full px-2.5 py-1 transition-colors",
+                                    safetyMode === "auto"
+                                      ? "bg-[#1D4ED8] text-white"
+                                      : "text-[#64748B] hover:text-[#0B0D12]"
+                                  )}
+                                >
+                                  Auto-Send
+                                </button>
+                              </div>
                               <button
                                 type="button"
-                                onClick={() => setDraftApproved(true)}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                                onClick={handleSimulateComment}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#0B0D12] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#1D4ED8]"
                               >
-                                <PaperPlaneTilt className="h-3.5 w-3.5" weight="fill" />
-                                Approve &amp; Send
+                                <Play className="h-3 w-3" weight="fill" />
+                                Simulate comment
                               </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setDraftApproved(false)}
-                                className="rounded-full bg-white/20 px-3 py-1 text-xs font-medium text-white hover:bg-white/30"
-                              >
-                                Reset demo
-                              </button>
-                            )}
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#0F1117] px-4 py-2.5 font-mono text-xs text-white">
-                          <span className="truncate">
-                            <span className="text-[#CBD5E1]">$</span> npx inboxhog leads:export
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCli("npx inboxhog leads:export")}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/12 px-2.5 py-1 text-[0.7rem] text-white hover:bg-white/20"
-                          >
-                            {copied ? <Check className="h-3 w-3 text-[#60A5FA]" weight="bold" /> : <Copy className="h-3 w-3" />}
-                            {copied ? "Copied" : "Copy"}
-                          </button>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                          {simulated && (
+                            <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-medium text-[#047857]">
+                              <Check className="h-3.5 w-3.5 shrink-0" weight="bold" />
+                              <span>
+                                Caught <span className="font-mono font-semibold">@alex.dev</span> comment{" "}
+                                <span className="font-mono font-semibold">&lsquo;{selectedKeyword}&rsquo;</span> &rarr;{" "}
+                                {safetyMode === "draft"
+                                  ? "draft queued for approval in 180ms"
+                                  : "DM queued in 180ms"}
+                              </span>
+                            </div>
+                          )}
 
-                  {/* Bottom Step Progress Bar */}
-                  <div className="mt-6 flex items-center justify-between border-t border-[#E4E7EC] pt-3.5 text-xs text-[#64748B]">
-                    <span>Illustrative studio preview — click any step above</span>
+                          <div>
+                            <p className="text-xs font-semibold text-[#475569]">
+                              01 · Trigger Keyword (click to test)
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {KEYWORD_PRESETS.map((preset) => {
+                                const isSel = preset.keyword === selectedKeyword;
+                                return (
+                                  <button
+                                    key={preset.keyword}
+                                    type="button"
+                                    onClick={() => setSelectedKeyword(preset.keyword)}
+                                    className={cn(
+                                      "rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition-colors",
+                                      isSel
+                                        ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                                        : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#94A3B8]"
+                                    )}
+                                  >
+                                    {preset.keyword}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3.5">
+                              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#475569]">
+                                <ChatCircleDots className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
+                                Rotated public reply
+                              </p>
+                              <p className="mt-2 text-xs leading-relaxed text-[#0B0D12]">
+                                {activePreset.publicReply}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-[#0F1117] p-3.5 text-white">
+                              <div className="flex items-center justify-between text-[11px] font-semibold text-[#93C5FD]">
+                                <span>Private DM preview</span>
+                                <span>{safetyMode === "draft" ? "Review" : "Auto-send"}</span>
+                              </div>
+                              <p className="mt-2 text-xs leading-relaxed text-[#E2E8F0]">
+                                {activePreset.dmText}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2.5">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-semibold text-[#475569]">
+                                Approved URL Whitelist
+                              </p>
+                              <p className="truncate font-mono text-xs text-[#0B0D12]">
+                                {activePreset.approvedUrl}
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
+                              <ShieldCheck className="h-3.5 w-3.5" weight="fill" />
+                              Whitelist enforced
+                            </span>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {activeTab === "schedule" && (
+                        <motion.div
+                          key="panel-schedule"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                          className="space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B132B] text-white">
+                                <FilmSlate className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-semibold text-[#0B0D12]">
+                                  Reels &rsaquo; reel-launch-demo.mp4
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-[#F1F5F9] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#475569]">
+                                Direct R2 MP4
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setScheduled(true)}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+                              >
+                                <CalendarBlank className="h-3 w-3" weight="bold" />
+                                Schedule Reel
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="mx-auto max-w-lg rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC]/70 p-4 sm:p-5">
+                            <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E40AF]">
+                              <span className="inline-flex items-center gap-1.5 font-semibold">
+                                <Sparkle className="h-3.5 w-3.5" weight="fill" />
+                                Best time to post:
+                              </span>{" "}
+                              Your followers engage most on Thu around 6:00 PM
+                            </div>
+
+                            <div className="mt-4">
+                              <p className="text-[11px] font-semibold text-[#525866]">Day</p>
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {DAYS.map((day) => {
+                                  const active = selectedDay === day;
+                                  return (
+                                    <button
+                                      key={day}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedDay(day);
+                                        setScheduled(false);
+                                      }}
+                                      className={cn(
+                                        "rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                                        active
+                                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                          : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#94A3B8]"
+                                      )}
+                                    >
+                                      {day}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="mt-4">
+                              <p className="text-[11px] font-semibold text-[#525866]">Time</p>
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {TIMES.map((time) => {
+                                  const active = selectedTime === time;
+                                  return (
+                                    <button
+                                      key={time}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedTime(time);
+                                        setScheduled(false);
+                                      }}
+                                      className={cn(
+                                        "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                                        active
+                                          ? "border-[#0B0D12] bg-[#0B0D12] text-white"
+                                          : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#94A3B8]"
+                                      )}
+                                    >
+                                      {time}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#E4E7EC] bg-white px-3 py-2 text-xs text-[#334155]">
+                              <Sparkle className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="fill" />
+                              <span className="truncate">
+                                Attached Playbook:{" "}
+                                <strong className="text-[#0B0D12]">Reel Launch Funnel (GUIDE)</strong>
+                              </span>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E7EC] pt-3.5">
+                              <p className="font-mono text-xs text-[#475569]">
+                                {selectedDay}, {selectedTime} · QStash Worker
+                              </p>
+                              {scheduled ? (
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#047857]">
+                                    <Check className="h-3.5 w-3.5" weight="bold" />
+                                    Scheduled for {selectedDay}, {selectedTime}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setScheduled(false)}
+                                    className="text-xs font-medium text-[#525866] hover:text-[#0B0D12] hover:underline"
+                                  >
+                                    Edit time
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setScheduled(true)}
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0B0D12] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1D4ED8]"
+                                >
+                                  <CalendarBlank className="h-3.5 w-3.5" weight="bold" />
+                                  Schedule Reel
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {activeTab === "inbox" && (
+                        <motion.div
+                          key="panel-inbox"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                          className="space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <img
+                                src="/images/creator-card-1.jpg"
+                                alt="@maya.builds"
+                                className="h-8 w-8 rounded-full object-cover object-top"
+                              />
+                              <div>
+                                <p className="text-xs font-semibold text-[#0B0D12]">
+                                  Inbox &rsaquo; <span className="font-mono">@maya.builds</span>
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#475569] tabular-nums">
+                                <Clock className="h-3 w-3" />
+                                23h 54m Meta window
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setAiPaused((p) => !p)}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
+                                  aiPaused
+                                    ? "border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]"
+                                    : "border-[#E4E7EC] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                                )}
+                              >
+                                {aiPaused ? (
+                                  <>
+                                    <Play className="h-3 w-3" weight="fill" />
+                                    Resume AI
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pause className="h-3 w-3" weight="fill" />
+                                    Pause AI
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-semibold text-[#0B0D12]">
+                                @maya.builds
+                              </span>
+                              <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]">
+                                maya@studio.example
+                              </span>
+                            </div>
+                            <p className="mt-2 text-sm leading-relaxed text-[#334155]">
+                              &ldquo;Does InboxHog work with Claude MCP and Docker self-hosting?&rdquo;
+                            </p>
+                          </div>
+
+                          {aiPaused ? (
+                            <div className="rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] p-4 text-[#92400E]">
+                              <p className="flex items-center gap-1.5 text-xs font-semibold">
+                                <Pause className="h-4 w-4" weight="fill" />
+                                AI paused for this thread — manual takeover active
+                              </p>
+                              <p className="mt-1.5 text-xs leading-relaxed">
+                                InboxHog will wait for your manual reply before resuming automated AI Closer drafts.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setAiPaused(false)}
+                                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#92400E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#78350F]"
+                              >
+                                <Play className="h-3 w-3" weight="fill" />
+                                Resume AI
+                              </button>
+                            </div>
+                          ) : (
+                            <div
+                              className={cn(
+                                "rounded-2xl border p-4 transition-colors",
+                                draftApproved
+                                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                  : "border-[#BFDBFE] bg-[#EFF6FF] text-[#0B0D12]"
+                              )}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                                  <Sparkle className="h-4 w-4" weight="fill" />
+                                  {draftApproved
+                                    ? "Delivered via Meta Graph API · Lead synced"
+                                    : "Pending AI Closer Draft"}
+                                </p>
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold",
+                                    draftApproved
+                                      ? "bg-white/20 text-white"
+                                      : "bg-[#ECFDF5] text-[#047857]"
+                                  )}
+                                >
+                                  <ShieldCheck className="h-3 w-3" weight="fill" />
+                                  URL whitelist passed
+                                </span>
+                              </div>
+                              <p className="mt-2 text-sm leading-relaxed">
+                                Yes! Connect Claude Desktop over Remote MCP (/api/mcp) and self-host free with Docker Compose: https://inboxhog.com/docs
+                              </p>
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                {!draftApproved ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDraftApproved(true)}
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+                                  >
+                                    <PaperPlaneTilt className="h-3.5 w-3.5" weight="fill" />
+                                    Approve &amp; Send
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDraftApproved(false)}
+                                    className="rounded-full bg-white/20 px-3 py-1 text-xs font-medium text-white hover:bg-white/30"
+                                  >
+                                    Reset demo
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+
+                      {activeTab === "leads" && (
+                        <motion.div
+                          key="panel-leads"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                          className="space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
+                            <p className="text-xs font-semibold text-[#0B0D12]">
+                              Leads CRM &rsaquo; <span className="tabular-nums">1,284 contacts</span>
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[10px] font-semibold text-[#047857]">
+                                $0 viral overage
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleExportCsv}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#0B0D12] transition-colors hover:bg-[#F8FAFC]"
+                              >
+                                {csvExported ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-[#047857]" weight="bold" />
+                                    <span className="text-[#047857]">Exported formula-safe CSV</span>
+                                  </>
+                                ) : (
+                                  <span>Export CSV</span>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(
+                              [
+                                { id: "all", label: "All" },
+                                { id: "hot", label: "Hot Intent" },
+                                { id: "email", label: "Has Email" },
+                              ] as Array<{ id: LeadFilter; label: string }>
+                            ).map((filter) => {
+                              const active = leadFilter === filter.id;
+                              return (
+                                <button
+                                  key={filter.id}
+                                  type="button"
+                                  onClick={() => setLeadFilter(filter.id)}
+                                  className={cn(
+                                    "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+                                    active
+                                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                      : "bg-[#F8FAFC] text-[#525866] hover:text-[#0B0D12]"
+                                  )}
+                                >
+                                  {filter.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="overflow-x-auto rounded-xl border border-[#E4E7EC]">
+                            <table className="w-full min-w-[460px] text-left text-xs">
+                              <thead className="bg-[#F8FAFC] text-[11px] font-semibold text-[#475569]">
+                                <tr>
+                                  <th className="px-3.5 py-2.5">Handle</th>
+                                  <th className="px-3.5 py-2.5">Keyword</th>
+                                  <th className="px-3.5 py-2.5">Email</th>
+                                  <th className="px-3.5 py-2.5">Intent</th>
+                                  <th className="px-3.5 py-2.5">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#E4E7EC] bg-white">
+                                {filteredLeads.map((lead) => (
+                                  <tr key={lead.handle} className="hover:bg-[#F8FAFC]/60">
+                                    <td className="px-3.5 py-2.5 font-mono font-semibold text-[#0B0D12]">
+                                      {lead.handle}
+                                    </td>
+                                    <td className="px-3.5 py-2.5">
+                                      <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#334155]">
+                                        {lead.keyword}
+                                      </span>
+                                    </td>
+                                    <td className="px-3.5 py-2.5 font-mono text-[#475569]">
+                                      {lead.email ?? "—"}
+                                    </td>
+                                    <td className="px-3.5 py-2.5">
+                                      <span
+                                        className={cn(
+                                          "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                                          lead.intent === "Hot"
+                                            ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                            : "bg-[#F1F5F9] text-[#475569]"
+                                        )}
+                                      >
+                                        {lead.intent}
+                                      </span>
+                                    </td>
+                                    <td className="px-3.5 py-2.5 text-[#525866]">{lead.status}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {activeTab === "agents" && (
+                        <motion.div
+                          key="panel-agents"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                          className="space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
+                            <p className="text-xs font-semibold text-[#0B0D12]">
+                              Agent Connect &rsaquo; Zero-Key OAuth 2.1
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[10px] font-semibold text-[#1D4ED8]">
+                                6 MCP tools
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleCopyAgentSnippet}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 text-[11px] font-semibold text-[#0B0D12] hover:bg-[#F8FAFC]"
+                              >
+                                {copiedKey ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-[#047857]" weight="bold" />
+                                    <span className="text-[#047857]">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" />
+                                    Copy
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="inline-flex flex-wrap gap-1 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-1">
+                            {(Object.keys(AGENT_SNIPPETS) as AgentMode[]).map((mode) => {
+                              const active = agentMode === mode;
+                              return (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  onClick={() => {
+                                    setAgentMode(mode);
+                                    setCopiedKey(false);
+                                  }}
+                                  className={cn(
+                                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                                    active
+                                      ? "bg-white text-[#1D4ED8] shadow-xs"
+                                      : "text-[#525866] hover:text-[#0B0D12]"
+                                  )}
+                                >
+                                  {AGENT_SNIPPETS[mode].label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="rounded-2xl bg-[#0F1117] p-4 text-white">
+                            <div className="flex items-center justify-between gap-2 pb-2.5 font-mono text-[10px] text-[#60A5FA]">
+                              <span>{AGENT_SNIPPETS[agentMode].caption}</span>
+                              <span>Live</span>
+                            </div>
+                            <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-[#E2E8F0]">
+                              <code>{AGENT_SNIPPETS[agentMode].command}</code>
+                            </pre>
+                          </div>
+
+                          <div>
+                            <p className="text-[11px] font-semibold text-[#475569]">
+                              Available Remote MCP Tools
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {MCP_TOOLS.map((tool) => (
+                                <span
+                                  key={tool}
+                                  className="rounded-md border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-medium text-[#334155]"
+                                >
+                                  {tool}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Window Footer Strip */}
+                  <div className="flex items-center justify-between border-t border-[#E4E7EC] bg-[#F8FAFC]/60 px-5 py-3 text-xs text-[#525866]">
+                    <span className="tabular-nums">
+                      Interactive preview · {currentTabIndex + 1} of {TUTORIAL_TABS.length}
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setTutorialStep(((tutorialStep + 1) % 3) as 0 | 1 | 2)}
-                      className="font-semibold text-[#1E40AF] hover:underline"
+                      onClick={() => setActiveTab(nextTab.id)}
+                      className="font-semibold text-[#1D4ED8] hover:underline"
                     >
-                      Next step →
+                      Next: {nextTab.label} &rarr;
                     </button>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-
-          {/* Realistic Tapered Aluminum MacBook Base */}
-          <div
-            aria-hidden="true"
-            className="relative z-20 flex h-4 w-[105%] items-start justify-center rounded-b-[18px] bg-gradient-to-b from-[#E5E7EB] via-[#D1D5DB] to-[#9CA3AF] shadow-[0_18px_40px_rgba(11,13,18,0.16)] sm:h-5"
-          >
-            <div className="h-1.5 w-20 rounded-b-lg bg-[#9CA3AF]/90 sm:w-28" />
-          </div>
-        </motion.div>
-
-        {/* Bottom Avatar Proof */}
-        <div className="relative z-10 mt-12 flex flex-col items-center">
-          <div className="flex -space-x-2.5">
-            {[
-              "/images/creator-card-1.jpg",
-              "/images/creator-card-2.jpg",
-              "/images/video-hero-poster.jpg",
-            ].map((src, i) => (
-              <img
-                key={src}
-                src={src}
-                alt={`Sample creator workflow ${i + 1}`}
-                className="h-10 w-10 rounded-full border-2 border-white object-cover object-top shadow-sm"
-              />
-            ))}
-            <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-[#0F1117] font-mono text-[0.7rem] font-semibold text-white shadow-sm">
-              MCP
-            </span>
-          </div>
-          <p className="mt-3 text-[0.95rem] font-medium text-[#0B0D12]">
-            Built for Creators &amp; AI Agents · GNU AGPL-3.0
-          </p>
         </div>
       </section>
 
-      {/* Monochrome Laurel Badges Revealed Cleanly Below the Hero */}
+      {/* Monochrome Laurel Proof Strip */}
       <section className="bg-white px-5 pb-16 pt-10 md:px-10 md:pb-20 md:pt-12">
         <div className="mx-auto grid w-full max-w-5xl gap-10 sm:grid-cols-3">
           {[
@@ -757,7 +1334,7 @@ export function ScrollInsetHero() {
             <div key={badge.mid} className="flex items-center justify-center gap-3">
               <LaurelLeft />
               <div className="text-center">
-                <p className="text-xs font-medium uppercase tracking-[0.09em] text-[#475569]">
+                <p className="font-display text-xs font-medium text-[#475569]">
                   {badge.top}
                 </p>
                 <p className="font-display mt-1 text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] text-[#0B0D12]">
@@ -770,52 +1347,6 @@ export function ScrollInsetHero() {
           ))}
         </div>
       </section>
-
-      {/* 45s Walkthrough Modal */}
-      <AnimatePresence>
-        {walkthroughOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setWalkthroughOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D12]/60 p-4 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 10 }}
-              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl overflow-hidden rounded-[28px] bg-white shadow-2xl"
-            >
-              <div className="relative aspect-[16/9] w-full bg-[#0F1117]">
-                <img
-                  src="/images/video-hero-poster.jpg"
-                  alt="InboxHog 45-second founder walkthrough preview"
-                  className="h-full w-full object-cover object-center opacity-90"
-                />
-                <button
-                  type="button"
-                  onClick={() => setWalkthroughOpen(false)}
-                  aria-label="Close walkthrough"
-                  className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#0B0D12] hover:bg-white"
-                >
-                  <X className="h-4 w-4" weight="bold" />
-                </button>
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 text-white">
-                  <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#93C5FD]">
-                    Product walkthrough coming soon
-                  </p>
-                  <p className="mt-1 text-lg font-semibold">
-                    The full 45-second Instagram Reel → DM demo video drops at beta launch.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

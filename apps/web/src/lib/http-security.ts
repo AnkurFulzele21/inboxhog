@@ -1,8 +1,47 @@
 import type { NextRequest } from "next/server";
 
+function matchesAllowedOrigin(
+  candidateOrigin: string,
+  request: NextRequest,
+  canonicalOrigin: string
+): boolean {
+  if (
+    candidateOrigin === canonicalOrigin ||
+    candidateOrigin === request.nextUrl.origin
+  ) {
+    return true;
+  }
+
+  let cand: URL;
+  try {
+    cand = new URL(candidateOrigin);
+  } catch {
+    return false;
+  }
+  if (cand.protocol !== "http:" && cand.protocol !== "https:") {
+    return false;
+  }
+
+  const hostHeader = request.headers.get("host")?.trim().toLowerCase();
+  if (!hostHeader || cand.host.toLowerCase() !== hostHeader) {
+    return false;
+  }
+
+  if (cand.protocol === "https:") {
+    return true;
+  }
+
+  return (
+    request.nextUrl.protocol === "http:" &&
+    request.headers.get("x-forwarded-proto")?.toLowerCase() !== "https"
+  );
+}
+
 /**
  * Verifies same-origin for cookie-authenticated mutations.
- * Requires an explicit `Origin` or `Referer` matching `canonicalOrigin` or request origin.
+ * Requires an explicit `Origin` or `Referer` matching `canonicalOrigin`,
+ * `request.nextUrl.origin`, or the request's exact `Host` header (so Docker
+ * containers bound to `0.0.0.0` accept `localhost` / `127.0.0.1` same-origin requests).
  */
 export function isAllowedMutationOrigin(
   request: NextRequest,
@@ -10,18 +49,13 @@ export function isAllowedMutationOrigin(
 ): boolean {
   const originHeader = request.headers.get("origin");
   if (originHeader) {
-    return (
-      originHeader === canonicalOrigin ||
-      originHeader === request.nextUrl.origin
-    );
+    return matchesAllowedOrigin(originHeader, request, canonicalOrigin);
   }
   const referer = request.headers.get("referer");
   if (referer) {
     try {
       const refOrigin = new URL(referer).origin;
-      return (
-        refOrigin === canonicalOrigin || refOrigin === request.nextUrl.origin
-      );
+      return matchesAllowedOrigin(refOrigin, request, canonicalOrigin);
     } catch {
       return false;
     }

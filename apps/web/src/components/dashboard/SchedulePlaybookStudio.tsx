@@ -1,20 +1,55 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  CheckCircle,
+  BookmarkSimple,
   FilmSlate,
+  FolderPlus,
+  ListBullets,
+  MagnifyingGlass,
+  PencilSimple,
   Plus,
+  SquaresFour,
   Trash,
   UploadSimple,
-  WarningCircle,
+  X,
 } from "@phosphor-icons/react";
+import { DialogModal } from "@/components/ui/dialog-modal";
+import { SlideOver } from "@/components/ui/slide-over";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { cn } from "@/lib/utils";
+import { AutomationStudioOverlay } from "./AutomationStudioOverlay";
+import { VisualCalendarView } from "./VisualCalendarView";
+import { LiveInstagramFeedTab } from "./LiveInstagramFeedTab";
+import {
+  SequencesManagerTab,
+  type StudioSequence,
+} from "./SequencesManagerTab";
 
 export interface StudioAccount {
   id: string;
   handle: string;
   is_active: boolean;
+}
+
+export interface ApprovedLink {
+  label: string;
+  url: string;
+}
+
+export interface StudioFolder {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface StudioTemplate {
+  id: string;
+  name: string;
+  description: string;
+  share_slug: string | null;
+  created_at: string;
 }
 
 export interface StudioPlaybook {
@@ -26,9 +61,14 @@ export interface StudioPlaybook {
   public_reply_templates: string[];
   opening_dm_template: string;
   ai_closer_goal: string;
-  approved_links: Array<{ label: string; url: string }>;
+  approved_links: ApprovedLink[];
   safety_mode: "auto_send" | "draft_approve";
   is_active: boolean;
+  folder_id?: string | null;
+  target_scope?: "any_post" | "specific_post" | "next_post";
+  target_media_id?: string | null;
+  follow_gate_enabled?: boolean;
+  follow_gate_message?: string | null;
 }
 
 export interface StudioPost {
@@ -44,811 +84,999 @@ export interface StudioPost {
 
 const MAX_MB = 100;
 
-function statusPillClass(status: string): string {
-  switch (status) {
-    case "published":
-      return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
-    case "scheduled":
-      return "bg-blue-500/15 text-blue-300 border-blue-500/30";
-    case "publishing":
-      return "bg-amber-500/15 text-amber-300 border-amber-500/30";
-    case "failed":
-      return "bg-red-500/15 text-red-300 border-red-500/30";
-    default:
-      return "bg-white/10 text-slate-300 border-white/15";
-  }
-}
-
-function defaultScheduleDateTimeLocal(): string {
-  const d = new Date(Date.now() + 60 * 60 * 1000);
+function toLocalDateTimeInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export function SchedulePlaybookStudio({
   initialAccounts,
   initialPlaybooks,
   initialPosts,
+  initialFolders = [],
+  initialSequences = [],
+  initialTemplates = [],
+  migrationRequired = false,
   r2Ready,
+  initialTab = "playbooks",
 }: {
   initialAccounts: StudioAccount[];
   initialPlaybooks: StudioPlaybook[];
   initialPosts: StudioPost[];
+  initialFolders?: StudioFolder[];
+  initialSequences?: StudioSequence[];
+  initialTemplates?: StudioTemplate[];
+  migrationRequired?: boolean;
   r2Ready: boolean;
+  initialTab?: "playbooks" | "sequences" | "calendar" | "feed";
 }) {
+  const [tab, setTab] = useState<"playbooks" | "sequences" | "calendar" | "feed">(
+    initialTab
+  );
   const [playbooks, setPlaybooks] = useState<StudioPlaybook[]>(initialPlaybooks);
   const [posts, setPosts] = useState<StudioPost[]>(initialPosts);
+  const [folders, setFolders] = useState<StudioFolder[]>(initialFolders);
+  const [templates, setTemplates] = useState<StudioTemplate[]>(initialTemplates);
+  const [seqCount, setSeqCount] = useState(initialSequences.length);
 
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Overlays
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [editingPlaybook, setEditingPlaybook] = useState<StudioPlaybook | null>(null);
+  const [prefillMedia, setPrefillMedia] = useState<{
+    accountId: string;
+    label: string;
+    mediaId: string;
+  } | null>(null);
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [reelDrawerOpen, setReelDrawerOpen] = useState(false);
+  const [seqDrawerOpen, setSeqDrawerOpen] = useState(false);
 
-  // Reel Scheduler State
+  // Filter / Sort / View State
+  const [folderFilter, setFolderFilter] = useState("all");
+  const [newFolderName, setNewFolderName] = useState("");
+  const [pbSearch, setPbSearch] = useState("");
+  const [pbStatusFilter, setPbStatusFilter] = useState<"all" | "live" | "paused">("all");
+  const [pbSort, setPbSort] = useState<"newest" | "name" | "live">("newest");
+  const [pbView, setPbView] = useState<"grid" | "list">("grid");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Reel Upload State (lives cleanly inside SlideOver)
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [reelAccountId, setReelAccountId] = useState(initialAccounts[0]?.id ?? "");
   const [reelPlaybookId, setReelPlaybookId] = useState(initialPlaybooks[0]?.id ?? "");
   const [caption, setCaption] = useState("");
-  const [scheduledLocal, setScheduledLocal] = useState(defaultScheduleDateTimeLocal);
+  const [scheduledLocal, setScheduledLocal] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [reelError, setReelError] = useState<string | null>(null);
 
-  // Playbook Creator State (3-field clarity, zero flowchart canvas)
-  const [pbName, setPbName] = useState("");
-  const [pbAccountId, setPbAccountId] = useState(initialAccounts[0]?.id ?? "");
-  const [pbTrigger, setPbTrigger] = useState<StudioPlaybook["trigger_type"]>("keyword");
-  const [pbKeywords, setPbKeywords] = useState("GUIDE");
-  const [pbPublicReplies, setPbPublicReplies] = useState("Sent it to your DMs!\nCheck your inbox — just dropped it!");
-  const [pbOpeningDm, setPbOpeningDm] = useState("Hey {{handle}}! Here is the guide you asked for. Quick question — what are you building right now?");
-  const [pbGoal, setPbGoal] = useState("Understand what the creator is building, share the approved guide link, and politely ask for their email if they want updates.");
-  const [pbLinkLabel, setPbLinkLabel] = useState("Free Guide");
-  const [pbLinkUrl, setPbLinkUrl] = useState("https://inboxhog.com");
-  const [pbSafety, setPbSafety] = useState<"draft_approve" | "auto_send">("draft_approve");
-  const [savingPb, setSavingPb] = useState(false);
-  const [busyPlaybookId, setBusyPlaybookId] = useState<string | null>(null);
-
-  const timezoneLabel = useMemo(() => {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone;
-    } catch {
-      return "Local time";
-    }
+  useEffect(() => {
+    setScheduledLocal(toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)));
   }, []);
+
+  const visiblePlaybooks = useMemo(() => {
+    const q = pbSearch.trim().toLowerCase();
+    const list = playbooks.filter((pb) => {
+      if (folderFilter === "unfiled" && pb.folder_id) return false;
+      if (
+        folderFilter !== "all" &&
+        folderFilter !== "unfiled" &&
+        pb.folder_id !== folderFilter
+      ) {
+        return false;
+      }
+      if (pbStatusFilter === "live" && !pb.is_active) return false;
+      if (pbStatusFilter === "paused" && pb.is_active) return false;
+      if (q) {
+        const hay = `${pb.name} ${pb.trigger_keywords.join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (pbSort === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    if (pbSort === "live") {
+      return [...list].sort((a, b) => Number(b.is_active) - Number(a.is_active));
+    }
+    return list;
+  }, [playbooks, folderFilter, pbSearch, pbStatusFilter, pbSort]);
+
+  const handleToggleActive = async (pb: StudioPlaybook) => {
+    if (busyId === pb.id) return;
+    setBusyId(pb.id);
+    const next = !pb.is_active;
+    setPlaybooks((prev) =>
+      prev.map((p) => (p.id === pb.id ? { ...p, is_active: next } : p))
+    );
+    try {
+      const res = await fetch(`/api/playbooks/${pb.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: next }),
+      });
+      if (!res.ok) throw new Error("Failed");
+    } catch {
+      setPlaybooks((prev) =>
+        prev.map((p) => (p.id === pb.id ? { ...p, is_active: !next } : p))
+      );
+      setError("Could not update Playbook status.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeletePlaybook = async (pb: StudioPlaybook) => {
+    if (!window.confirm(`Delete "${pb.name}"?`)) return;
+    const prev = playbooks;
+    setPlaybooks((list) => list.filter((p) => p.id !== pb.id));
+    try {
+      const res = await fetch(`/api/playbooks/${pb.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+    } catch {
+      setPlaybooks(prev);
+      setError("Could not delete Playbook.");
+    }
+  };
+
+  const handleCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newFolderName.trim();
+    if (!clean) {
+      setFolderError("Enter a folder name.");
+      return;
+    }
+    setFolderError(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/automations/folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: clean }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        folder?: StudioFolder;
+        error?: string;
+      };
+      if (!res.ok || !json.folder) throw new Error(json.error || "Failed to create folder.");
+      setFolders((prev) => [json.folder!, ...prev]);
+      setNewFolderName("");
+      setFolderError(null);
+      setFolderModalOpen(false);
+    } catch (err) {
+      setFolderError(err instanceof Error ? err.message : "Failed to create folder.");
+    }
+  };
+
+  const handleDeleteFolder = async (folder: StudioFolder) => {
+    if (!window.confirm(`Delete folder "${folder.name}"?`)) return;
+    const prev = folders;
+    setFolders((f) => f.filter((item) => item.id !== folder.id));
+    if (folderFilter === folder.id) setFolderFilter("all");
+    try {
+      const res = await fetch(
+        `/api/automations/folders?id=${encodeURIComponent(folder.id)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) throw new Error("Failed");
+      setPlaybooks((list) =>
+        list.map((p) => (p.folder_id === folder.id ? { ...p, folder_id: null } : p))
+      );
+    } catch {
+      setFolders(prev);
+      setError("Could not delete folder.");
+    }
+  };
+
+  const handleSaveTemplate = async (pb: StudioPlaybook) => {
+    setError(null);
+    try {
+      const res = await fetch("/api/automations/templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `${pb.name} template`,
+          description: pb.opening_dm_template.slice(0, 120),
+          payload: {
+            triggerType: pb.trigger_type,
+            triggerKeywords: pb.trigger_keywords,
+            publicReplyTemplates: pb.public_reply_templates,
+            openingDmTemplate: pb.opening_dm_template,
+            aiCloserGoal: pb.ai_closer_goal,
+            approvedLinks: pb.approved_links,
+          },
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        template?: StudioTemplate;
+        error?: string;
+      };
+      if (!res.ok || !json.template) throw new Error(json.error || "Failed.");
+      setTemplates((prev) => [json.template!, ...prev]);
+      setNotice(`Saved reusable template "${json.template.name}".`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save template.");
+    }
+  };
 
   const uploadViaXhr = (uploadUrl: string, file: File): Promise<void> =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", uploadUrl, true);
-      xhr.setRequestHeader("Content-Type", file.type);
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          setUploadProgress(Math.round((e.loaded / e.total) * 100));
-        }
+      xhr.setRequestHeader("Content-Type", "video/mp4");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
       };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) resolve();
-        else reject(new Error(`Upload to R2 failed (HTTP ${xhr.status}).`));
-      };
-      xhr.onerror = () => reject(new Error("Network error uploading to R2."));
+      xhr.onload = () =>
+        xhr.status >= 200 && xhr.status < 300
+          ? resolve()
+          : reject(new Error(`Upload failed (${xhr.status}).`));
+      xhr.onerror = () => reject(new Error("Network error uploading video."));
       xhr.send(file);
     });
 
   const handleScheduleReel = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReelError(null);
     setError(null);
-    setNotice(null);
-
-    if (!reelAccountId) {
-      setError("Connect an Instagram account in Settings first.");
-      return;
-    }
-    if (!selectedFile) {
-      setError("Select an MP4 Reel file to upload.");
-      return;
-    }
-    if (selectedFile.type !== "video/mp4") {
-      setError("Instagram Reels require an MP4 video file.");
-      return;
-    }
+    if (!selectedFile) return setReelError("Pick an MP4 file first.");
+    const isMp4 =
+      selectedFile.type === "video/mp4" ||
+      (!selectedFile.type && selectedFile.name.toLowerCase().endsWith(".mp4"));
+    if (!isMp4) return setReelError("Only MP4 (H.264) videos are supported.");
+    if (!reelAccountId) return setReelError("Connect an Instagram account in Settings.");
     if (selectedFile.size > MAX_MB * 1024 * 1024) {
-      setError(`File exceeds ${MAX_MB} MB limit.`);
-      return;
+      return setReelError(`Max file size is ${MAX_MB} MB.`);
     }
+    const scheduledDate = new Date(scheduledLocal);
+    if (Number.isNaN(scheduledDate.getTime())) return setReelError("Pick a valid date.");
 
     setUploading(true);
-    setUploadProgress(0);
-
+    setUploadProgress(5);
     try {
       const presignRes = await fetch("/api/media/presign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mimeType: selectedFile.type,
+          mimeType: "video/mp4",
           fileSizeBytes: selectedFile.size,
         }),
       });
-      const presignData = (await presignRes.json().catch(() => ({}))) as {
+      const presignJson = (await presignRes.json().catch(() => ({}))) as {
         uploadUrl?: string;
         objectKey?: string;
         error?: string;
       };
-      if (!presignRes.ok || !presignData.uploadUrl || !presignData.objectKey) {
-        throw new Error(presignData.error || "Could not prepare R2 upload URL.");
+      if (!presignRes.ok || !presignJson.uploadUrl || !presignJson.objectKey) {
+        throw new Error(presignJson.error || "R2 upload unavailable.");
       }
-
-      await uploadViaXhr(presignData.uploadUrl, selectedFile);
-
-      const isoScheduled = new Date(scheduledLocal).toISOString();
+      await uploadViaXhr(presignJson.uploadUrl, selectedFile);
       const schedRes = await fetch("/api/reels/schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           socialAccountId: reelAccountId,
           playbookId: reelPlaybookId || null,
-          mediaObjectKey: presignData.objectKey,
-          caption,
-          scheduledFor: isoScheduled,
+          mediaObjectKey: presignJson.objectKey,
+          caption: caption.trim(),
+          scheduledFor: scheduledDate.toISOString(),
         }),
       });
-      const schedData = (await schedRes.json().catch(() => ({}))) as {
+      const schedJson = (await schedRes.json().catch(() => ({}))) as {
         post?: StudioPost;
         error?: string;
       };
-      if (!schedRes.ok || !schedData.post) {
-        throw new Error(schedData.error || "Failed to schedule Reel.");
+      if (!schedRes.ok || !schedJson.post) {
+        throw new Error(schedJson.error || "Failed to schedule Reel.");
       }
-
-      setPosts((prev) => [schedData.post!, ...prev]);
+      setPosts((prev) => [schedJson.post!, ...prev]);
       setSelectedFile(null);
       setCaption("");
-      setUploadProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setNotice("Reel uploaded to R2 and scheduled via Upstash QStash.");
+      setReelError(null);
+      setReelDrawerOpen(false);
+      setNotice("Reel scheduled.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Reel scheduling failed.");
+      setReelError(err instanceof Error ? err.message : "Schedule failed.");
     } finally {
       setUploading(false);
     }
   };
 
-  const handleCreatePlaybook = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-
-    if (!pbAccountId) {
-      setError("Connect an Instagram account in Settings before creating a Playbook.");
-      return;
-    }
-
-    const keywords = pbKeywords
-      .split(",")
-      .map((k) => k.trim())
-      .filter(Boolean);
-    const replies = pbPublicReplies
-      .split("\n")
-      .map((r) => r.trim())
-      .filter(Boolean);
-    const approvedLinks =
-      pbLinkLabel.trim() && pbLinkUrl.trim()
-        ? [{ label: pbLinkLabel.trim(), url: pbLinkUrl.trim() }]
-        : [];
-
-    setSavingPb(true);
-    try {
-      const res = await fetch("/api/playbooks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: pbName.trim(),
-          socialAccountId: pbAccountId,
-          triggerType: pbTrigger,
-          triggerKeywords: pbTrigger === "any_comment" ? [] : keywords,
-          publicReplyTemplates: replies,
-          openingDmTemplate: pbOpeningDm.trim(),
-          aiCloserGoal: pbGoal.trim(),
-          approvedLinks,
-          safetyMode: pbSafety,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        playbook?: StudioPlaybook;
-        error?: string;
-      };
-      if (!res.ok || !data.playbook) {
-        throw new Error(data.error || "Failed to create Playbook.");
-      }
-
-      setPlaybooks((prev) => [data.playbook!, ...prev]);
-      setReelPlaybookId(data.playbook.id);
-      setPbName("");
-      setNotice(`Playbook "${data.playbook.name}" created (${data.playbook.safety_mode}).`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save Playbook.");
-    } finally {
-      setSavingPb(false);
-    }
-  };
-
-  const handleTogglePlaybook = async (pb: StudioPlaybook) => {
-    setError(null);
-    setBusyPlaybookId(pb.id);
-    try {
-      const res = await fetch(`/api/playbooks/${pb.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !pb.is_active }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        playbook?: StudioPlaybook;
-        error?: string;
-      };
-      if (!res.ok || !data.playbook) {
-        throw new Error(data.error || "Failed to update Playbook status.");
-      }
-      setPlaybooks((prev) =>
-        prev.map((item) => (item.id === pb.id ? data.playbook! : item))
+  const primaryAction = () => {
+    if (tab === "calendar") {
+      return (
+        <button
+          type="button"
+          onClick={() => setReelDrawerOpen(true)}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+        >
+          <Plus className="h-3.5 w-3.5" weight="bold" />
+          Schedule Reel
+        </button>
       );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Update failed.");
-    } finally {
-      setBusyPlaybookId(null);
     }
-  };
-
-  const handleToggleSafetyMode = async (pb: StudioPlaybook) => {
-    setError(null);
-    setBusyPlaybookId(pb.id);
-    const nextMode =
-      pb.safety_mode === "auto_send" ? "draft_approve" : "auto_send";
-    try {
-      const res = await fetch(`/api/playbooks/${pb.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ safetyMode: nextMode }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        playbook?: StudioPlaybook;
-        error?: string;
-      };
-      if (!res.ok || !data.playbook) {
-        throw new Error(data.error || "Failed to update Playbook mode.");
-      }
-      setPlaybooks((prev) =>
-        prev.map((item) => (item.id === pb.id ? data.playbook! : item))
+    if (tab === "sequences") {
+      return (
+        <button
+          type="button"
+          onClick={() => setSeqDrawerOpen(true)}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+        >
+          <Plus className="h-3.5 w-3.5" weight="bold" />
+          New sequence
+        </button>
       );
-      setNotice(
-        `Switched "${pb.name}" to ${
-          nextMode === "auto_send" ? "Auto-Send" : "Draft & Approve"
-        }.`
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Update failed.");
-    } finally {
-      setBusyPlaybookId(null);
     }
-  };
-
-  const handleDeletePlaybook = async (pb: StudioPlaybook) => {
-    if (!window.confirm(`Delete Playbook "${pb.name}"?`)) return;
-    setError(null);
-    try {
-      const res = await fetch(`/api/playbooks/${pb.id}`, { method: "DELETE" });
-      if (!res.ok) {
-        const d = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(d.error || "Failed to delete Playbook.");
-      }
-      setPlaybooks((prev) => prev.filter((item) => item.id !== pb.id));
-      if (reelPlaybookId === pb.id) setReelPlaybookId("");
-      setNotice(`Deleted Playbook "${pb.name}".`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed.");
-    }
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setEditingPlaybook(null);
+          setPrefillMedia(null);
+          setStudioOpen(true);
+        }}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+      >
+        <Plus className="h-3.5 w-3.5" weight="bold" />
+        New Playbook
+      </button>
+    );
   };
 
   return (
-    <div className="space-y-6">
-      {initialAccounts.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-100">
-          <div className="flex items-center gap-2.5">
-            <WarningCircle className="h-5 w-5 shrink-0 text-amber-300" weight="fill" />
-            <span>Connect an Instagram Professional account to publish Reels and activate Playbooks.</span>
-          </div>
-          <Link
-            href="/dashboard/settings"
-            className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-[#0B0D12] hover:bg-amber-300"
+    <div className="space-y-5">
+      {/* Unified Minimal Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Automations sections"
+          className="inline-flex flex-wrap rounded-full border border-[#EAECEF] bg-white p-0.5 text-xs font-medium"
+        >
+          {(
+            [
+              { id: "playbooks", label: `Playbooks (${playbooks.length})` },
+              { id: "sequences", label: `Sequences (${seqCount})` },
+              { id: "calendar", label: `Calendar (${posts.length})` },
+              { id: "feed", label: "Live Feed" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 transition-all",
+                tab === item.id
+                  ? "bg-[#0B0D12] text-white"
+                  : "text-[#525866] hover:text-[#0B0D12]"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {initialAccounts.length === 0 && (
+            <Link
+              href="/dashboard/settings"
+              className="text-xs font-medium text-[#1D4ED8] hover:underline"
+            >
+              Connect IG
+            </Link>
+          )}
+          {primaryAction()}
+        </div>
+      </div>
+
+      {(error || notice) && (
+        <div
+          role={error ? "alert" : "status"}
+          className="flex items-center justify-between gap-2 rounded-xl border border-[#EAECEF] bg-white px-4 py-2.5 text-xs"
+        >
+          <span className={error ? "text-[#B42318]" : "text-[#0B0D12]"}>
+            {error ?? notice}
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => {
+              setError(null);
+              setNotice(null);
+            }}
           >
-            Connect Instagram
-          </Link>
+            <X className="h-3.5 w-3.5 text-[#8A94A6]" />
+          </button>
         </div>
-      ) : null}
+      )}
 
-      {notice ? (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
-        >
-          <CheckCircle className="h-4.5 w-4.5 shrink-0 text-emerald-400" weight="fill" />
-          <span>{notice}</span>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
-        >
-          <WarningCircle className="h-4.5 w-4.5 shrink-0 text-red-400" weight="fill" />
-          <span>{error}</span>
-        </div>
-      ) : null}
-
-      {/* Unified 2-column Studio */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Column 1: Direct-to-R2 Reel Scheduler */}
-        <form
-          onSubmit={handleScheduleReel}
-          className="rounded-2xl border border-white/10 bg-[#121620] p-6"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="font-mono text-[0.68rem] uppercase tracking-[0.12em] text-[#60A5FA]">
-                Step 1 · Upload &amp; Schedule
-              </p>
-              <h2 className="font-display mt-1 text-xl font-medium text-white">
-                Schedule Reel
-              </h2>
+      {/* TAB 1: Calm Minimalist Playbooks Library */}
+      {tab === "playbooks" && (
+        <div className="space-y-4">
+          {/* Compact Single-Row Control Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFolderFilter("all")}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  folderFilter === "all"
+                    ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                    : "text-[#525866] hover:bg-[#F2F4F7]"
+                )}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setFolderFilter("unfiled")}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  folderFilter === "unfiled"
+                    ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                    : "text-[#525866] hover:bg-[#F2F4F7]"
+                )}
+              >
+                Unfiled
+              </button>
+              {folders.map((folder) => (
+                <span
+                  key={folder.id}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium",
+                    folderFilter === folder.id
+                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                      : "bg-white text-[#525866] border border-[#EAECEF]"
+                  )}
+                >
+                  <button type="button" onClick={() => setFolderFilter(folder.id)}>
+                    {folder.name}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete folder ${folder.name}`}
+                    onClick={() => void handleDeleteFolder(folder)}
+                    className="text-[#98A2B3] hover:text-[#B42318]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                aria-label="Create folder"
+                onClick={() => setFolderModalOpen(true)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#EAECEF] bg-white text-[#525866] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <span
-              className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.65rem] ${
-                r2Ready
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-200"
-              }`}
-            >
-              {r2Ready ? "R2 Ready" : "R2 Keys Needed"}
-            </span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <MagnifyingGlass className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#8A94A6]" />
+                <input
+                  type="search"
+                  aria-label="Search Playbooks"
+                  value={pbSearch}
+                  onChange={(e) => setPbSearch(e.target.value)}
+                  placeholder="Search…"
+                  className="h-8 w-40 rounded-full border border-[#EAECEF] bg-white pl-8 pr-3 text-base text-[#0B0D12] placeholder:text-[#8A94A6] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                />
+              </div>
+              <select
+                aria-label="Filter status"
+                value={pbStatusFilter}
+                onChange={(e) =>
+                  setPbStatusFilter(e.target.value as "all" | "live" | "paused")
+                }
+                className="h-8 rounded-full border border-[#EAECEF] bg-white px-3 text-base text-[#344054] sm:text-xs"
+              >
+                <option value="all">All</option>
+                <option value="live">Live</option>
+                <option value="paused">Paused</option>
+              </select>
+              <select
+                aria-label="Sort Playbooks"
+                value={pbSort}
+                onChange={(e) =>
+                  setPbSort(e.target.value as "newest" | "name" | "live")
+                }
+                className="h-8 rounded-full border border-[#EAECEF] bg-white px-3 text-base text-[#344054] sm:text-xs"
+              >
+                <option value="newest">Newest</option>
+                <option value="name">Name</option>
+                <option value="live">Live first</option>
+              </select>
+              <div className="inline-flex rounded-full border border-[#EAECEF] bg-white p-0.5">
+                <button
+                  type="button"
+                  aria-label="Grid view"
+                  aria-pressed={pbView === "grid"}
+                  onClick={() => setPbView("grid")}
+                  className={cn(
+                    "rounded-full p-1",
+                    pbView === "grid" ? "bg-[#F2F4F7] text-[#0B0D12]" : "text-[#8A94A6]"
+                  )}
+                >
+                  <SquaresFour className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="List view"
+                  aria-pressed={pbView === "list"}
+                  onClick={() => setPbView("list")}
+                  className={cn(
+                    "rounded-full p-1",
+                    pbView === "list" ? "bg-[#F2F4F7] text-[#0B0D12]" : "text-[#8A94A6]"
+                  )}
+                >
+                  <ListBullets className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-5 space-y-4">
-            <label
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const dropped = e.dataTransfer.files?.[0];
-                if (dropped) setSelectedFile(dropped);
+          {/* Playbooks Cards / Rows */}
+          {visiblePlaybooks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#D0D5DD] bg-white px-6 py-20 text-center">
+              <p className="font-display text-sm font-semibold text-[#0B0D12]">
+                {playbooks.length === 0 ? "No automations yet" : "No matches"}
+              </p>
+              <p className="mt-1 text-xs text-[#667085]">
+                Launch a Comment-to-DM workflow inside the split-screen studio.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPlaybook(null);
+                  setPrefillMedia(null);
+                  setStudioOpen(true);
+                }}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+              >
+                <Plus className="h-3.5 w-3.5" weight="bold" />
+                New Playbook
+              </button>
+            </div>
+          ) : pbView === "grid" ? (
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {visiblePlaybooks.map((pb) => (
+                <article
+                  key={pb.id}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setEditingPlaybook(pb);
+                      setPrefillMedia(null);
+                      setStudioOpen(true);
+                    }
+                  }}
+                  onClick={() => {
+                    setEditingPlaybook(pb);
+                    setPrefillMedia(null);
+                    setStudioOpen(true);
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-[#EAECEF] bg-white p-5 transition-all hover:border-[#D0D5DD] hover:shadow-[0_6px_20px_rgba(11,13,18,0.04)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "h-1.5 w-1.5 shrink-0 rounded-full",
+                              pb.is_active ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
+                            )}
+                          />
+                          <h3 className="font-display truncate text-sm font-semibold text-[#0B0D12]">
+                            {pb.name}
+                          </h3>
+                        </div>
+                        <p className="mt-1 truncate text-xs text-[#667085]">
+                          {pb.trigger_type === "keyword" && pb.trigger_keywords.length > 0
+                            ? pb.trigger_keywords.join(", ")
+                            : pb.trigger_type.replace("_", " ")}
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        size="sm"
+                        checked={pb.is_active}
+                        disabled={busyId === pb.id}
+                        ariaLabel={`Toggle ${pb.name}`}
+                        onChange={() => void handleToggleActive(pb)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-[#F2F4F7] pt-3 text-xs text-[#667085]">
+                    <span>
+                      {pb.safety_mode === "auto_send" ? "Auto-send" : "Draft mode"}
+                      {pb.target_scope === "specific_post" ? " · 1 Reel" : ""}
+                    </span>
+                    <div
+                      className="flex items-center gap-1 opacity-75 transition-opacity group-hover:opacity-100"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Save ${pb.name} as template`}
+                        onClick={() => void handleSaveTemplate(pb)}
+                        className="rounded-full p-1 hover:bg-[#F2F4F7] hover:text-[#1D4ED8]"
+                      >
+                        <BookmarkSimple className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${pb.name}`}
+                        onClick={() => {
+                          setEditingPlaybook(pb);
+                          setPrefillMedia(null);
+                          setStudioOpen(true);
+                        }}
+                        className="rounded-full p-1 hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                      >
+                        <PencilSimple className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${pb.name}`}
+                        onClick={() => {
+                          setEditingPlaybook(pb);
+                          setPrefillMedia(null);
+                          setStudioOpen(true);
+                        }}
+                        className="rounded-full p-1.5 text-[#8A94A6] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                      >
+                        <PencilSimple className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${pb.name}`}
+                        onClick={() => void handleDeletePlaybook(pb)}
+                        className="rounded-full p-1 hover:bg-[#F2F4F7] hover:text-[#B42318]"
+                      >
+                        <Trash className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
+              <ul className="divide-y divide-[#F2F4F7]">
+                {visiblePlaybooks.map((pb) => (
+                  <li
+                    key={pb.id}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setEditingPlaybook(pb);
+                        setPrefillMedia(null);
+                        setStudioOpen(true);
+                      }
+                    }}
+                    onClick={() => {
+                      setEditingPlaybook(pb);
+                      setPrefillMedia(null);
+                      setStudioOpen(true);
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFB] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8]/40"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 shrink-0 rounded-full",
+                          pb.is_active ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
+                        )}
+                      />
+                      <div className="min-w-0">
+                        <p className="font-display truncate text-sm font-semibold text-[#0B0D12]">
+                          {pb.name}
+                        </p>
+                        <p className="truncate text-xs text-[#667085]">
+                          {pb.trigger_type === "keyword" && pb.trigger_keywords.length > 0
+                            ? pb.trigger_keywords.join(", ")
+                            : pb.trigger_type.replace("_", " ")}
+                          {" · "}
+                          {pb.safety_mode === "auto_send" ? "Auto-send" : "Draft mode"}
+                        </p>
+                      </div>
+                    </div>
+                    <div
+                      className="flex shrink-0 items-center gap-2.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <ToggleSwitch
+                        size="sm"
+                        checked={pb.is_active}
+                        disabled={busyId === pb.id}
+                        ariaLabel={`Toggle ${pb.name}`}
+                        onChange={() => void handleToggleActive(pb)}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Edit ${pb.name}`}
+                        onClick={() => {
+                          setEditingPlaybook(pb);
+                          setPrefillMedia(null);
+                          setStudioOpen(true);
+                        }}
+                        className="rounded-full p-1.5 text-[#8A94A6] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                      >
+                        <PencilSimple className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${pb.name}`}
+                        onClick={() => void handleDeletePlaybook(pb)}
+                        className="rounded-full p-1.5 text-[#8A94A6] hover:bg-[#F2F4F7] hover:text-[#B42318]"
+                      >
+                        <Trash className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {templates.length > 0 && (
+            <p className="text-xs text-[#667085]">
+              {templates.length} saved template{templates.length === 1 ? "" : "s"} ·{" "}
+              <Link href="/dashboard/accounts" className="text-[#1D4ED8] hover:underline">
+                View in Accounts
+              </Link>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: Sequences */}
+      {tab === "sequences" && (
+        <SequencesManagerTab
+          accounts={initialAccounts}
+          initialSequences={initialSequences}
+          migrationRequired={migrationRequired}
+          drawerOpen={seqDrawerOpen}
+          onDrawerOpenChange={setSeqDrawerOpen}
+          onCountChange={setSeqCount}
+        />
+      )}
+
+      {/* TAB 3: Full-Canvas Visual Calendar */}
+      {tab === "calendar" && (
+        <VisualCalendarView
+          posts={posts}
+          playbooks={playbooks}
+          onSelectDate={(isoDay) => {
+            const utcNoon = new Date(`${isoDay}T12:00:00Z`);
+            if (!Number.isNaN(utcNoon.getTime())) {
+              setScheduledLocal(toLocalDateTimeInput(utcNoon));
+            }
+            setReelDrawerOpen(true);
+          }}
+        />
+      )}
+
+      {/* TAB 4: Live Instagram Feed */}
+      {tab === "feed" && (
+        <LiveInstagramFeedTab
+          accounts={initialAccounts}
+          onAttachPlaybook={(item) => {
+            setEditingPlaybook(null);
+            setPrefillMedia(item);
+            setStudioOpen(true);
+          }}
+        />
+      )}
+
+      {/* Split-Screen Automation Studio Overlay */}
+      <AutomationStudioOverlay
+        open={studioOpen}
+        onClose={() => setStudioOpen(false)}
+        accounts={initialAccounts}
+        folders={folders}
+        editingPlaybook={editingPlaybook}
+        prefillMedia={prefillMedia}
+        onSaved={(pb, meta) => {
+          if (meta.isEdit) {
+            setPlaybooks((prev) => prev.map((p) => (p.id === pb.id ? pb : p)));
+            setNotice(`Updated "${pb.name}".`);
+          } else {
+            setPlaybooks((prev) => [pb, ...prev]);
+            setReelPlaybookId(pb.id);
+            setNotice(
+              meta.migrationRequired
+                ? `Saved base "${pb.name}". Apply 0005_company_saas_os.sql for folders & targeting.`
+                : `Published "${pb.name}".`
+            );
+          }
+        }}
+      />
+
+      {/* New Folder Dialog */}
+      <DialogModal
+        open={folderModalOpen}
+        onClose={() => {
+          setFolderError(null);
+          setFolderModalOpen(false);
+        }}
+        title="New folder"
+        subtitle="Group Playbooks by campaign or launch"
+        maxWidthClass="max-w-sm"
+      >
+        <form onSubmit={handleCreateFolder} className="space-y-4">
+          {folderError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
+            >
+              {folderError}
+            </p>
+          )}
+          <input
+            type="text"
+            autoFocus
+            required
+            aria-label="Folder name"
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            placeholder="e.g. Launch Reels"
+            className="w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2.5 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setFolderModalOpen(false)}
+              className="rounded-full px-4 py-2 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+            >
+              Create
+            </button>
+          </div>
+        </form>
+      </DialogModal>
+
+      {/* Schedule Reel Slide-Over */}
+      <SlideOver
+        open={reelDrawerOpen}
+        onClose={() => {
+          setReelError(null);
+          setReelDrawerOpen(false);
+        }}
+        title="Schedule Reel"
+        subtitle="Direct MP4 upload to Cloudflare R2"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setReelError(null);
+                setReelDrawerOpen(false);
               }}
-              className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-white/20 bg-[#0B0D12] px-4 py-7 text-center transition-colors hover:border-[#3B82F6]"
+              className="rounded-full px-4 py-2 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7]"
             >
-              <UploadSimple className="h-7 w-7 text-[#60A5FA]" />
-              <p className="mt-2 text-sm font-medium text-white">
-                {selectedFile ? selectedFile.name : "Drop MP4 Reel or click to browse"}
-              </p>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Direct-to-R2 presigned PUT · MP4 only · Max {MAX_MB} MB
-              </p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="video/mp4"
-                className="sr-only"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-              />
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="reel-drawer-form"
+              disabled={uploading || !r2Ready || initialAccounts.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-45"
+            >
+              <FilmSlate className="h-3.5 w-3.5" weight="fill" />
+              {uploading ? `Uploading ${uploadProgress}%` : "Schedule"}
+            </button>
+          </div>
+        }
+      >
+        <form id="reel-drawer-form" onSubmit={handleScheduleReel} className="space-y-4">
+          {reelError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
+            >
+              {reelError}
+            </p>
+          )}
+          {!r2Ready && (
+            <p className="rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2.5 text-xs text-[#525866]">
+              Add Cloudflare R2 credentials in env to enable MP4 uploads.
+            </p>
+          )}
+
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#D0D5DD] bg-[#FAFAFB] px-4 py-8 text-center transition-colors hover:border-[#1D4ED8]">
+            <UploadSimple className="h-6 w-6 text-[#1D4ED8]" />
+            <span className="mt-2 text-xs font-semibold text-[#0B0D12]">
+              {selectedFile ? selectedFile.name : "Choose MP4 video"}
+            </span>
+            <span className="mt-0.5 text-[11px] text-[#667085]">
+              {selectedFile
+                ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`
+                : "9:16 H.264 · max 100 MB"}
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/mp4"
+              className="sr-only"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-[#344054]">Account</label>
+              <select
+                value={reelAccountId}
+                onChange={(e) => setReelAccountId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-2 text-base text-[#0B0D12] sm:text-xs"
+              >
+                {initialAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    @{a.handle.replace(/^@+/, "")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#344054]">Playbook</label>
+              <select
+                value={reelPlaybookId}
+                onChange={(e) => setReelPlaybookId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-2 text-base text-[#0B0D12] sm:text-xs"
+              >
+                <option value="">None</option>
+                {playbooks.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#344054]">Caption</label>
+            <textarea
+              rows={3}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Write your Reel caption…"
+              className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#344054]">
+              Publish date &amp; time
             </label>
-
-            {uploading ? (
-              <div className="space-y-1">
-                <div className="flex justify-between font-mono text-[0.7rem] text-[#94A3B8]">
-                  <span>Uploading to R2…</span>
-                  <span>{uploadProgress}%</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full bg-[#3B82F6] transition-all"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-              </div>
-            ) : null}
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="reel-account" className="block text-xs font-medium text-[#CBD5E1]">
-                  Instagram Account
-                </label>
-                <select
-                  id="reel-account"
-                  value={reelAccountId}
-                  onChange={(e) => setReelAccountId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white focus:border-[#3B82F6] focus:outline-none"
-                >
-                  {initialAccounts.length === 0 ? (
-                    <option value="">No account connected</option>
-                  ) : (
-                    initialAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        @{a.handle}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="reel-playbook" className="block text-xs font-medium text-[#CBD5E1]">
-                  Attach Playbook
-                </label>
-                <select
-                  id="reel-playbook"
-                  value={reelPlaybookId}
-                  onChange={(e) => setReelPlaybookId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white focus:border-[#3B82F6] focus:outline-none"
-                >
-                  <option value="">None (publish only)</option>
-                  {playbooks.map((pb) => (
-                    <option key={pb.id} value={pb.id}>
-                      {pb.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between text-xs font-medium text-[#CBD5E1]">
-                <label htmlFor="reel-caption">Caption</label>
-                <span className="font-mono text-[#64748B]">{caption.length}/2200</span>
-              </div>
-              <textarea
-                id="reel-caption"
-                rows={3}
-                maxLength={2200}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder='Comment "GUIDE" and I will DM it right over.'
-                className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white placeholder:text-[#64748B] focus:border-[#3B82F6] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reel-time" className="block text-xs font-medium text-[#CBD5E1]">
-                Publish Time (<span suppressHydrationWarning>{timezoneLabel}</span>)
-              </label>
-              <input
-                id="reel-time"
-                type="datetime-local"
-                required
-                value={scheduledLocal}
-                onChange={(e) => setScheduledLocal(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white focus:border-[#3B82F6] focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={uploading || initialAccounts.length === 0 || !r2Ready}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <FilmSlate className="h-4 w-4" weight="bold" />
-              {uploading ? "Uploading & Scheduling…" : "Upload & Schedule Reel"}
-            </button>
+            <input
+              type="datetime-local"
+              value={scheduledLocal}
+              onChange={(e) => setScheduledLocal(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+            />
           </div>
         </form>
-
-        {/* Column 2: 3-Field Playbook Creator (No Flowchart Canvas) */}
-        <form
-          onSubmit={handleCreatePlaybook}
-          className="rounded-2xl border border-white/10 bg-[#121620] p-6"
-        >
-          <p className="font-mono text-[0.68rem] uppercase tracking-[0.12em] text-[#60A5FA]">
-            Step 2 · 3-Field Automation
-          </p>
-          <h2 className="font-display mt-1 text-xl font-medium text-white">
-            Create Playbook
-          </h2>
-
-          <div className="mt-5 space-y-3.5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="pb-name" className="block text-xs font-medium text-[#CBD5E1]">
-                  Playbook Name
-                </label>
-                <input
-                  id="pb-name"
-                  type="text"
-                  required
-                  minLength={2}
-                  value={pbName}
-                  onChange={(e) => setPbName(e.target.value)}
-                  placeholder="Free Guide Reel Drop"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white placeholder:text-[#64748B] focus:border-[#3B82F6] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="pb-account" className="block text-xs font-medium text-[#CBD5E1]">Account</label>
-                <select
-                  id="pb-account"
-                  value={pbAccountId}
-                  onChange={(e) => setPbAccountId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white focus:border-[#3B82F6] focus:outline-none"
-                >
-                  {initialAccounts.length === 0 ? (
-                    <option value="">No account connected</option>
-                  ) : (
-                    initialAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        @{a.handle}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-            </div>
-
-            {/* Field 1: Trigger & Keywords */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="pb-trigger" className="block text-xs font-medium text-[#CBD5E1]">
-                  1. Trigger Type
-                </label>
-                <select
-                  id="pb-trigger"
-                  value={pbTrigger}
-                  onChange={(e) =>
-                    setPbTrigger(e.target.value as StudioPlaybook["trigger_type"])
-                  }
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white focus:border-[#3B82F6] focus:outline-none"
-                >
-                  <option value="keyword">Comment Keyword</option>
-                  <option value="any_comment">Any Comment</option>
-                  <option value="story_reply">Story Reply</option>
-                  <option value="dm_inbound">Inbound DM</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="pb-kw" className="block text-xs font-medium text-[#CBD5E1]">
-                  Keywords (comma-separated)
-                </label>
-                <input
-                  id="pb-kw"
-                  type="text"
-                  value={pbKeywords}
-                  onChange={(e) => setPbKeywords(e.target.value)}
-                  placeholder="GUIDE, LINK, 🔥"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-sm text-white placeholder:text-[#64748B] focus:border-[#3B82F6] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="pb-pub" className="block text-xs font-medium text-[#CBD5E1]">
-                Public Comment Replies (one per line, rotated randomly)
-              </label>
-              <textarea
-                id="pb-pub"
-                rows={2}
-                required
-                value={pbPublicReplies}
-                onChange={(e) => setPbPublicReplies(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-              />
-            </div>
-
-            {/* Field 2: Opening DM, AI Goal & Approved URL */}
-            <div>
-              <label htmlFor="pb-dm" className="block text-xs font-medium text-[#CBD5E1]">
-                2. Opening DM Template
-              </label>
-              <textarea
-                id="pb-dm"
-                rows={2}
-                required
-                value={pbOpeningDm}
-                onChange={(e) => setPbOpeningDm(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="pb-goal" className="block text-xs font-medium text-[#CBD5E1]">
-                AI Closer Goal
-              </label>
-              <textarea
-                id="pb-goal"
-                rows={2}
-                required
-                value={pbGoal}
-                onChange={(e) => setPbGoal(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-white focus:border-[#3B82F6] focus:outline-none"
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                type="text"
-                aria-label="Approved link label"
-                value={pbLinkLabel}
-                onChange={(e) => setPbLinkLabel(e.target.value)}
-                placeholder="Approved link label"
-                className="rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-white placeholder:text-[#64748B] focus:border-[#3B82F6] focus:outline-none"
-              />
-              <input
-                type="url"
-                aria-label="Approved link URL"
-                value={pbLinkUrl}
-                onChange={(e) => setPbLinkUrl(e.target.value)}
-                placeholder="https://yourdomain.com/guide"
-                className="rounded-xl border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-white placeholder:text-[#64748B] focus:border-[#3B82F6] focus:outline-none"
-              />
-            </div>
-
-            {/* Field 3: Safety Mode */}
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0B0D12] px-3.5 py-2.5">
-              <div>
-                <p className="text-xs font-medium text-white">3. Safety Mode</p>
-                <p className="text-[0.68rem] text-[#64748B]">
-                  {pbSafety === "draft_approve"
-                    ? "Draft & Approve (recommended default)"
-                    : "Auto-Send (verified URLs + 24h window only)"}
-                </p>
-              </div>
-              <div className="flex rounded-lg bg-white/5 p-0.5 text-[0.7rem] font-medium">
-                <button
-                  type="button"
-                  onClick={() => setPbSafety("draft_approve")}
-                  className={`rounded-md px-2.5 py-1 ${
-                    pbSafety === "draft_approve"
-                      ? "bg-[#1D4ED8] text-white"
-                      : "text-[#94A3B8]"
-                  }`}
-                >
-                  Draft
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPbSafety("auto_send")}
-                  className={`rounded-md px-2.5 py-1 ${
-                    pbSafety === "auto_send"
-                      ? "bg-emerald-600 text-white"
-                      : "text-[#94A3B8]"
-                  }`}
-                >
-                  Auto
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={savingPb || initialAccounts.length === 0}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#3B82F6]/40 bg-[#1D4ED8]/20 px-4 py-2.5 text-sm font-medium text-[#93C5FD] hover:bg-[#1D4ED8]/30 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus className="h-4 w-4" weight="bold" />
-              {savingPb ? "Saving Playbook…" : "Save Playbook"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Playbooks List (ManyChat-inspired clean rows) */}
-      <div className="rounded-2xl border border-white/10 bg-[#121620] p-6">
-        <h3 className="font-display text-lg font-medium text-white">
-          My Playbooks ({playbooks.length})
-        </h3>
-        {playbooks.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-white/15 bg-[#0B0D12] px-4 py-6 text-center text-sm text-[#94A3B8]">
-            No Playbooks yet. Create your first 3-field Playbook above to catch comments and DMs.
-          </p>
-        ) : (
-          <ul className="mt-4 space-y-2.5">
-            {playbooks.map((pb) => (
-              <li
-                key={pb.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0B0D12] px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold uppercase ${
-                        pb.is_active
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-white/10 text-slate-400"
-                      }`}
-                    >
-                      {pb.is_active ? "LIVE" : "PAUSED"}
-                    </span>
-                    <span className="font-medium text-white">{pb.name}</span>
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[0.65rem] text-[#94A3B8]">
-                      {pb.safety_mode}
-                    </span>
-                  </div>
-                  <p className="mt-1 truncate text-xs text-[#64748B]">
-                    Trigger: {pb.trigger_type}
-                    {pb.trigger_keywords.length > 0
-                      ? ` · ${pb.trigger_keywords.join(", ")}`
-                      : ""}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busyPlaybookId === pb.id}
-                    onClick={() => handleToggleSafetyMode(pb)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                      pb.safety_mode === "auto_send"
-                        ? "border-amber-500/30 text-amber-200 hover:bg-amber-500/10"
-                        : "border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/10"
-                    }`}
-                  >
-                    {pb.safety_mode === "auto_send"
-                      ? "Switch to Draft"
-                      : "Switch to Auto-Send"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyPlaybookId === pb.id}
-                    onClick={() => handleTogglePlaybook(pb)}
-                    className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#CBD5E1] hover:bg-white/10 disabled:opacity-50"
-                  >
-                    {pb.is_active ? "Pause" : "Activate"}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${pb.name}`}
-                    onClick={() => handleDeletePlaybook(pb)}
-                    className="rounded-lg border border-white/10 p-1.5 text-[#94A3B8] hover:border-red-400/50 hover:text-red-300"
-                  >
-                    <Trash className="h-4 w-4" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* Scheduled & Published Reels */}
-      <div className="rounded-2xl border border-white/10 bg-[#121620] p-6">
-        <h3 className="font-display text-lg font-medium text-white">
-          Scheduled &amp; Published Reels ({posts.length})
-        </h3>
-        {posts.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-white/15 bg-[#0B0D12] px-4 py-6 text-center text-sm text-[#94A3B8]">
-            No Reels scheduled yet. Upload an MP4 above to queue your first publish.
-          </p>
-        ) : (
-          <ul className="mt-4 space-y-2.5">
-            {posts.map((post) => (
-              <li
-                key={post.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0B0D12] px-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[0.65rem] uppercase ${statusPillClass(post.status)}`}
-                    >
-                      {post.status}
-                    </span>
-                    <span className="truncate text-sm text-white">
-                      {post.caption || "(No caption)"}
-                    </span>
-                  </div>
-                  <p
-                    suppressHydrationWarning
-                    className="mt-1 font-mono text-[0.7rem] text-[#64748B]"
-                  >
-                    {new Date(post.scheduled_for).toLocaleString()}
-                    {post.external_media_id ? ` · IG Media ${post.external_media_id}` : ""}
-                  </p>
-                  {post.error_message ? (
-                    <p className="mt-1 text-xs text-red-300">{post.error_message}</p>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      </SlideOver>
     </div>
   );
 }

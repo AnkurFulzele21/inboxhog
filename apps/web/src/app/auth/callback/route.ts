@@ -1,19 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCanonicalAppUrl } from "@/lib/qstash";
 
-function sanitizeRedirectPath(raw: string | null, origin: string): string {
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
+  "email",
+  "recovery",
+  "signup",
+  "magiclink",
+  "email_change",
+]);
+
+function sanitizeRedirectPath(raw: string | null, canonicalOrigin: string): string {
   if (
     !raw ||
     !raw.startsWith("/") ||
     raw.startsWith("//") ||
     raw.includes("\\") ||
-    /[\r\n\t]/.test(raw)
+    /[\u0000-\u001f]/.test(raw)
   ) {
     return "/dashboard";
   }
   try {
-    const parsed = new URL(raw, origin);
-    return parsed.origin === origin
+    const parsed = new URL(raw, canonicalOrigin);
+    return parsed.origin === canonicalOrigin
       ? `${parsed.pathname}${parsed.search}${parsed.hash}`
       : "/dashboard";
   } catch {
@@ -21,18 +33,62 @@ function sanitizeRedirectPath(raw: string | null, origin: string): string {
   }
 }
 
+function redirectWithNoStore(url: string): NextResponse {
+  const res = NextResponse.redirect(url);
+  res.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+  res.headers.set("Referrer-Policy", "no-referrer");
+  return res;
+}
+
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+
+  const errorCode = searchParams.get("error");
+  if (errorCode) {
+    const mapped =
+      errorCode === "access_denied"
+        ? "oauth_denied"
+        : errorCode === "otp_expired"
+          ? "link_expired"
+          : "auth_callback_failed";
+    return redirectWithNoStore(`${canonicalOrigin}/login?error=${mapped}`);
+  }
+
   const code = searchParams.get("code");
-  const nextPath = sanitizeRedirectPath(searchParams.get("next"), origin);
+  const tokenHash = searchParams.get("token_hash");
+  const typeParam = searchParams.get("type") as EmailOtpType | null;
+  const nextPath = sanitizeRedirectPath(searchParams.get("next"), canonicalOrigin);
 
   if (code) {
-    const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return NextResponse.redirect(`${origin}${nextPath}`);
+    try {
+      const supabase = await createSupabaseServerClient();
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) {
+        return redirectWithNoStore(`${canonicalOrigin}${nextPath}`);
+      }
+      return redirectWithNoStore(`${canonicalOrigin}/login?error=link_expired`);
+    } catch {
+      return redirectWithNoStore(`${canonicalOrigin}/login?error=auth_callback_failed`);
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+  if (tokenHash && typeParam && ALLOWED_OTP_TYPES.has(typeParam)) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: typeParam,
+      });
+      if (!error) {
+        const dest = typeParam === "recovery" ? "/auth/reset-password" : nextPath;
+        return redirectWithNoStore(`${canonicalOrigin}${dest}`);
+      }
+      return redirectWithNoStore(`${canonicalOrigin}/login?error=link_expired`);
+    } catch {
+      return redirectWithNoStore(`${canonicalOrigin}/login?error=auth_callback_failed`);
+    }
+  }
+
+  return redirectWithNoStore(`${canonicalOrigin}/login?error=auth_callback_failed`);
 }

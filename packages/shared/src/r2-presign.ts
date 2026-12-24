@@ -185,3 +185,104 @@ export function createR2PresignedPutUrl(input: R2PresignInput): {
   const uploadUrl = `https://${host}${encodedPath}?${canonicalQuery}&X-Amz-Signature=${signature}`;
   return { uploadUrl, expiresInSeconds };
 }
+
+export interface R2DeleteInput {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+  objectKey: string;
+  now?: Date;
+}
+
+const EMPTY_PAYLOAD_SHA256 =
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+/**
+ * Generates an AWS SigV4 signed DELETE request (URL + headers) for Cloudflare R2
+ * without external SDKs. Used to delete Reels immediately after Meta publishes them
+ * or when a user cancels a scheduled Reel.
+ */
+export function createR2SignedDeleteRequest(input: R2DeleteInput): {
+  url: string;
+  headers: Record<string, string>;
+} {
+  if (!/^[a-z0-9-]+$/i.test(input.accountId)) {
+    throw new Error("Invalid R2 account ID.");
+  }
+  if (!input.accessKeyId.trim() || !input.secretAccessKey.trim()) {
+    throw new Error("Missing R2 S3 credentials.");
+  }
+  if (
+    !/^[a-z0-9][a-z0-9.-]{1,62}$/i.test(input.bucket) ||
+    input.bucket.includes("..")
+  ) {
+    throw new Error("Invalid R2 bucket name.");
+  }
+  if (
+    !input.objectKey ||
+    input.objectKey.includes("..") ||
+    input.objectKey.includes("\\") ||
+    input.objectKey.includes("//") ||
+    input.objectKey.includes("/./") ||
+    input.objectKey.startsWith("/") ||
+    /[\u0000-\u001f]/.test(input.objectKey)
+  ) {
+    throw new Error("Invalid R2 object key.");
+  }
+
+  const now = input.now ?? new Date();
+  const { amzDate, dateStamp } = formatAmzDate(now);
+  const region = "auto";
+  const service = "s3";
+  const host = `${input.accountId}.r2.cloudflarestorage.com`;
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+
+  const encodedPath =
+    "/" +
+    encodeRfc3986(input.bucket) +
+    "/" +
+    input.objectKey.split("/").map(encodeRfc3986).join("/");
+
+  const canonicalHeaders =
+    `host:${host}\n` +
+    `x-amz-content-sha256:${EMPTY_PAYLOAD_SHA256}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+
+  const canonicalRequest = [
+    "DELETE",
+    encodedPath,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    EMPTY_PAYLOAD_SHA256,
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  const kDate = hmacSha256(`AWS4${input.secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, region);
+  const kService = hmacSha256(kRegion, service);
+  const kSigning = hmacSha256(kService, "aws4_request");
+  const signature = hmacSha256(kSigning, stringToSign).toString("hex");
+
+  const authorization =
+    `AWS4-HMAC-SHA256 Credential=${input.accessKeyId}/${credentialScope}, ` +
+    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  return {
+    url: `https://${host}${encodedPath}`,
+    headers: {
+      Host: host,
+      "x-amz-date": amzDate,
+      "x-amz-content-sha256": EMPTY_PAYLOAD_SHA256,
+      Authorization: authorization,
+    },
+  };
+}

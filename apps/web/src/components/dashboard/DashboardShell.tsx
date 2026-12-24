@@ -1,167 +1,533 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion, useReducedMotion } from "motion/react";
 import {
+  BookOpen,
+  CaretDown,
+  ChartBar,
   ChatCircleDots,
+  Check,
   CreditCard,
   FilmSlate,
   GearSix,
   House,
-  List,
+  InstagramLogo,
+  Plus,
   Robot,
+  RocketLaunch,
   SignOut,
+  SquaresFour,
+  UserCircle,
   Users,
-  X,
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { Sidebar, SidebarBody, SidebarLink, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Overview", icon: House },
-  { href: "/dashboard/schedule", label: "Schedule + Playbook", icon: FilmSlate },
-  { href: "/dashboard/inbox", label: "Inbox", icon: ChatCircleDots },
-  { href: "/dashboard/leads", label: "Leads", icon: Users },
-  { href: "/dashboard/agents", label: "Agent Connect", icon: Robot },
-  { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
-  { href: "/dashboard/settings", label: "Settings", icon: GearSix },
+export interface ShellAccount {
+  id: string;
+  handle: string;
+  is_active: boolean;
+}
+
+const NAV_GROUPS = [
+  {
+    label: "Workspace",
+    items: [
+      { href: "/dashboard", label: "Home", icon: House },
+      { href: "/dashboard/leads", label: "Contacts", icon: Users },
+      { href: "/dashboard/schedule", label: "Automations", icon: FilmSlate },
+      { href: "/dashboard/ai", label: "InboxHog AI", icon: Robot },
+      { href: "/dashboard/inbox", label: "Inbox", icon: ChatCircleDots },
+      { href: "/dashboard/analytics", label: "Analytics", icon: ChartBar },
+    ],
+  },
+  {
+    label: "Platform",
+    items: [
+      { href: "/dashboard/agents", label: "Agent Connect", icon: SquaresFour },
+      { href: "/dashboard/settings", label: "Settings", icon: GearSix },
+    ],
+  },
 ];
 
 interface DashboardShellProps {
   workspaceName: string;
   userEmail: string;
   plan: string;
+  accounts?: ShellAccount[];
   schemaMissing?: boolean;
   children: React.ReactNode;
+}
+
+function SidebarNavInner({
+  workspaceName,
+  userEmail,
+  plan,
+  accounts,
+  initials,
+  activeRoute,
+  onNavigate,
+}: {
+  workspaceName: string;
+  userEmail: string;
+  plan: string;
+  accounts: ShellAccount[];
+  initials: string;
+  activeRoute: string;
+  onNavigate: (e: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
+}) {
+  const { open, mobileOpen, animate } = useSidebar();
+  const prefersReducedMotion = useReducedMotion();
+  const expanded = !animate || open || mobileOpen;
+
+  const [acctMenuOpen, setAcctMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [selectedAcctId, setSelectedAcctId] = useState<string>(
+    accounts.find((a) => a.is_active)?.id ?? accounts[0]?.id ?? ""
+  );
+
+  const acctMenuRef = useRef<HTMLDivElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!expanded) {
+      setAcctMenuOpen(false);
+      setProfileMenuOpen(false);
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (acctMenuRef.current && !acctMenuRef.current.contains(e.target as Node)) {
+        setAcctMenuOpen(false);
+      }
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAcctMenuOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const currentAccount = accounts.find((a) => a.id === selectedAcctId) ?? accounts[0];
+
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+        {/* Brand mark */}
+        <Link
+          href="/dashboard"
+          prefetch={true}
+          onClick={(e) => onNavigate(e, "/dashboard")}
+          className="flex h-9 items-center gap-2.5 overflow-hidden rounded-lg px-2 py-1"
+          title={expanded ? undefined : "InboxHog"}
+        >
+          <InboxHogLogo size={26} withWordmark={false} />
+          <motion.span
+            initial={false}
+            animate={{
+              opacity: expanded ? 1 : 0,
+              width: expanded ? "auto" : 0,
+            }}
+            transition={
+              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }
+            }
+            className="font-display overflow-hidden whitespace-nowrap text-[1.1rem] font-semibold tracking-[-0.03em] text-[#0B0D12]"
+          >
+            InboxHog
+          </motion.span>
+        </Link>
+
+        {/* Top Multi-Account Switcher */}
+        <div ref={acctMenuRef} className="relative mt-4">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={acctMenuOpen}
+            aria-label="Switch Instagram account"
+            onClick={() => setAcctMenuOpen((prev) => !prev)}
+            title={
+              expanded
+                ? undefined
+                : currentAccount
+                  ? `@${currentAccount.handle.replace(/^@+/, "")}`
+                  : workspaceName
+            }
+            className="flex w-full items-center gap-2.5 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white px-2 py-2 text-left shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-[#BFDBFE]"
+          >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-[0.68rem] font-semibold text-white">
+              {currentAccount ? (
+                <InstagramLogo className="h-4 w-4" weight="fill" />
+              ) : (
+                initials
+              )}
+            </span>
+            <motion.div
+              initial={false}
+              animate={{
+                opacity: expanded ? 1 : 0,
+                width: expanded ? "auto" : 0,
+              }}
+              transition={
+                prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }
+              }
+              className="flex min-w-0 flex-1 items-center justify-between gap-1 overflow-hidden whitespace-nowrap"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[#0B0D12]">
+                  {currentAccount
+                    ? `@${currentAccount.handle.replace(/^@+/, "")}`
+                    : workspaceName}
+                </p>
+                <p className="flex items-center gap-1.5 text-[11px] font-medium capitalize text-[#525866]">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]" />
+                  {plan} plan
+                </p>
+              </div>
+              <CaretDown className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
+            </motion.div>
+          </button>
+
+          {acctMenuOpen && expanded && (
+            <div
+              role="menu"
+              aria-label="Connected Instagram accounts"
+              className="absolute inset-x-0 top-[calc(100%+6px)] z-50 rounded-2xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_16px_40px_rgba(11,13,18,0.12)]"
+            >
+              <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-[#667085]">
+                Connected accounts · view filter coming soon
+              </p>
+              {accounts.length === 0 ? (
+                <p className="px-2.5 py-2 text-xs text-[#525866]">
+                  No Instagram account linked yet.
+                </p>
+              ) : (
+                <ul className="max-h-48 space-y-0.5 overflow-y-auto">
+                  {accounts.map((acct) => {
+                    const selected = acct.id === currentAccount?.id;
+                    return (
+                      <li key={acct.id} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setSelectedAcctId(acct.id);
+                            setAcctMenuOpen(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
+                            selected
+                              ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                              : "text-[#344054] hover:bg-[#F8F9FB]"
+                          )}
+                        >
+                          <span className="truncate">
+                            @{acct.handle.replace(/^@+/, "")}
+                          </span>
+                          {selected && <Check className="h-3.5 w-3.5 shrink-0" weight="bold" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <div className="mt-1.5 space-y-0.5 border-t border-[#F2F4F7] pt-1.5">
+                <Link
+                  href="/dashboard/accounts"
+                  onClick={(e) => {
+                    setAcctMenuOpen(false);
+                    onNavigate(e, "/dashboard/accounts");
+                  }}
+                  className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+                >
+                  <SquaresFour className="h-3.5 w-3.5" />
+                  Manage accounts
+                </Link>
+                <a
+                  href="/api/auth/meta/connect"
+                  className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                >
+                  <Plus className="h-3.5 w-3.5" weight="bold" />
+                  Add Instagram account
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Grouped Navigation (8 Company Modules) */}
+        <nav aria-label="Dashboard" className="mt-5 space-y-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <motion.p
+                initial={false}
+                animate={{
+                  opacity: expanded ? 1 : 0,
+                  height: expanded ? 20 : 8,
+                }}
+                transition={
+                  prefersReducedMotion ? { duration: 0 } : { duration: 0.16, ease: "easeOut" }
+                }
+                aria-hidden={!expanded}
+                className="font-display overflow-hidden whitespace-nowrap px-2.5 text-xs font-medium text-[#667085]"
+              >
+                {group.label}
+              </motion.p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/dashboard"
+                      ? activeRoute === "/dashboard"
+                      : activeRoute.startsWith(item.href);
+
+                  return (
+                    <SidebarLink
+                      key={item.href}
+                      active={active}
+                      onClick={(e) => onNavigate(e, item.href)}
+                      link={{
+                        href: item.href,
+                        label: item.label,
+                        icon: (
+                          <Icon
+                            className={cn(
+                              "h-[18px] w-[18px] shrink-0",
+                              active ? "text-[#1D4ED8]" : "text-[#667085]"
+                            )}
+                            weight={active ? "fill" : "regular"}
+                          />
+                        ),
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      {/* Bottom User Profile Popover (ManyChat-style) */}
+      <div ref={profileMenuRef} className="relative shrink-0 border-t border-[#E4E7EC] pt-3">
+        {profileMenuOpen && expanded && (
+          <div
+            role="menu"
+            aria-label="Account menu"
+            className="absolute inset-x-0 bottom-[calc(100%+8px)] z-50 rounded-2xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_16px_40px_rgba(11,13,18,0.14)]"
+          >
+            <div className="border-b border-[#F2F4F7] px-2.5 pb-2 pt-1.5">
+              <p className="truncate text-xs font-semibold text-[#0B0D12]">
+                {workspaceName}
+              </p>
+              <p className="truncate text-[11px] text-[#667085]">{userEmail}</p>
+            </div>
+            <div className="mt-1 space-y-0.5">
+              <Link
+                href="/dashboard/accounts"
+                onClick={(e) => {
+                  setProfileMenuOpen(false);
+                  onNavigate(e, "/dashboard/accounts");
+                }}
+                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+              >
+                <SquaresFour className="h-3.5 w-3.5" />
+                Manage accounts
+              </Link>
+              <Link
+                href="/dashboard/onboarding"
+                onClick={(e) => {
+                  setProfileMenuOpen(false);
+                  onNavigate(e, "/dashboard/onboarding");
+                }}
+                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+              >
+                <RocketLaunch className="h-3.5 w-3.5" />
+                Guided onboarding
+              </Link>
+              <Link
+                href="/dashboard/billing"
+                onClick={(e) => {
+                  setProfileMenuOpen(false);
+                  onNavigate(e, "/dashboard/billing");
+                }}
+                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                Billing &amp; plan
+              </Link>
+              <Link
+                href="/docs"
+                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                API &amp; MCP docs
+              </Link>
+            </div>
+            <div className="mt-1 border-t border-[#F2F4F7] pt-1">
+              <form action="/auth/signout" method="post">
+                <button
+                  type="submit"
+                  className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                >
+                  <SignOut className="h-3.5 w-3.5" />
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={profileMenuOpen}
+          title={expanded ? undefined : userEmail}
+          onClick={() => setProfileMenuOpen((prev) => !prev)}
+          className="flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left text-xs font-medium text-[#344054] transition-colors hover:bg-white/90 hover:text-[#0B0D12]"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
+            <UserCircle className="h-5 w-5" weight="fill" />
+          </span>
+          <motion.span
+            initial={false}
+            animate={{
+              opacity: expanded ? 1 : 0,
+              width: expanded ? "auto" : 0,
+            }}
+            transition={
+              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }
+            }
+            aria-hidden={!expanded}
+            className="flex min-w-0 flex-1 items-center justify-between gap-1 overflow-hidden whitespace-nowrap"
+          >
+            <span className="truncate text-xs text-[#475467]">{userEmail}</span>
+            <CaretDown className="h-3 w-3 shrink-0 rotate-180 text-[#667085]" />
+          </motion.span>
+        </button>
+      </div>
+    </>
+  );
 }
 
 export function DashboardShell({
   workspaceName,
   userEmail,
   plan,
+  accounts = [],
   schemaMissing = false,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
-  const navContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div>
-        <div className="flex items-center justify-between px-2 py-1">
-          <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
-            <InboxHogLogo size={24} inverted wordmarkClassName="text-[1.1rem]" />
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation"
-            className="rounded-lg p-1.5 text-[#94A3B8] hover:bg-white/10 hover:text-white lg:hidden"
-          >
-            <X className="h-4 w-4" weight="bold" />
-          </button>
-        </div>
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
-        <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-          <p className="truncate text-xs font-semibold text-white">{workspaceName}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[0.68rem] uppercase tracking-wider text-[#60A5FA]">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            {plan} plan
-          </p>
-        </div>
+  useEffect(() => {
+    if (!pendingHref) return;
+    const t = setTimeout(() => setPendingHref(null), 6000);
+    return () => clearTimeout(t);
+  }, [pendingHref]);
 
-        <nav aria-label="Dashboard" className="mt-5 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname.startsWith(item.href);
+  const isInboxRoute =
+    pathname.startsWith("/dashboard/inbox") ||
+    pendingHref?.startsWith("/dashboard/inbox");
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-[#1D4ED8] text-white"
-                    : "text-[#CBD5E1] hover:bg-white/8 hover:text-white"
-                )}
-              >
-                <Icon className="h-4.5 w-4.5 shrink-0" weight={active ? "fill" : "regular"} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+  const activeRoute = pendingHref ?? pathname;
+  const navigating = Boolean(pendingHref && pendingHref !== pathname);
 
-      <div className="space-y-2 border-t border-white/10 pt-4">
-        <p className="truncate px-2 font-mono text-[0.7rem] text-[#94A3B8]">
-          {userEmail}
-        </p>
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#CBD5E1] transition-colors hover:bg-white/8 hover:text-white"
-          >
-            <SignOut className="h-4 w-4" />
-            Sign out
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+  const initials =
+    workspaceName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "IH";
+
+  const handleNavigate = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    setMobileOpen(false);
+    if (href !== pathname) {
+      setPendingHref(href);
+    }
+  };
 
   return (
-    <div className="flex min-h-screen bg-[#0B0D12] text-white">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#0F1219] lg:block">
-        <div className="sticky top-0 h-screen">{navContent}</div>
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="relative z-10 h-full w-64 border-r border-white/10 bg-[#0F1219]">
-            {navContent}
-          </aside>
+    <div className="flex min-h-screen flex-col bg-[#F2F4F7] text-[#0B0D12] lg:flex-row">
+      {navigating ? (
+        <div
+          aria-hidden="true"
+          className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-[#DBEAFE]"
+        >
+          <div className="h-full w-1/3 animate-pulse bg-[#1D4ED8]" />
         </div>
-      )}
+      ) : null}
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-white/10 bg-[#0B0D12]/90 px-4 backdrop-blur-md lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation"
-            className="rounded-lg border border-white/10 p-2 text-white hover:bg-white/10"
-          >
-            <List className="h-5 w-5" />
-          </button>
-          <InboxHogLogo size={22} inverted wordmarkClassName="text-[1.05rem]" />
-          <span className="w-9" aria-hidden="true" />
-        </header>
+      <Sidebar
+        open={sidebarOpen}
+        setOpen={setSidebarOpen}
+        mobileOpen={mobileOpen}
+        setMobileOpen={setMobileOpen}
+      >
+        <SidebarBody
+          mobileHeaderBrand={
+            <InboxHogLogo size={22} wordmarkClassName="text-[1.05rem]" />
+          }
+        >
+          <SidebarNavInner
+            workspaceName={workspaceName}
+            userEmail={userEmail}
+            plan={plan}
+            accounts={accounts}
+            initials={initials}
+            activeRoute={activeRoute}
+            onNavigate={handleNavigate}
+          />
+        </SidebarBody>
+      </Sidebar>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8 md:py-10">
-          {schemaMissing && (
-            <div className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-100">
-              <p className="font-semibold">Database migration not applied yet</p>
-              <p className="mt-1 text-xs leading-relaxed text-amber-200/90">
-                Paste <code className="font-mono">supabase/migrations/0001_initial_schema.sql</code>{" "}
-                into your Supabase SQL Editor and run it, then refresh this page to
-                activate your isolated workspace and RLS policies.
-              </p>
-            </div>
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col lg:mt-2 lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-[#E4E7EC]",
+          isInboxRoute
+            ? "overflow-hidden bg-white lg:h-[calc(100vh-0.5rem)]"
+            : "bg-[#F8F9FB]"
+        )}
+      >
+        {schemaMissing && (
+          <div className="border-b border-[#EAECEF] bg-[#FAFAFB] px-5 py-2.5 text-xs text-[#525866]">
+            Database setup pending — apply migrations in Supabase SQL Editor.
+          </div>
+        )}
+        <main
+          className={cn(
+            "min-w-0 flex-1",
+            isInboxRoute ? "min-h-0" : "p-5 sm:p-7 lg:p-8"
           )}
+        >
           {children}
         </main>
       </div>

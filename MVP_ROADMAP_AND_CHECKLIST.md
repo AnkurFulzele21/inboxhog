@@ -257,7 +257,7 @@ Checked via `npm run typecheck && npm run test` inside `inboxhog/` on Day 1:
   - [x] Wire structured redacted JSON error logging + DNS-pinned `ERROR_MONITOR_WEBHOOK_URL` + uptime guide (`docs/MONITORING_AND_UPTIME.md`).
   - [x] Verify `npm run typecheck && npm run test && npm run build` exits `0` with zero errors blocking build.
 
-**Verification Gate:** *(Standalone bundle, Docker pack, rate limiting, logging, full AGPL-3.0 `LICENSE`, `README.md`, 10 Good First Issues, and Security Audit #8 `PASS` complete. `docker` CLI is not installed on this Mac — run `docker compose up --build` on a Docker host/VPS to verify the container live before tagging `v1.0.0`.)*
+**Verification Gate:** **`PASS`** — Fresh `docker compose up -d --build` built cleanly (`4.14 MB` context, `143s`), started non-root (`uid=1001(nextjs)`), passed Docker `/api/health` (`healthy`), confirmed zero baked `.env` files, and returned HTTP `200` on `/api/health`, `/.well-known/oauth-authorization-server`, `/`, and `/login`. All Phase 6 hardening, rate limits, logging, AGPL-3.0 `LICENSE`, `README.md`, 10 Good First Issues, and Security Audit #8 (`PASS`) are complete!
 
 ---
 
@@ -313,3 +313,78 @@ Checked via `npm run typecheck && npm run test` inside `inboxhog/` on Day 1:
 |---|---|
 | **Stage 1 MVP Ship Gate** | `typecheck`, `test`, and `build` pass `100%`; Docker Compose boots cleanly; 5x webhook replay deduplicates to `1` job; 500-event burst passes; prompt-injection URL test blocked `100%`; RLS cross-tenant test passes; Ankur's real IG Reel-to-Lead dogfood run succeeds; `npx inboxhog` + `/api/mcp` + Cloud Proxy tested; `/privacy`, `/terms`, `/data-deletion` live; converting `README.md` + `10` `good first issue` tickets ready. |
 | **Stage 2 Public Cloud Gate** | Meta Business Verification + App Review (4 Advanced Access scopes) + Tech Provider Access Verification approved; Meta App in Live Mode; Dodo Payments in `live_mode` with verified webhook sync; non-tester external IG account completes full Reel → Comment → DM → AI Draft → Lead loop; uptime monitor + Resend failure alerts active. |
+
+---
+
+## 6. Saved Future Backlog (Do Later)
+
+These tasks are intentionally deferred until after the current launch gates — saved here so nothing is forgotten.
+
+### Brand Identity & Hog Mascot System
+- **Reference image:** [`docs/brand/hog-mascot-reference.jpg`](docs/brand/hog-mascot-reference.jpg)
+- [ ] Run a final reverse-image check (Google Lens / TinEye) on the cropped icon plus trademark searches (IP India / USPTO Classes 9 & 42) before registering or printing.
+- [ ] Redraw the cobalt-and-white geometric hog mark as a clean, original vector SVG (remove the bottom-right Gemini sparkle and add subtle ownable geometry so it stands apart from generic stock pig icons).
+- [ ] Design full Hog mascot poses & illustrations:
+  - [ ] Idle / friendly wave
+  - [ ] Catching incoming DMs
+  - [ ] Celebrating a hot lead
+  - [ ] Paused / sleeping (AI paused state)
+  - [ ] Empty & error states
+- [ ] Build smooth Rive / SVG animations for key brand moments.
+- [ ] Integrate the finalized mascot, illustrations, and animations into the landing page, dashboard empty states, favicons, and social assets.
+
+### Dashboard v2 — Premium UI, Fonts & Expanded Features
+- [x] Execute a full second-pass redesign of the entire dashboard with a more elevated, ultra-smooth UI and motion system.
+- [x] Upgrade typography and font pairing across all dashboard views (sidebar, Overview Launchpad & Insights, Instagram Direct Inbox, Visual Block Playbooks, Visual Calendar, Live IG Feed, Leads CRM, Settings).
+- [x] Expand workflow customization and Aha-moment features (5 one-click recipes, live interactive comment-to-DM simulator, Postiz-style Month/Week calendar, Live IG feed browser).
+
+### Authentication & Connect Pages Redesign (Website Editorial Style)
+- [x] Redesign `/login` to match InboxHog's main marketing website visual language (editorial typography, sky/cobalt aesthetics, smooth motion, and Hog mascot states once finalized).
+- [ ] Redesign the MCP/CLI OAuth consent flow (`/oauth/authorize` + `OAuthConsentForm`) in the same cohesive website style.
+- [ ] Redesign the Instagram connect screens/states to match the website brand identity seamlessly.
+
+### Public Frontend Documentation Hub (`/docs`)
+- [x] Build a dedicated, searchable `/docs` section on the frontend website (linked from the top nav and footer) matching InboxHog's editorial design.
+- [x] Include copy-ready examples covering everything InboxHog provides:
+  - [x] Quickstart (Cloud & non-coder 3-minute setup guide)
+  - [x] Open-source Docker self-hosting & Meta Dev App setup
+  - [x] Remote MCP server (`/api/mcp`) & Cloud MCP Proxy (Claude, ChatGPT, Cursor, Perplexity)
+  - [x] Local CLI (`npx inboxhog`) & `SKILL.md`
+  - [x] REST API Reference (`/api/v1/*`) & Static API Keys (`ih_live_...`)
+  - [x] Outgoing signed webhooks (`lead.captured`, `lead.hot`, `webhook.test`, HMAC verification)
+  - [x] n8n, Zapier & Make workflow automation guides
+
+### Company SaaS OS — Wave 1 (Shipped & Audited #12 `PASS`)
+- [x] `supabase/migrations/0005_company_saas_os.sql` additive schema + strict admin/member RLS + composite tenant FKs (`playbooks.folder_id`, `automation_sequences.social_account_id`, `lead_tag_links`, `conversation_label_links`, plus `leads_workspace_id_id_key`) + triggers + `CHECK` constraints *(pending execution in Supabase SQL Editor)*.
+- [x] `DashboardShell` 8-module sidebar, multi-account switcher popover (honoring Pin/Hide, `Escape`, menu ARIA), and bottom user profile popover.
+- [x] `/dashboard/accounts` Multi-Account Manager (`Accounts` | `My Templates` | `API & MCP` | `Settings`, search, Pin/Hide, exact per-account chat counts).
+- [x] `/dashboard/onboarding` 4-step Guided Onboarding wizard with live `<IPhoneMockup />` preview and `/dashboard/onboarding` Meta OAuth return path.
+- [x] `/dashboard/ai` InboxHog AI Hub (`Overview` | `Knowledge` | `Skills & Goals`) + rate-limited **AI Playground** modal (`<knowledge_base>` prompt framing, honest preview badges, `Escape`/backdrop close, `AbortController`).
+- [x] `/dashboard/analytics` Growth Analytics (`7/30/90` day range, daily chart, Playbook table, full-range formula-safe CSV export).
+- [x] `/dashboard/settings` Company Settings (`Channels` | `General` | `Notifications` | `Team & Groups` | `Billing & Invoices` | `Webhooks & AI Keys`, shallow JSONB merge, IANA timezone validation, deduped pending invite roster).
+
+### Company SaaS OS — Wave 2 (Shipped & Audited #13 `PASS`)
+- [x] **Automation Builder v3:** `<IPhoneMockup />` live `Post / Comments / DM` preview (exact word-boundary matching), `specific_post` targeting bound to `target_media_id`, Follow-for-Link prompt (preview/stored), Folders + Grid/List view + Sort/Filter/Search, Multi-step Sequences CRUD (blueprint stored), and Reusable Templates CRUD (`user_templates`).
+- [x] **Contacts OS:** Create/merge/delete contacts (opt-out/pause-preserving merge with tag migration & rollback), pause automations per contact (worker checks before lead upsert, fails closed), unsubscribe status, tag CRUD (`contact_tags` / `lead_tag_links`), filtering & bulk actions.
+- [x] **Pro Inbox:** Emoji picker, canned responses (`canned_responses` outside DM `<form>`), internal note mode, conversation labels (`inbox_labels` / `conversation_label_links`), reminders (with Clear button), favorite/done toggles, and Profile/History inspector tabs.
+
+### Company SaaS OS — Deferred Runtime Plumbing (Next Up)
+- [ ] Auto-bind `next_post` Playbooks inside `publish-reel` worker, add live Follow-for-Link check, and wire QStash timed dispatch for `automation_sequences` (inside Meta's 24h window).
+- [ ] Public template import/share route for `user_templates.share_slug` and reminder notification cron/alerts.
+- [ ] **Cross-Page Account Filtering & Delivery Plumbing:** Persist active sidebar account selection across pages, send real team invitation emails + `/invite/[token]` acceptance route, wire notification delivery, and add cursor pagination past 200 leads.
+
+### Wave 2 Creator Parity Magnets & Native n8n Node
+- [ ] Build Visual Existing-Reel / Post Picker (`GET /{ig_id}/media` so creators can attach Playbooks to Reels posted natively inside Instagram) + **"Next Post / Reel"** auto-bind toggle.
+- [ ] Add **Carousels (up to 20 slides) & Single Image scheduling** with native Meta fields (`cover_url`, `thumb_offset`, `collaborators`, `user_tags`, `alt_text`, `audio_name`) on the same QStash publish worker.
+- [ ] Build **Visual Funnel Calendar** (Week/Month view showing each post/Reel thumbnail + attached Playbook keyword + live leads captured).
+- [ ] Add Clickable DM Button Cards (Meta Generic/Button Template for 2–3× higher CTR), Link Click Analytics (CTR%), and Comment Backfill.
+- [ ] Add 1-Toggle Follow Gate (*"Ask to follow before sending the link"*), Story Mentions / IG Live triggers, and Hourly Viral Pacing Queue (`200/hr` token bucket + edge keyword pre-filter + hard plan limits).
+- [ ] Build and publish the native **`n8n-nodes-inboxhog`** community node (1-click drag-and-drop node powered by `ih_live_...` keys).
+
+### Wave 2 — Brand Brain (AI Knowledge Base) & AI Scaling
+- [ ] Build per-workspace **Brand Brain** tab inside the dashboard (strictly scoped by `workspace_id` RLS):
+  - [ ] **Brand Voice & Rules:** tone, formatting preferences, banned phrases, and closing instructions.
+  - [ ] **Offer / Product & FAQ Cards:** structured entries (name, price, audience, refund policy, common objections) injected live into AI Closer prompts.
+  - [ ] **Website URL / PDF Knowledge Base (RAG):** chunk & embed uploaded PDFs or pasted landing pages into Supabase `pgvector`, retrieving only the top 3 relevant snippets per DM reply.
+- [ ] Add per-workspace **Monthly AI Quota Meter** (`ai_replies_used_this_month`): Starter template-only (`0` AI cost), Pro `5,000` AI replies/mo included, Agency `25,000` AI replies/mo included — gracefully falling back to `Draft & Approve` or BYO AI key when a workspace hits its cap.
+- [ ] Add **Automatic LLM Provider Failover** in `apps/web/src/lib/ai-closer.ts` (retry `429`/`5xx` across platform providers, e.g. Gemini → OpenAI, while preserving fail-closed behavior for workspaces using a BYO key).

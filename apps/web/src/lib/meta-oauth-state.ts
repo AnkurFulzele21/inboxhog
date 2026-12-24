@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { sanitizeMetaReturnTo } from "@inboxhog/shared";
 
 export const META_OAUTH_COOKIE_NAME = "inboxhog_meta_oauth_state";
 export const META_OAUTH_TTL_MS = 10 * 60 * 1000;
@@ -8,6 +9,7 @@ export interface MetaOAuthStatePayload {
   userId: string;
   workspaceId: string;
   iat: number;
+  returnTo?: string;
 }
 
 function deriveCookieKey(tokenEncryptionKeyHex: string): Buffer {
@@ -49,7 +51,13 @@ export function verifyMetaOAuthStateCookie(
   expectedState: string,
   tokenEncryptionKeyHex: string
 ): MetaOAuthStatePayload | null {
-  if (!cookieValue || !expectedState) return null;
+  if (
+    !cookieValue ||
+    !expectedState ||
+    !/^[0-9a-f]{64}$/i.test(tokenEncryptionKeyHex.trim())
+  ) {
+    return null;
+  }
   const parts = cookieValue.split(".");
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
@@ -75,7 +83,9 @@ export function verifyMetaOAuthStateCookie(
     typeof parsed.state !== "string" ||
     typeof parsed.userId !== "string" ||
     typeof parsed.workspaceId !== "string" ||
-    typeof parsed.iat !== "number"
+    typeof parsed.iat !== "number" ||
+    !Number.isFinite(parsed.iat) ||
+    (parsed.returnTo !== undefined && typeof parsed.returnTo !== "string")
   ) {
     return null;
   }
@@ -90,5 +100,65 @@ export function verifyMetaOAuthStateCookie(
   if (actualStateBuf.length !== expectedStateBuf.length) return null;
   if (!crypto.timingSafeEqual(actualStateBuf, expectedStateBuf)) return null;
 
-  return parsed;
+  return {
+    ...parsed,
+    returnTo: sanitizeMetaReturnTo(parsed.returnTo),
+  };
+}
+
+/**
+ * Verifies the cookie signature, TTL, and user/workspace binding without checking
+ * the query `state` value — used only to route `oauth_denied` / `invalid_state`
+ * errors safely back to the page that started the Meta login.
+ */
+export function peekVerifiedMetaReturnTo(
+  cookieValue: string | undefined,
+  userId: string,
+  workspaceId: string,
+  tokenEncryptionKeyHex: string
+): string {
+  const fallback = "/dashboard/settings";
+  if (!cookieValue || !/^[0-9a-f]{64}$/i.test(tokenEncryptionKeyHex.trim())) {
+    return fallback;
+  }
+  const parts = cookieValue.split(".");
+  if (parts.length !== 2) return fallback;
+  const [body, sig] = parts;
+  if (!body || !sig) return fallback;
+
+  const actualSig = fromBase64Url(sig);
+  const key = deriveCookieKey(tokenEncryptionKeyHex);
+  const expectedSig = crypto.createHmac("sha256", key).update(body, "utf8").digest();
+  if (!actualSig || actualSig.length !== expectedSig.length) return fallback;
+  if (!crypto.timingSafeEqual(actualSig, expectedSig)) return fallback;
+
+  const payloadBuf = fromBase64Url(body);
+  if (!payloadBuf) return fallback;
+
+  let parsed: MetaOAuthStatePayload;
+  try {
+    parsed = JSON.parse(payloadBuf.toString("utf8")) as MetaOAuthStatePayload;
+  } catch {
+    return fallback;
+  }
+
+  if (
+    typeof parsed.userId !== "string" ||
+    typeof parsed.workspaceId !== "string" ||
+    typeof parsed.iat !== "number" ||
+    !Number.isFinite(parsed.iat) ||
+    (parsed.returnTo !== undefined && typeof parsed.returnTo !== "string")
+  ) {
+    return fallback;
+  }
+
+  const now = Date.now();
+  if (now - parsed.iat > META_OAUTH_TTL_MS || parsed.iat > now + 30_000) {
+    return fallback;
+  }
+  if (parsed.userId !== userId || parsed.workspaceId !== workspaceId) {
+    return fallback;
+  }
+
+  return sanitizeMetaReturnTo(parsed.returnTo);
 }

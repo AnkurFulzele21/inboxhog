@@ -2,7 +2,133 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Phase 6 Audit #8 — `0` CRITICAL; all `3` HIGH, `4` MEDIUM, and `5` LOW findings resolved; full Docker pack, standalone build, rate limiting, structured logging, AGPL-3.0 `LICENSE`, converting `README.md`, and 10 Good First Issues complete)
+**Latest Verdict:** `PASS` (Audit #16 — `0` CRITICAL, `0` HIGH, all `4` MEDIUM, and key LOW findings resolved; Foolproof Auth System — Sign in, Create account, 6–8 digit OTP + Magic Link, Forgot/Reset Password, cross-device `token_hash` callback, and live Turnstile `403` enforcement in Docker verified)
+
+---
+
+## Audit #16 · 2026-12-24 · Foolproof Auth System, Turnstile Enforcement & Tunnel Setup (`security-qa-head`)
+
+**Initial Verdict:** `PASS_WITH_FIXES` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `0` · **MEDIUM:** `4` (resolved) · **LOW:** `7` (key items resolved)
+
+### Baseline Verified
+- All 5 email auth modes (`signin`, `signup`, `magic`, `verify_otp`, `forgot`) enforce CSRF origin check, 8 KB bounded JSON, Zod validation, `Cache-Control: no-store`, and fail-closed Turnstile verification.
+- Zero `.env` secret files tracked in Git (only `.env.example`); root `.env` synced silently with `chmod 600`. Only 4 intentionally public `NEXT_PUBLIC_*` variables exist in `apps/web/src`.
+- Live Docker test confirmed Turnstile rejects both missing and dummy tokens with `HTTP 403` (`"Human verification failed. Please retry."`).
+
+### Fixed Immediately in This Turn
+1. **`MEDIUM` Prototype lookup crash on `/login?error=constructor` (`apps/web/src/app/login/page.tsx`):** Guarded `SAFE_ERROR_MESSAGES[errParam]` with `Object.hasOwn(SAFE_ERROR_MESSAGES, errParam)`.
+2. **`MEDIUM` Raw Supabase `error.message` leakage (`api/auth/email/route.ts`, `api/auth/reset-password/route.ts`):** Replaced raw error strings in `magic` and `reset-password` with fixed, non-leaking messages (plus explicit `429` mapping).
+3. **`MEDIUM` Active session revocation after password reset (`api/auth/reset-password/route.ts`):** Added `await supabase.auth.signOut({ scope: "others" }).catch(() => {})` after `updateUser({ password })` succeeds.
+4. **`MEDIUM` Production Turnstile silent-skip guard (`apps/web/src/lib/turnstile.ts`):** Failed closed in `NODE_ENV === "production"` when both keys are missing unless explicit `ALLOW_DISABLE_TURNSTILE=true` is set.
+5. **`LOW` Callback & client polish (`auth/callback/route.ts`, `login/page.tsx`, `auth/reset-password/page.tsx`):** Forced `type=recovery` to always redirect to `/auth/reset-password`, added `Referrer-Policy: no-referrer` + `try/catch` wrapping Supabase auth calls, mirrored `<= 500` & `new URL()` origin check in `getSafeNextPath`, added `maxLength={200}` and `aria-pressed={showPw}`, and cleared the post-reset redirect timer on unmount.
+
+---
+
+## Audit #15 · 2026-12-24 · Stage 1 Cloud, R2 Auto-Delete, Turnstile & Edge WAF (`security-qa-head`)
+
+**Initial Verdict:** `PASS_WITH_FIXES` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `1` (resolved) · **MEDIUM:** `5` (resolved) · **LOW:** `10` (key items resolved)
+
+### Baseline Verified
+- SigV4 `DELETE` signing (`createR2SignedDeleteRequest`) uses sorted canonical headers, empty SHA-256 payload hash, RFC 3986 path encoding, and blocks traversal/leading-`/`/backslash/control chars.
+- `deleteR2Object` never throws, handles `200`/`204`/`404` cleanly, and never breaks Reel publishing on failure; `DELETE /api/reels/schedule` enforces origin check, auth, workspace scope, UUID validation, and status guard (`scheduled`, `draft`, `failed` only).
+- `/api/auth/email` enforces CSRF origin check, 8 KB bounded JSON, Zod validation, `Cache-Control: no-store` on every return path, open-redirect guard, and cookie-forwarding `createSupabaseServerClient()`.
+- Live Cloudflare Edge Rules applied on `inboxhog.com` (`min_tls_version: 1.2`, `media.inboxhog.com minTLS: 1.2`, 3 Custom WAF rules including webhook/API skip, 1 Free auth rate-limit rule `20 req/10s`, Free Bot Fight Mode kept `OFF`).
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Supabase Auth CAPTCHA conflict (`docs/VPS_CLOUDFLARE_TUNNEL_DEPLOY.md`):** Documented keeping Supabase Auth CAPTCHA **`OFF`** because `/api/auth/email` verifies and consumes the single-use Turnstile token server-side via `siteverify` before calling Supabase Auth (enabling both would break every login).
+2. **`MEDIUM` Concurrent poll double-publish race (`apps/web/src/app/api/workers/publish-reel/route.ts`):** Added atomic row-level claim (`.update({ error_message: "__publishing_meta__" }).eq("status", "publishing").is("external_media_id", null).is("error_message", null)`) before invoking `publishInstagramContainer()`, resetting on retryable Meta errors and guarding final update with `.is("external_media_id", null)`.
+3. **`MEDIUM` `www` origin & `TURNSTILE_HOSTNAMES` mismatch (`docs/VPS_CLOUDFLARE_TUNNEL_DEPLOY.md`):** Added explicit Cloudflare 301 Redirect Rule instruction (`www.inboxhog.com` → `https://inboxhog.com`) or adding `www.inboxhog.com` to `TURNSTILE_HOSTNAMES`.
+4. **`MEDIUM` Build-time `NEXT_PUBLIC_TURNSTILE_SITE_KEY` lockout warning (`docs/VPS_CLOUDFLARE_TUNNEL_DEPLOY.md`):** Clarified that any `NEXT_PUBLIC_*` change requires `docker compose --profile tunnel up -d --build` (not `restart`).
+5. **`MEDIUM` Missing `media-src` in enforced CSP (`apps/web/next.config.ts`):** Added `media-src 'self' blob: https:;` alongside `https://challenges.cloudflare.com` in `script-src`/`frame-src` and `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
+6. **`LOW` Hardening & cleanup:** Split `getR2S3Config()` so `deleteR2Object()` works even without `R2_PUBLIC_URL` and dropped redundant `Host` header in `fetch()`; rejected empty R2 credentials, `//`, `/./`, control chars, and `..` in bucket name (`r2-presign.ts`); added `"[::1]"` to `LOCAL_HOSTNAMES` (`turnstile.ts`); validated `remoteIp` with `node:net` `isIP()` and hardened `sanitizeNextPath` with `new URL(raw, canonicalOrigin)` (`api/auth/email/route.ts`); added `<Script onError>` UX fallback on `/login`; replaced non-secret literals in `VPS_CLOUDFLARE_TUNNEL_DEPLOY.md` with placeholders; expanded SigV4 DELETE & Turnstile unit tests (`70/70` passing).
+
+---
+
+## Audit #14 · 2026-12-24 · Minimalist Overlay-Driven Dashboard Redesign (`security-qa-head`)
+
+**Initial Verdict:** `PASS_WITH_FIXES` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `3` (resolved) · **MEDIUM:** `7` (resolved) · **LOW:** `3` (key items resolved)
+
+### Baseline Verified
+- Zero `dangerouslySetInnerHTML`, zero `javascript:` URLs, zero client value-imports of `@inboxhog/shared`, zero exposed secrets/tokens.
+- `SlideOver`, `DialogModal`, and `AutomationStudioOverlay` expose `role="dialog"`, `aria-modal="true"`, `aria-label`, and `useReducedMotion()`; `ToggleSwitch` exposes `role="switch"` and `aria-checked`.
+- Asset verified: `apps/web/public/images/creator-card-1.jpg` exists on disk and is a valid JPEG.
+- Honest UI copy verified: Follow-for-Link labeled `"Preview only"`, Sequences notes `"QStash dispatch coming next"`, Team Invite notes `"email delivery coming soon"`, `next_post` disabled.
+
+### Fixed Immediately in This Turn
+1. **`HIGH` In-overlay error alerts (`SequencesManagerTab.tsx`, `SchedulePlaybookStudio.tsx`, `LeadsCrmClient.tsx`, `InboxHogAiClient.tsx`, `CompanySettingsClient.tsx`):** Added dedicated error states (`drawerError`, `folderError`, `reelError`, `addError`, `tagError`, `inspectorError`, `inviteError`) rendered inside each active modal/drawer with `role="alert"` instead of behind the backdrop.
+2. **`HIGH` Unsaved edits wiped by parent re-render (`AutomationStudioOverlay.tsx`):** Removed `accounts` from the reset `useEffect` deps (using `accountsRef`) so new array references cannot reset in-progress Playbook edits.
+3. **`HIGH` `draftExpired` SSR hydration mismatch (`RealtimeInbox.tsx`):** Initialized `nowMs` as `null` until mount `useEffect` sets `Date.now()`, treating `null` as non-expired during SSR.
+4. **`MEDIUM` Nested overlay `Escape` & scroll-lock (`ui/overlay-stack.ts`, `slide-over.tsx`, `dialog-modal.tsx`, `AutomationStudioOverlay.tsx`):** Created shared overlay stack so `Escape` pops only the top-most overlay and `document.body.style.overflow` restores only when the stack empties.
+5. **`MEDIUM` Honest top account switcher (`DashboardShell.tsx`):** Labeled switcher `"Connected accounts · view filter coming soon"`, added `role="menuitem"`, and added a 6s safety timeout clearing `pendingHref`.
+6. **`MEDIUM` Complete Monochrome + Cobalt status sweep (`RealtimeInbox.tsx`, `CopySnippetCard.tsx`, `AccountsManagerClient.tsx`, `WorkspaceApiKeysPanel.tsx`, `AgentConnectionsPanel.tsx`, `BillingClient.tsx`, `WorkspaceCustomizationForm.tsx`):** Eliminated all remaining `bg-` and `text-` `(emerald|green|amber|yellow)` classes and matched the `Hot` intent button to monochrome/cobalt (`RAINBOW_STATUS: 0 matches`).
+7. **`MEDIUM` iOS auto-zoom inputs (`LeadsCrmClient.tsx`, `RealtimeInbox.tsx`):** Updated Inspector `<select>`, `<input>`, and `<textarea>` controls to `text-base sm:text-[11px]` / `text-base sm:text-xs`.
+8. **`MEDIUM` Unguarded `new Date(...)` formatting (`LeadsCrmClient.tsx`, `RealtimeInbox.tsx`):** Wrapped timestamp formatting in `formatUtcDate()` / `formatUtcTime()` returning `"—"` for invalid dates.
+9. **`MEDIUM` Keyboard accessibility (`SchedulePlaybookStudio.tsx`, `LeadsCrmClient.tsx`):** Added `role="button" tabIndex={0}` + Enter/Space handlers on Playbook grid cards and list rows (plus Edit button in list view), and a keyboard-focusable `<button>` trigger on the contact handle cell.
+10. **`MEDIUM` Optimistic rollback & concurrency guards (`LeadsCrmClient.tsx`, `SequencesManagerTab.tsx`, `InboxHogAiClient.tsx`):** Switched to keyed partial rollbacks, functional state updaters, partial-success bulk action syncing, and guarded `setTesting(false)` inside `if (abortRef.current === controller)`.
+11. **`LOW` Quick polish fixes:** Reset `followGateMsg` on new/prefill Playbooks, added client-side `http:`/`https:` `new URL()` validation for Approved Links, validated `video/mp4` type/extension on Reel upload, reset sequence `steps`/`accountId` and team invite `role`/`group` on submit, replaced General URL-shortener checkbox with `<ToggleSwitch />`, added `aria-pressed` on invite role buttons, skipped redundant PATCH on Contacts `"Done"` when notes unchanged, guarded `setLoadingMsgs(false)` and `noteMode` reset against thread switches, and used `turnSeqRef` instead of `Date.now()` for Playground turn IDs.
+
+---
+
+## Audit #13 · 2026-12-24 · Wave 2 Company SaaS OS (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `5` (resolved) · **MEDIUM:** `7` (resolved) · **LOW:** `4` (resolved)
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Unsubscribe/pause compliance order & fail-open check (`process-event/route.ts`):** Moved the `leads` `automations_paused` / `status === 'unsubscribed'` check *above* `upsertLeadFromInteraction()` so opted-out contacts never trigger lead mutations or outbound webhooks; changed non-missing-column DB errors to fail closed (`HTTP 500` retry); removed unused `DAY_MS`.
+2. **`HIGH` Contact merge opt-out & tag safety (`api/leads/merge/route.ts`):** Selected and preserved `status` (`unsubscribed` wins), `automations_paused` (`OR`), and `source_post_id`/`conversation_id`; copied `lead_tag_links` before deletion and aborted on error; added best-effort rollback of `primary` if `delete` fails; graceful pre-`0005` fallback.
+3. **`HIGH` Unimplemented `next_post` safety (`playbook-matcher.ts`, `playbook-matcher.test.ts`, `SchedulePlaybookStudio.tsx`):** Returned `false` for `targetScope === "next_post"` in `isPlaybookCompatible()` so pending Playbooks never match existing Reels prematurely, and disabled `"Next published Reel (coming soon)"` in the UI dropdown.
+4. **`HIGH` Missing `Cache-Control: no-store` (`api/inbox/route.ts`):** Added `headers: NO_STORE` to all remaining `200`/`400`/`500` returns serving private Instagram DMs.
+5. **`HIGH` Empty `specific_post` Media ID & stale `PATCH` (`packages/shared/src/schemas.ts`, `api/playbooks/[id]/route.ts`):** Added `.superRefine()` requiring non-empty `targetMediaId` when `targetScope === "specific_post"`, and cleared `target_media_id = null` on `PATCH` whenever switching away from `"specific_post"`.
+6. **`MEDIUM` Canned reply inputs inside DM composer `<form>` (`RealtimeInbox.tsx`):** Moved `emojiOpen` and `cannedOpen` popovers outside the main DM composer `<form>` so pressing Enter in canned reply inputs never sends a DM to Instagram.
+7. **`MEDIUM` Bulk tag false success notice (`LeadsCrmClient.tsx`):** Returned boolean `ok` from `handleTagAssign` so bulk tag only displays the success notice when the API call succeeds.
+8. **`MEDIUM` Pre-`0005` migration banners (`SchedulePlaybookStudio.tsx`, `dashboard/inbox/page.tsx`):** Surfaced `migrationRequired` notice after pre-`0005` `POST /api/playbooks` and added missing-migration banner on `/dashboard/inbox`.
+9. **`MEDIUM` Follow-for-Link honesty (`PlaybookIphonePreview.tsx`):** Added explicit `"Preview only"` badge and note clarifying automatic follow checks are coming soon.
+10. **`MEDIUM` Stale Live IG Feed copy (`LiveInstagramFeedTab.tsx`):** Updated `"Applies account-wide"` text to `"Targets comments specifically on this post (requires migration 0005)."`.
+11. **`MEDIUM` Simulator keyword matching parity (`PlaybookIphonePreview.tsx`):** Replaced naive `.includes()` with exact ASCII word-boundary matching mirroring `playbook-matcher.ts`.
+12. **`MEDIUM` Strict template payload & honest toast (`api/automations/templates/route.ts`, `SchedulePlaybookStudio.tsx`):** Replaced `z.record(z.unknown())` with strict `TemplatePayloadSchema` and updated toast copy to *"Saved reusable template"*.
+13. **`LOW` Polish & dead-code cleanup:** Added `text-base sm:text-xs` on reminder/canned/bulk/note inputs, reset `noteMode`/popovers on thread switch, added date+UTC + Clear button on reminders, rendered `lbl.color`, added `aria-expanded` on popover triggers, added `200`-contact cap note, stripped `"` and `.` in `escapeLikePattern`, and deleted dead `simResult`/`runSimulation`/`firstPublicReply`/`previewOpeningDm`/`firstValidLink`/`safeDisplayHost` leftovers in `SchedulePlaybookStudio.tsx`.
+
+---
+
+## Audit #12 · 2026-12-24 · Wave 1 Company SaaS OS (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `3` (resolved) · **MEDIUM:** `8` (resolved)
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Admin RLS privilege escalation (`0005_company_saas_os.sql`):** Replaced the uniform inline `workspace_members` loop with `public.is_workspace_admin(workspace_id)` for mutations on `ai_knowledge_sources` / `ai_skills_config` and all operations on `workspace_invitations` (preventing non-admin invite email disclosure & self-escalation), and `public.is_workspace_member(workspace_id)` on operational tables to match `0001_initial_schema.sql`.
+2. **`HIGH` Cross-tenant foreign-key linking (`0005_company_saas_os.sql`):** Added `UNIQUE (workspace_id, id)` on `automation_folders`, `contact_tags`, `inbox_labels`, and `leads` (prerequisite caught during final review since `0001_initial_schema.sql` omitted it on `leads`), then added composite `(workspace_id, <col>)` FKs on `playbooks.folder_id`, `automation_sequences.social_account_id`, `lead_tag_links`, and `conversation_label_links`.
+3. **`HIGH` Onboarding Instagram Connect redirect bug (`packages/shared/src/oauth.ts`, `onboarding/page.tsx`, `OnboardingFlowClient.tsx`):** Added `"/dashboard/onboarding"` to `ALLOWED_META_RETURN_PATHS`, read & displayed `meta_connected` / `meta_error` query params on Step 2, and added `keepalive: true` on `handleFinish()`.
+4. **`MEDIUM` AI Playground prompt-injection framing (`lib/ai-closer.ts`, `api/ai/playground/route.ts`):** Isolated knowledge snippets inside `<knowledge_base>` tags with explicit untrusted-reference-data instruction, validated `approved_links` with `ApprovedLinkSchema`, ordered `playbooks` deterministically, and returned sanitized `fallbackReason` (`byo_key_error` / `no_key` / `provider_error`).
+5. **`MEDIUM` AI Playground fallback honesty & modal UX (`InboxHogAiClient.tsx`):** Added explicit amber preview badge when `liveModel === false`, wired `Escape` + backdrop close, `aria-live="polite"`, `AbortController` on close/unmount, and reference-link note for URL sources.
+6. **`MEDIUM` Knowledge URL SSRF hardening (`api/ai/knowledge/route.ts`):** Reused `isSafeOutboundWebhookUrl` from `@inboxhog/shared` in `SafeHttpsUrlSchema` and added `409 migrationRequired` on `PATCH`/`DELETE`.
+7. **`MEDIUM` Team invitation dedupe & honesty (`0005_company_saas_os.sql`, `api/settings/team/route.ts`, `CompanySettingsClient.tsx`):** Added unique partial index `(workspace_id, lower(email)) WHERE status = 'pending'`, restricted invite listing in `GET` to `owner`/`admin`, mapped `23505` → `409`, handled `DELETE` missing-table cleanly, surfaced `membersRes.error`, and updated button/notice copy (*"Save invite"* — email delivery coming soon).
+8. **`MEDIUM` Sidebar switcher Pin/Hide & accessibility (`dashboard/layout.tsx`, `DashboardShell.tsx`):** Ordered by `is_pinned` and filtered `is_hidden` (with graceful pre-`0005` fallback), removed `.slice(0, 6)` truncation with a scrollable list, and added `Escape` close + `role="menu"` / `aria-haspopup="menu"`.
+9. **`MEDIUM` Settings shallow JSONB merge & IANA timezone (`api/settings/company/route.ts`):** Merged `notification_prefs` & `invoice_details` instead of overwriting omitted sibling keys, validated IANA timezones, and verified `.maybeSingle()` returned a row (`404` if missing).
+10. **`MEDIUM` Triggers, CHECK constraints & Postgres error codes (`0005_company_saas_os.sql`, `api/accounts/route.ts`, `dashboard/{accounts,ai,settings}/page.tsx`):** Attached `public.set_updated_at()` to `automation_sequences` & `ai_skills_config`, added idempotent `CHECK` constraints, tightened missing-table/column detection to `42P01`/`PGRST205`/`42703`/`PGRST204`, separated `settings/page.tsx` error checks + JSONB `typeof` guards, and replaced unbounded `conversations` scans with exact per-account counts.
+11. **`LOW` Analytics range/CSV/ordering fixes (`dashboard/analytics/page.tsx`, `AnalyticsDashboardClient.tsx`):** Added `.order("created_at", { ascending: false })` + 90-day filter on `conversations`, kept full `rangeDays` buckets for CSV export while charting the latest 14 days, matched `sanitizeCsvCell` (`\0` + leading whitespace), used explicit `"en-US"` locale, and deferred `URL.revokeObjectURL`.
+
+---
+
+## Audit #11 · 2026-12-24 · Dashboard v2 Redesign, Visual Calendar, Live IG Feed & Instagram Direct Inbox (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `2` (resolved) · **MEDIUM:** `7` (resolved)
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Stale-fetch race on rapid account switch (`LiveInstagramFeedTab.tsx`):** Added `AbortController` + `reqSeqRef` sequence guard, abort on account switch/unmount, and cleared `items`/`handle` before loading the new account.
+2. **`HIGH` Dropped `mediaId` honesty mismatch (`LiveInstagramFeedTab.tsx`, `SchedulePlaybookStudio.tsx`, `DashboardOverviewClient.tsx`, `schedule/page.tsx`):** Updated labels/notices to clearly state *"Create Playbook from post"* / *"Applies account-wide to matching comments"* until per-post `target_media_id` schema binding is added.
+3. **`MEDIUM` Invalid `timestamp` crash guard (`LiveInstagramFeedTab.tsx`, `meta.ts`):** Added `formatUtcDate` checking `Number.isNaN(d.getTime())`, guarded `fetchInstagramMedia` `limit` with `Number.isFinite`, and added hostname allowlists (`cdninstagram.com`, `fbcdn.net`, `instagram.com`) on `safeHttpsUrl`.
+4. **`MEDIUM` `upcomingPosts` filter & ordering (`dashboard/page.tsx`):** Filtered `.in("status", ["scheduled", "publishing"]).gte("scheduled_for", new Date().toISOString())` sorted ascending.
+5. **`MEDIUM` Hydration safety (`DashboardOverviewClient.tsx`, `SchedulePlaybookStudio.tsx`, `RealtimeInbox.tsx`):** Moved `Date.now()`, local `scheduledLocal`, and `timezoneLabel` into `useEffect` and added `suppressHydrationWarning` on relative expiry text.
+6. **`MEDIUM` Calendar UTC-to-local drift (`SchedulePlaybookStudio.tsx`):** Converted clicked UTC calendar day (`${isoDay}T12:00:00Z`) to local `datetime-local` input format.
+7. **`MEDIUM` Partial Realtime cache bug (`RealtimeInbox.tsx`):** Only cache Realtime `INSERT` messages when the conversation is already cached or currently selected; compute `alreadyKnown` before updating cache.
+8. **`MEDIUM` Leads CSV/JSON search parity (`api/leads/route.ts`):** Added `notes.ilike.%${queryParam}%` so export matches table search.
+9. **`MEDIUM` & `LOW` Accessibility & cleanup:** Added `Escape` close handler on `VisualCalendarView` dialog, `aria-expanded` on collapsibles, `aria-pressed` on toggle chips, `aria-hidden` on collapsed sidebar email, `text-base sm:text-xs` on Live Feed `<select>`, stripped leading `@` on preview avatar initials, IME `!isComposing` guard + `form.requestSubmit()` in Inbox composer, and removed 3 unused imports.
 
 ---
 
@@ -155,6 +281,40 @@ Maintained by the read-only **`security-qa-head`** agent. Every phase gets audit
   7. **MEDIUM #7 (`outputFileTracingRoot` stability):** Resolved from `fileURLToPath(import.meta.url)` instead of `process.cwd()` in `apps/web/next.config.ts`.
   8. **LOW #8–12:** Copied standalone app artifacts read-only (`root:root`) in `Dockerfile`; defaulted Compose port bind to `127.0.0.1:${PORT:-3005}:3005` + `cap_drop: ["ALL"]`; added `*.pem`, `*.key`, `.inboxhog/` to `.dockerignore`; returned `NO_STORE_HEADERS` + `temporarily_unavailable` on `/oauth/token` 429, exposed `Retry-After` on `/oauth/register` CORS, split `/api/v1/playbooks` GET/POST buckets, and included `maxTrackedKeys` in cache key; extended `.env.example` secret suffix regex in `phase6-hardening-check.mjs`; clarified account-level `messages,comments` webhook subscription in `docs/SELF_HOSTING_META_SETUP.md`.
 - **Final Verdict:** **`PASS`** (0 CRITICAL, 0 HIGH, 0 MEDIUM remaining; ready for Phase 7 launch blitz after recording the 45s demo GIF & running `docker compose up --build` on a Docker host).
+
+---
+
+## Audit #9 · 2026-12-24 · Light-Mode Dashboard Redesign, Speed/Realtime Upgrades & Workspace Settings API (`security-qa-head`)
+
+- **Scope:** `apps/web/src/components/dashboard/*` (`DashboardShell`, `RealtimeInbox`, `SchedulePlaybookStudio`, `LeadsCrmClient`, `WorkspaceCustomizationForm`, `AgentConnectionsPanel`, `CopySnippetCard`), `apps/web/src/app/dashboard/*`, `apps/web/src/app/api/settings/workspace/{route,test-webhook/route}.ts`, `apps/web/src/lib/{workspace-settings,outbound-webhook,inbox-actions,supabase/workspace}.ts`, `apps/web/src/app/api/leads/route.ts`, `apps/web/src/app/auth/signout/route.ts`, `packages/shared/src/outbound-webhook.ts`, and `apps/web/src/components/landing/PricingSection.tsx`.
+- **Initial Verdict:** `PASS WITH NOTES` (`0` CRITICAL · `3` HIGH · `5` MEDIUM · `5` LOW) → **ALL FIXED (except tangential note on `publish-reel` double-publish claim tracked for Phase 7)**
+- **Patches Applied:**
+  1. **HIGH #1 (Optimistic Inbox stale closures & rollback):** Keyed `handleTogglePause`, `handleDraftAction`, and `handleManualReply` to captured `targetConvId`, read/patched latest `messagesCacheRef` instead of stale render closures, guarded UI updates with `selectedIdRef.current === targetConvId`, restored `prevConvSnapshot` on manual reply failure, and restored draft input with `setReplyText((cur) => cur || trimmed)`.
+  2. **HIGH #2 (`UTC_TIME_FMT` & hydration safety):** Added explicit `timeZone: "UTC"` (+ `UTC` suffix) to `UTC_TIME_FMT` and added `suppressHydrationWarning` on both `windowInfo.label` spans in `RealtimeInbox.tsx`.
+  3. **HIGH #3 (`pendingHref` stuck on modifier/middle clicks):** Guarded `onClick` handlers in `DashboardShell.tsx` against `metaKey`, `ctrlKey`, `shiftKey`, `altKey`, and non-zero mouse button before setting `pendingHref` or closing the mobile drawer.
+  4. **MEDIUM #4 (Pricing / Billing alignment):** Aligned `PricingSection.tsx` with `DODO_PLANS` (Agency `25 IG accounts`, AI Closer clearly under Pro/Agency & Self-Host BYO key, Launch `VIBE20` 20% off monthly label instead of conflicting yearly framing).
+  5. **MEDIUM #5 (`draft_pending` double-counting):** Checked `alreadyKnown` against `messagesCacheRef` before incrementing `draftCounts` on Realtime `INSERT`.
+  6. **MEDIUM #6 (Unsaved webhook URL test trap):** Tracked `savedWebhookUrl` in `WorkspaceCustomizationForm.tsx` and disabled **Send Test Event** until the URL matches the saved value.
+  7. **MEDIUM #7 (Multi-workspace determinism):** Added `.order("created_at", { ascending: true })` before `.limit(1).maybeSingle()` in `apps/web/src/lib/supabase/workspace.ts`.
+  8. **MEDIUM #8 (Mobile layout, iOS zoom & a11y):** Added `min-h-0` on mobile Inbox thread `<aside>`; switched mobile form controls to `text-base sm:text-xs` / `sm:text-sm`; added explicit `aria-label`s across Inbox, Settings, Leads, and Schedule forms; added `Escape` close, `role="dialog"`, `aria-modal`, `aria-expanded`, `aria-hidden` backdrop, and `aria-current="page"` in `DashboardShell.tsx`.
+  9. **LOW #9–13:** Sanitized `result.reason` allowlist in `/api/settings/workspace/test-webhook`; restricted HTTPS ports to `443`/`8443` in `isSafeOutboundWebhookUrl`; added `hasEmail=true` and `q` passthrough on `/api/leads` export; cleared `byo_llm_provider` when `clearByoLlmKey` is true; added `isAllowedMutationOrigin` CSRF check to `POST /auth/signout`; logged `reel.scheduled` in `audit_logs` inside `scheduleReelForWorkspace`; fixed concurrent optimistic delete rollback in `AgentConnectionsPanel.tsx`; added `aria-live="polite"` + unmount timer cleanup in `CopySnippetCard.tsx`.
+- **Verification:** `npm run security:scan` (`127` files, `0` violations), `npm run build` (`41/41` static pages), `npm run typecheck` (`0` errors), `npm run test` (`12/12` files, `61/61` passed).
+- **Final Verdict:** **`PASS`** (0 CRITICAL, 0 HIGH, 0 MEDIUM remaining; tracked tangential note: add atomic DB claim before `publishInstagramContainer` in `publish-reel/route.ts` ahead of live MP4 launch).
+
+---
+
+## Audit #10 · 2026-12-24 · Inline `/oauth/authorize` Connect Instagram Flow & Static Workspace API Keys (`security-qa-head`)
+
+- **Scope:** `packages/shared/src/oauth{.ts,.test.ts}`, `supabase/migrations/0004_workspace_api_keys.sql`, `apps/web/src/lib/{meta-oauth-state,oauth,logger}.ts`, `apps/web/src/app/api/auth/meta/{connect,callback}/route.ts`, `apps/web/src/app/oauth/authorize/page.tsx`, `apps/web/src/components/oauth/OAuthConsentForm.tsx`, `apps/web/src/app/api/mcp/route.ts`, `apps/web/src/app/api/agents/api-keys/{route,[id]/route}.ts`, `apps/web/src/components/dashboard/WorkspaceApiKeysPanel.tsx`, and `apps/web/src/app/dashboard/{agents,settings}/page.tsx`.
+- **Initial Verdict:** `PASS WITH NOTES` (`0` CRITICAL · `0` HIGH · `4` MEDIUM · `8` LOW) → **ALL MEDIUM & QUICK LOW FINDINGS RESOLVED**
+- **Patches Applied:**
+  1. **MEDIUM #1 (Cookie size & `returnTo` query expansion):** Checked *post-encoding* length `<= 1500` in `sanitizeMetaReturnTo` (+ non-ASCII percent-encoding regression test), whitelisted only the 7 OAuth params in `/oauth/authorize/page.tsx`, and added a `< 3800`-byte cookie fallback in `connect/route.ts`.
+  2. **MEDIUM #2 (Empty `Bearer` shadowing `X-API-Key`):** Switched `authenticateBearerToken` in `apps/web/src/lib/oauth.ts` to case-insensitive `/^Bearer\s+(.+)$/i` and restricted `X-API-Key` header fallback to `WORKSPACE_API_KEY_PREFIX` (`ih_live_`).
+  3. **MEDIUM #3 (Expired keys counting toward 25-key cap):** Filtered active count in `POST /api/agents/api-keys` with `.or("expires_at.is.null,expires_at.gt.<now>")` and added an `"Expired"` badge in `WorkspaceApiKeysPanel.tsx`.
+  4. **MEDIUM #4 (`/oauth/authorize` vs `/api/oauth/approve` mismatch):** Added up-front length validation (`code_challenge` 43–128, `redirect_uri` <= 400, `state` <= 512) in `/oauth/authorize/page.tsx` and required `connectedAccounts.length > 0` for the `metaConnected` banner.
+  5. **LOW & Cleanup fixes:** Expanded `logger.ts` redaction (`x[-_]?api[-_]?key|raw[-_]?key`, `ih_(?:live|at|rt|code)_`); added redacted `logWarn`/`logError` in Meta `callback/route.ts`; guarded `tokenEncryptionKeyHex` format and `Number.isFinite(parsed.iat)` in `meta-oauth-state.ts`; in `WorkspaceApiKeysPanel.tsx` added `formatUtcDate` NaN guard, `revealedKeyId` clearing on revoke, `copiedTarget` reset, `Set<string>` `busyIds`, clipboard error notice, `<fieldset>`/`<legend>`, and updated copy; added `disabled:opacity-50` on Deny button in `OAuthConsentForm.tsx`; guarded `token_expires_at` date formatting in `settings/page.tsx`.
+- **Verification:** `npm run security:scan` (`130` files, `0` violations), `npm run build` (`42/42` static pages), `npm run typecheck` (`0` errors), `npm run test` (`12/12` files, `63/63` passed).
+- **Final Verdict:** **`PASS`** (0 CRITICAL, 0 HIGH, 0 MEDIUM remaining; run `supabase/migrations/0004_workspace_api_keys.sql` in Supabase SQL Editor to activate live Static API Keys).
 
 ---
 

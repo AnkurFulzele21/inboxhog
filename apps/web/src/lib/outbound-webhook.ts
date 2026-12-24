@@ -8,7 +8,10 @@ import {
 } from "@inboxhog/shared";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export type OutboundWebhookEvent = "lead.captured" | "lead.hot";
+export type OutboundWebhookEvent =
+  | "lead.captured"
+  | "lead.hot"
+  | "webhook.test";
 
 function postPinnedHttps(params: {
   url: URL;

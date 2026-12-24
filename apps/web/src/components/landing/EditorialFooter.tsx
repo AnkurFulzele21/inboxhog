@@ -22,29 +22,29 @@ export function EditorialFooter() {
         newsletter={false}
         columns={[
           {
-            title: "Explore",
+            title: "Product",
             links: [
-              { label: "How it works", href: "#how-it-works" },
-              { label: "System", href: "#system" },
-              { label: "Pricing", href: "#pricing" },
-              { label: "FAQ", href: "#faq" },
+              { label: "Pricing", href: "/pricing" },
+              { label: "Compare", href: "/compare" },
+              { label: "Help Center", href: "/help" },
+              { label: "API & MCP Docs", href: "/docs" },
             ],
           },
           {
             title: "Developers",
             links: [
-              { label: "GitHub Repo", href: "https://github.com/inboxhog/inboxhog" },
+              { label: "GitHub Repo", href: "https://github.com/AnkurFulzele21/inboxhog" },
               { label: "System Health", href: "/api/health" },
-              { label: "CLI (npx inboxhog)", href: "#how-it-works" },
-              { label: "Remote MCP (/api/mcp)", href: "#system" },
+              { label: "CLI (npx inboxhog)", href: "/docs#cli" },
+              { label: "Remote MCP (/api/mcp)", href: "/docs#mcp" },
             ],
           },
           {
             title: "Resources",
             links: [
-              { label: "Self-Host Guide", href: "#pricing" },
-              { label: "SKILL.md Spec", href: "#system" },
-              { label: "Discord Support", href: "#faq" },
+              { label: "Self-Host Guide", href: "/docs#self-hosting" },
+              { label: "llms.txt", href: "/llms.txt" },
+              { label: "Webhooks Guide", href: "/docs#webhooks" },
             ],
           },
         ]}

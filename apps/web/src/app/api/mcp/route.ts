@@ -24,7 +24,7 @@ import {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, Mcp-Session-Id",
+  "Access-Control-Allow-Headers": "Authorization, X-API-Key, Content-Type, Mcp-Session-Id",
   "Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id",
   "Cache-Control": "no-store",
 };

@@ -4,6 +4,174 @@ A simple log of every change made to InboxHog so you can track what was built, w
 
 ---
 
+## 2026-12-24 · Foolproof Auth, Root `.env` Sync, Cloudflare Tunnel & Meta OAuth Update (`PASS`)
+- **What changed:**
+  - **Silent `.env` Sync & Live Turnstile Proof:** Synced all 7 R2 + Turnstile keys from `apps/web/.env.local` → root `.env` (`chmod 600`, zero values printed), rebuilt Docker, and verified `POST /api/auth/email` rejects both missing and invalid Turnstile tokens with **`HTTP 403`**.
+  - **Foolproof Auth System ([`login/page.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/login/page.tsx), [`api/auth/email/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/auth/email/route.ts), [`auth/callback/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/auth/callback/route.ts), [`auth/reset-password/page.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/auth/reset-password/page.tsx), [`api/auth/reset-password/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/auth/reset-password/route.ts)):**
+    - Clean **`Sign in` | `Create account`** toggle (`Get started` now links to `/login?mode=signup`).
+    - Sign in supports **Password** (with show/hide toggle & **Forgot password?**) and **Email code / link** (6–8 digit OTP input + resend cooldown).
+    - Create account enforces min 8-char password + confirm password match.
+    - New `/auth/reset-password` page + API revokes other active sessions (`signOut({ scope: "others" })`) on reset.
+    - Callback route supports both PKCE `code` and cross-device `token_hash` email links, always redirects to canonical app URL with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+  - **Cloudflare Named Tunnel `inboxhog-prod`:** Created Tunnel `7f814cae-51dd-4932-8606-8661660fc0a8`, routed `inboxhog.com` & `www.inboxhog.com` → `http://inboxhog:3005`, replaced Hostinger's default `A` record with proxied `CNAME inboxhog.com -> 7f814cae-51dd-4932-8606-8661660fc0a8.cfargotunnel.com`, and added a **301 Redirect Rule** (`www.inboxhog.com` → `https://inboxhog.com`).
+  - **Meta Developer Dashboard Updated:** Added `https://inboxhog.com/api/auth/meta/callback` (Valid OAuth Redirect URIs + Unified Login dropdown) and updated Data Deletion Callback URL to `https://inboxhog.com/api/meta/data-deletion` (left Webhook Callback URL untouched until the tunnel token starts).
+  - **Security & QA Audit #16 (`PASS`):** Zero `CRITICAL`, zero `HIGH`, resolved all `4` MEDIUM and key LOW findings (`Object.hasOwn` `?error=` guard, sanitized errors, session revocation on reset, prod fail-closed Turnstile guard, `183` files `0` SAST violations, `64/64` pages built, `70/70` tests passing).
+- **Supabase & Meta callbacks verified live:**
+  - **Supabase (`labpcqioaisxrlwyyyab`):** `Site URL` = `https://inboxhog.com`, Redirect URLs (`4/4` verified after reload): `https://inboxhog.com/auth/callback`, `https://inboxhog.com/auth/reset-password`, `http://localhost:3005/auth/callback`, `http://localhost:3005/auth/reset-password`. Attack Protection CAPTCHA confirmed **OFF**; Google OAuth currently **DISABLED** (callback: `https://labpcqioaisxrlwyyyab.supabase.co/auth/v1/callback`). Also confirmed `0005` tables are already present in Postgres!
+  - **Pending quick user actions:**
+  1. Grab the **`inboxhog-prod`** Tunnel token from Cloudflare Zero Trust, add `CLOUDFLARE_TUNNEL_TOKEN`, `NEXT_PUBLIC_APP_URL=https://inboxhog.com`, and `TURNSTILE_HOSTNAMES=inboxhog.com` to root `.env`, run `docker compose --profile tunnel up -d --build`, then switch Meta's Webhook URL to `https://inboxhog.com/api/webhooks/meta`.
+  2. Set up Google Cloud OAuth Client ID/Secret with callback **`https://labpcqioaisxrlwyyyab.supabase.co/auth/v1/callback`** and paste into Supabase Google Provider.
+
+---
+
+## 2026-12-24 · Stage 1 — Cloud Hosting (Docker VPS + Cloudflare Tunnel), R2 Auto-Delete, Turnstile & Edge WAF (`PASS`)
+- **What changed:**
+  - **Cloudflare Domain, R2 & Turnstile Live:** Activated `inboxhog.com` on Cloudflare (Full strict SSL, Always Use HTTPS, Automatic HTTPS Rewrites, `min_tls_version: 1.2`), created `inboxhog-media` bucket with `media.inboxhog.com` (`ssl: active`, `minTLS: 1.2`), CORS for `inboxhog.com` + `localhost:3005`, 35-day auto-delete + 1-day multipart abort lifecycle rules, least-privilege `inboxhog-media-rw` token, and `InboxHog Auth` Turnstile widget.
+  - **Live Cloudflare Edge Security Rules:** Added 3 Custom WAF rules (skip managed WAF/rate-limit for signed `/api/webhooks/`, `/api/workers/`, `/api/mcp`, `/api/v1/`; block `/.env`, `/.git`, `/wp-admin`, `/wp-login`, `/xmlrpc.php`, `/phpmyadmin`; managed challenge high-threat auth traffic) + 1 Free rate-limit rule (`20 req/10s` on `/login`, `/api/auth/`, `/oauth/`). Kept Free Bot Fight Mode `OFF` so Meta/QStash/n8n/CLI webhooks are never blocked.
+  - **Instant R2 Video Auto-Delete ([`r2-presign.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/packages/shared/src/r2-presign.ts), [`r2.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/r2.ts), [`publish-reel/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/workers/publish-reel/route.ts), [`reels/schedule/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/reels/schedule/route.ts)):** Added zero-dependency SigV4 `DELETE` signing to wipe MP4s immediately after Instagram confirms publishing or when a user cancels a scheduled Reel (35-day lifecycle rule acts as the backstop).
+  - **Cloudflare Turnstile Server Verification ([`turnstile.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/packages/shared/src/turnstile.ts), [`lib/turnstile.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/turnstile.ts), [`api/auth/email/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/auth/email/route.ts), [`login/page.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/login/page.tsx)):** Moved email/password/magic-link login behind `/api/auth/email` with fail-closed `siteverify`, action/hostname verification, single-use widget resets, and `<Script onError>` feedback.
+  - **Docker VPS + Cloudflare Tunnel & Enforced CSP ([`Dockerfile`](file:///Users/ankur/Ankur%20builds/inboxhog/Dockerfile), [`docker-compose.yml`](file:///Users/ankur/Ankur%20builds/inboxhog/docker-compose.yml), [`next.config.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/next.config.ts), [`VPS_CLOUDFLARE_TUNNEL_DEPLOY.md`](file:///Users/ankur/Ankur%20builds/inboxhog/docs/VPS_CLOUDFLARE_TUNNEL_DEPLOY.md)):** Added optional `cloudflared` profile, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` build arg, enforced `Content-Security-Policy` (with `media-src` + `challenges.cloudflare.com`), and `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
+  - **Security & QA Audit #15 (`PASS`):** Fixed the Supabase CAPTCHA single-use token conflict in deploy docs, added atomic row-level double-publish claim in `publish-reel`, added `media-src` to CSP, hardened `r2-presign.ts`/`turnstile.ts`/`api/auth/email`, and verified `security:scan` (`181` files, `0` violations), `next build` (`62/62` pages), Vitest (`13/13` files, `70/70` tests), Docker rebuild, and live HTTP checks.
+- **Important honest notes:**
+  - The live Docker container at `http://127.0.0.1:3005` reads root **`.env`**, not `apps/web/.env.local` — copy the 7 R2 + Turnstile keys into root `.env` too and rebuild (`docker compose up -d --build`) so Turnstile & R2 are active in Docker as well as `npm run dev`.
+  - Remember to keep Supabase Auth CAPTCHA **OFF** while `/api/auth/email` handles Turnstile verification.
+- **Next action:** Move to **Stage 2 — Robust API Metering, Usage Quotas & Hard Spend Caps**.
+
+---
+
+## 2026-12-24 · Minimalist Overlay-Driven Dashboard Redesign & Audit #14 (`PASS`)
+- **What changed:**
+  - **Calm, Viewport-Contained Pages + Overlay Workflow:** Replaced inline "Google Form" stacks and long scrolling pages with animated right-side drawers ([`slide-over.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/slide-over.tsx)), centered modals ([`dialog-modal.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/dialog-modal.tsx)), spring toggle switches ([`toggle-switch.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/toggle-switch.tsx)), and a coordinated Escape/scroll-lock stack ([`overlay-stack.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/overlay-stack.ts)).
+  - **Authentic Instagram Mobile Preview ([`InstagramPhonePreview.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/InstagramPhonePreview.tsx)):** Pixel-faithful iPhone bezel switching live between `Reel` | `Comments` | `DM` with exact ASCII word-boundary keyword matching and an interactive test input.
+  - **Split-Screen Automation Studio ([`AutomationStudioOverlay.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/AutomationStudioOverlay.tsx)):** Full-height editor with inline name, Recipes popover, Draft/Auto switch, 3 calm toggle-driven step cards on the left, and live `<InstagramPhonePreview />` on the right.
+  - **Clean Library, Home, Contacts, AI, Onboarding & Settings:**
+    - `Automations` (`/dashboard/schedule`): Playbooks/Sequences/Calendar/Live Feed tabs, folder modal, Grid/List view, Reel Scheduler inside a `SlideOver`.
+    - `Home` (`/dashboard`): 1-viewport greeting, `System x/y` checklist modal, unified 4-column hairline metric bar.
+    - `Contacts` (`/dashboard/leads`): full-viewport table, `Add contact`/`New tag` modals, Contact Inspector `SlideOver` with `<ToggleSwitch />` controls.
+    - `InboxHog AI` (`/dashboard/ai`): `+ Add source` modal, `Test AI` Playground `SlideOver`, toggle-driven skills.
+    - `Onboarding` (`/dashboard/onboarding`) & `Settings` (`/dashboard/settings`): upgraded preview, Invite modal, `<ToggleSwitch />` controls everywhere.
+  - **Exact Landing Typography & Monochrome + Cobalt Palette:** Zero `uppercase` classes (`0 matches`) and zero `bg-`/`text-` `emerald`/`green`/`amber`/`yellow` rainbow status classes (`0 matches`) across the entire dashboard.
+  - **Security & QA Audit #14 (`PASS`):** Resolved all `3` HIGH, `7` MEDIUM, and key `LOW` findings (in-overlay error alerts, `accountsRef` reset guard, `nowMs` hydration fix, shared `overlay-stack`, keyboard-accessible cards/rows, iOS auto-zoom fixes, safe date formatters, partial optimistic rollbacks, and honest sidebar switcher copy).
+  - **Verified Live:** `security:scan` (`178` files, `0` violations), `typecheck`, `next build` (`61/61` pages), Vitest (`12/12` files, `64/64` tests), Docker rebuilt, and live HTTP checks passed (`/api/health -> 200`, APIs `401`, dashboard routes `307`).
+- **Important honest notes:**
+  - `InstagramPhonePreview` currently uses bundled `/images/creator-card-1.jpg` because image generation returned an HTTP 503 capacity error (easy swap once available).
+  - The top sidebar account switcher is clearly labeled *"view filter coming soon"* until cross-page account filtering ships.
+  - Remember to commit & push your uncommitted local changes to GitHub and apply `0004_workspace_api_keys.sql` + `0005_company_saas_os.sql` in Supabase SQL Editor.
+- **Next action:** Review all redesigned screens live at `http://localhost:3005/dashboard`.
+
+---
+
+## 2026-12-24 · Wave 2 — Company SaaS OS (Automation Builder v3, Contacts OS, Pro Inbox) & Audit #13 (`PASS`)
+- **What changed:**
+  - **Automation Builder v3 (`/dashboard/schedule`):**
+    - Replaced the static simulator card with a calibrated [`PlaybookIphonePreview.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/PlaybookIphonePreview.tsx) switching live between **`Post` | `Comments` | `DM`** with exact word-boundary keyword matching mirroring the live worker.
+    - Added **Specific Reel targeting** (`target_scope: "specific_post"` + `target_media_id`) wired into `playbook-matcher.ts`, `process-event/route.ts`, and `LiveInstagramFeedTab.tsx`. (`next_post` is safely disabled and blocked in the matcher until auto-bind on publish ships.)
+    - Added **Folders** (`automation_folders`), **Search / Filter / Sort**, **Grid / List view**, move-to-folder, **Reusable Templates** (`user_templates`), **Follow-for-Link prompt** (preview/stored), and **Sequences** tab (`automation_sequences`).
+  - **Contacts OS (`/dashboard/leads`):**
+    - Added color-coded **Tags** (`contact_tags` / `lead_tag_links`), tag filtering, multi-select **Bulk Action bar** (`Add tag`, `Pause automations`, `Unsubscribe`, `Merge 2 selected`, `Delete`), per-row Pause/Unsubscribe/Delete buttons, and safe contact **Merge** preserving opt-out (`unsubscribed`) and pause flags.
+    - Worker `process-event` now checks `automations_paused` and `status === 'unsubscribed'` **before** mutating leads or firing outbound webhooks, failing closed on DB errors.
+  - **Pro Inbox (`/dashboard/inbox`):**
+    - Added **`Open` / `Drafts` / `Favorites` / `Done` / `Paused`** filters + Label filters.
+    - Added thread header **Favorite star**, **Mark as Done**, and **Follow-up Reminder** popover (with date + UTC + Clear button).
+    - Added Composer Pro toolbar (**Emoji picker**, **Canned Replies `/` popover** with inline create/delete moved cleanly outside the IG send `<form>`, and **Internal Note mode** that saves timestamped notes to the contact profile instead of sending to Instagram).
+    - Added **`Profile` | `History`** tabs inside the Contact Inspector with color-coded conversation labels and chronological delivery/AI timeline.
+  - **Security & QA Audit #13 (`PASS`):** Zero `CRITICAL`, zero IDORs/RLS gaps; resolved all `5` HIGH, `7` MEDIUM, and `4` LOW findings (`0` `uppercase` matches, `0` SAST violations across `173` files, `61/61` pages built, `64/64` Vitest tests passing, Docker rebuilt).
+- **Important honest notes:**
+  - **Run `supabase/migrations/0005_company_saas_os.sql`** in Supabase SQL Editor to persist folders, sequences, templates, tags, pause/unsubscribe, labels, favorites, reminders, and canned replies. Everything degrades gracefully without `500` errors beforehand.
+  - `Follow-for-Link` is stored & previewed only (automatic follow check isn't enforced in the worker yet); `Sequences` save blueprints in Postgres (timed QStash dispatch ships next); `Templates` save reusable snapshots (no public share URL route yet); `Reminders` display as badges without push notification delivery yet.
+- **Next action:** Preview `/dashboard/schedule`, `/dashboard/leads`, and `/dashboard/inbox` live on `http://localhost:3005`, apply `0005_company_saas_os.sql` in Supabase, and test the full Wave 1 + Wave 2 flows!
+
+---
+
+## 2026-12-24 · Wave 1 — Company SaaS OS (Multi-Account Hub, Onboarding, InboxHog AI, Analytics, Settings) & Audit #12 (`PASS`)
+- **What changed:**
+  - **Expanded Company Schema (`0005_company_saas_os.sql`):** Added additive columns on `social_accounts`, `workspaces`, `playbooks`, `leads`, and `conversations`, plus 11 new RLS-protected tables (`automation_folders`, `automation_sequences`, `contact_tags`, `lead_tag_links`, `inbox_labels`, `conversation_label_links`, `canned_responses`, `ai_knowledge_sources`, `ai_skills_config`, `workspace_invitations`, `user_templates`) with composite tenant FKs, owner/admin RLS policies, triggers, and `CHECK` constraints.
+  - **Sidebar Multi-Account Switcher & Profile Popover (`DashboardShell.tsx`):** Reorganized navigation into 8 company modules (`Home`, `Contacts`, `Automations`, `InboxHog AI`, `Inbox`, `Analytics`, `Agent Connect`, `Settings`), added a top Instagram account switcher (honoring Pin/Hide once `0005` runs), and added a bottom profile menu (`Manage accounts`, `Guided onboarding`, `Billing & plan`, `API & MCP docs`, `Sign out`).
+  - **Manage Accounts Hub (`/dashboard/accounts`):** Multi-account table with search, Pin/Hide actions, `Show hidden` toggle, `My Templates`, `API & MCP`, and `Settings` tabs.
+  - **Guided Onboarding (`/dashboard/onboarding`):** 4-step wizard with 1-click Meta Instagram connect (returns right back to Step 2) and a calibrated live `<IPhoneMockup />` preview switching between Reel comments and private DM.
+  - **InboxHog AI Hub & Playground (`/dashboard/ai`):** Manage brand FAQ/text/URL knowledge sources, toggle AI Replies / AI Comments / goals, and test replies live in the **AI Playground** modal (explicitly badges preview excerpts whenever no live LLM key is configured or a BYO key fails).
+  - **Growth Analytics (`/dashboard/analytics`):** `Last 7 / 30 / 90 days` KPI strip, daily messaging bar chart, 90-day Playbook breakdown table, and full-range formula-safe CSV export.
+  - **Company Settings & Team Roster (`/dashboard/settings`):** Left sub-nav (`Channels`, `General`, `Notifications`, `Team & Groups`, `Billing & Invoices`, `Webhooks & AI Keys`) preserving IG Connect/Disconnect and BYO AI/webhook controls.
+  - **Security & QA Audit #12 (`PASS`):** Resolved all `3` HIGH, `8` MEDIUM, and key `LOW` findings (`0` `uppercase` matches, `0` SAST violations across `163` files, `54/54` pages built, `63/63` Vitest tests passing, Docker rebuilt).
+- **Important honest notes:**
+  - **Apply `supabase/migrations/0005_company_saas_os.sql` (and `0004_workspace_api_keys.sql` if pending)** in Supabase SQL Editor to persist Pin/Hide, AI Knowledge/Skills, Company Settings, and Team Invites. Everything degrades gracefully without 500s beforehand.
+  - Team invitations save to the roster now (automated invite email delivery is on the roadmap), URL sources store reference links (paste key details into content until crawling ships), and the sidebar switcher currently changes local display state until cross-page account filtering ships in Wave 2.
+- **Next action:** Preview `/dashboard/accounts`, `/dashboard/onboarding`, `/dashboard/ai`, `/dashboard/analytics`, and `/dashboard/settings`, apply `0005_company_saas_os.sql`, and say the word to start **Wave 2** (Automation Builder with `<IPhoneMockup />` Post/Comments/DM preview + Contacts OS + Pro Inbox).
+
+---
+
+## 2026-12-24 · Dashboard v2 Redesign, Visual Calendar, Live IG Feed, Instagram Direct Inbox & Audit #11 (`PASS`)
+- **What changed:**
+  - **Editorial Overview + Guided Launchpad + Actionable Insights:** Rebuilt [`DashboardOverviewClient.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/DashboardOverviewClient.tsx) & [`page.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/dashboard/page.tsx) in Monid Cobalt Clean light theme with your landing page fonts (`Instrument Sans`, `Instrument Serif` italic cobalt accents, `Figtree`), a 3-step first-win Launchpad, live data-driven next-step insights, clean funnel outcome bars, upcoming Reels, recent leads, and collapsible System Readiness.
+  - **Visual Block Workflow Builder + 5 1-Click Recipes + Live Simulator:** Upgraded [`SchedulePlaybookStudio.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/SchedulePlaybookStudio.tsx) with connected step blocks (`Trigger → Public Reply → Opening DM & Whitelist → AI Closer`), 5 one-click templates, and a sticky **Live Workflow Simulator** where you can test any comment and watch the reply + DM fire instantly.
+  - **Postiz-Style Visual Calendar + Live Instagram Feed:** Built [`VisualCalendarView.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/VisualCalendarView.tsx) (Month/Week calendar showing attached Playbook badges & click-to-schedule days), [`LiveInstagramFeedTab.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/LiveInstagramFeedTab.tsx), and authenticated `/api/instagram/media` (`fetchInstagramMedia` in [`meta.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/meta.ts)).
+  - **Authentic Instagram Direct Inbox:** Redesigned [`RealtimeInbox.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/RealtimeInbox.tsx) with Story-ring avatars, pure white canvas, grouped `#EFEFEF` inbound & cobalt gradient outbound bubbles, cobalt-ice AI Draft cards, rounded-full composer, and toggleable Contact & Lead Inspector (`View profile ↗`).
+  - **Zero `uppercase` AI-slop labels** left across all dashboard files (`0` matches).
+  - **Security & QA Audit #11 (`PASS`):** Resolved `2` HIGH, `7` MEDIUM, and key `LOW` findings (`AbortController` account-switch guard, `mediaId` account-wide clarity, safe URL hostname allowlists & invalid-date guard, upcoming Reels query filter, SSR hydration fixes, calendar UTC→local conversion, partial Realtime cache guard, Leads `notes` export parity, keyboard `Escape` + IME guards, and accessibility polish).
+- **Next action:** Sign into `http://localhost:3005/dashboard` to explore Dashboard v2, test the Workflow Simulator, Visual Calendar, Live IG Feed, and Instagram Direct Inbox!
+
+---
+
+## 2026-12-24 · Restored Fruitful Hero Sky Backdrop + Light-Mode Homepage Pricing + Zero All-Caps Polish
+- **What changed:**
+  - **Restored Hero Sky & Ambient Cards:** Brought back the Fruitful luminous ice-blue sky gradient (`#EAF3FB → #D9EBF9 → #EEF5FC → #FFFFFF`) and 5 softly blurred floating depth cards with scroll parallax inside [`ScrollInsetHero.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/landing/ScrollInsetHero.tsx). Removed both vertical side guide lines while keeping your rotating headline (widened so `"80% cheaper than [MC] ManyChat"` fits cleanly on 1 line) and 5-tab cobalt meadow tutorial dashboard intact.
+  - **Synced Homepage Pricing with `/pricing`:** Replaced the old dark-Pro homepage [`PricingSection.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/landing/PricingSection.tsx) with the Monid Cobalt Clean light-mode [`pricing-card.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/pricing-card.tsx) (3 light cards, highlighted cobalt Pro tier, Monthly/Annually Save 20% toggle, Detailed Feature Comparison table, and light-mode Self-Host banner).
+  - **Removed Generic All-Caps Labels:** Stripped every `uppercase` CSS class (`0` matches left) across landing components, `/pricing`, `/compare`, `/help`, `/docs`, and search modal so all typography stays cleanly in `Instrument Sans Variable`, `Instrument Serif`, and `Figtree Variable`.
+- **Next action:** Refresh `http://localhost:3005/` and `http://localhost:3005/pricing` to preview the updated hero sky, homepage pricing cards, and typography polish.
+
+---
+
+## 2026-12-24 · Detailed `/pricing` Cards, Monthly/Annual Toggle & Comparison Table
+- **What changed:**
+  - **Reusable 3-Tier Pricing Component:** Created [`pricing-card.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/pricing-card.tsx) styled in Monid Cobalt Clean (`Instrument Sans Variable`, `Instrument Serif` italic cobalt accents, `Figtree Variable`, `Geist Mono`) with an animated **Monthly / Annually (Save 20%)** spring toggle, featured **Pro** card (`Most Popular`), aligned quota summary chips, 12-row **Detailed Feature Comparison** table (responsive horizontal scroll on mobile), and a `#0F1117` self-host banner with copyable `docker compose up -d`.
+  - **Wired into `/pricing`:** Updated [`PricingCalculatorClient.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/public/PricingCalculatorClient.tsx) to open directly on **Detailed plans** while keeping **Calculate my plan** one tab away. Selecting any tier routes to `/login?plan=<id>&cycle=<cycle>`.
+- **Next action:** Preview `http://localhost:3005/pricing` alongside the redesigned homepage hero at `http://localhost:3005/`.
+
+---
+
+## 2026-12-24 · Hero Redesign (Dynamic Headline + Cobalt Meadow Backdrop + 5-Tab Interactive Window)
+- **What changed:**
+  - **Dynamic Rotating Headline (MailCheap-style):** Updated [`ScrollInsetHero.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/landing/ScrollInsetHero.tsx) with a smooth blur-crossfade headline (`Run your Instagram DMs` + rotating comparison slides with inline badges for ManyChat, LinkDM, Inrō, AI agents, and self-hosted AGPL-3.0) in `Instrument Sans Variable` and `Instrument Serif` italic cobalt accents. Pauses on hover/focus, advances on click, and respects reduced-motion preferences.
+  - **Bespoke Cobalt Meadow Hero Backdrop (Folio-Topaz framing):** Generated a custom 16:9 painterly white-to-cobalt rolling-hills and wildflower meadow artwork matching the footer palette (`#FFFFFF` → `#C5DCF5` → `#4176D4` → `#0B132B`) and saved it to [`hero-cobalt-meadow.jpg`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/public/images/hero-cobalt-meadow.jpg), with subtle scroll parallax behind the floating browser window.
+  - **5-Tab Interactive Tutorial Browser Window:** Replaced the older 3-step laptop mockup with a MailCheap-style glass pill bar and synced sidebar powering 5 working interactive views (`Playbooks`, `Schedule`, `Inbox`, `Leads`, `Agents & MCP`) — including clickable keyword triggers, Draft vs Auto-Send toggle, Day/Time Reel scheduler, Pause/Resume AI + Approve Draft, Leads CRM filters + CSV export confirmation, and 1-click Copy for Remote MCP / CLI / n8n.
+- **Next action:** Preview the updated hero live at `http://localhost:3005/`, then run `0004_workspace_api_keys.sql` in Supabase and push changes to GitHub when ready.
+
+---
+
+## 2026-12-24 · MailCheap-Inspired Public Pages (`/pricing`, `/compare`, `/help`, `/docs`, `/llms.txt`) + `⌘K` Search + Collapsible Sidebar
+- **What changed:**
+  - **Collapsible Hover-Expanding Dashboard Sidebar:** Built `sidebar.tsx` + updated `DashboardShell.tsx` (`68px → 256px` hover/focus rail, rounded-tl-2xl elevated panel, reduced-motion safe).
+  - **4 New Public Pages (in Light-Mode Monid Cobalt theme & fonts):**
+    - `/pricing`: Interactive `Calculate my plan` | `Browse plans` toggle with live quota bars and `VIBE20` (-20%) switch.
+    - `/compare`: 2-column cost-bar chart (`500` / `5,000` / `25,000` contacts), competitor grid (ManyChat, LinkDM, InstantDM, Inrō, CreatorFlow, Scheduler+ManyChat), and interactive Feature Matrix / 3-Step Switch modal.
+    - `/help`: Sticky category sidebar, categorized article cards, article reader with copyable snippets, and popular questions.
+    - `/docs`: Sticky guide + endpoint-count sidebar, REST/MCP base URL cards, 1-2-3 setup timeline, Authentication / Errors / MCP / CLI / Webhooks / Self-Hosting guides, and 2-column copyable API endpoint docs.
+  - **Global `⌘K` Search Modal & `/llms.txt`:** Instant keyboard-navigable search across Help, API, MCP, and Pages plus an agent-readable `/llms.txt` summary.
+  - **Navigation & Footer Wired:** Updated `FloatingNav` and `EditorialFooter` to link directly to `/pricing`, `/compare`, `/help`, `/docs`, and `/llms.txt`.
+- **Next action:** Check all 4 live pages on `http://127.0.0.1:3005`, then run `0004_workspace_api_keys.sql` in Supabase, commit & push to GitHub, connect Cloudflare R2, and deploy to a permanent HTTPS URL.
+
+---
+
+## 2026-12-24 · Seamless `/oauth/authorize` 1-Click Instagram Connect + Static API Keys (`ih_live_...`) + Audit #10 (`PASS`)
+- **What changed:**
+  - **Inline 1-Click Instagram Connect inside `/oauth/authorize`:** New developers running `npx inboxhog login` or adding `/api/mcp` in Claude/ChatGPT now see **Step 1 · Instagram Account** right inside the consent screen — clicking **Connect Instagram (1 click)** opens Meta OAuth and drops them straight back onto the Authorize screen via signed, allowlisted `returnTo` state (zero need to hunt for Settings first). Restyled `/oauth/authorize` and `OAuthConsentForm` to Light-Mode Monid Cobalt.
+  - **Static Workspace API Keys (`ih_live_...`) for n8n, Zapier, Make & Self-Host MCP Proxy:** Added [`0004_workspace_api_keys.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0004_workspace_api_keys.sql) (RLS + column grants hiding `key_hash`), 192-bit CSPRNG key generation (`POST /api/agents/api-keys`), instant revocation (`DELETE /api/agents/api-keys/[id]`), `X-API-Key` & `Bearer ih_live_...` auth across `/api/v1/*` and `/api/mcp`, `ih_live_`/`ih_code_` log redaction, `WorkspaceApiKeysPanel` in `/dashboard/agents#api-keys`, and a quick link from `/dashboard/settings`.
+  - **Security Head Audit #10 (`PASS`):** `0` CRITICAL, `0` HIGH; resolved all `4` MEDIUM and quick `LOW` findings (post-encoding `returnTo` length & cookie size guard, case-insensitive `Bearer` + `X-API-Key` parsing, expired keys excluded from active 25-key cap + `Expired` badge, `/oauth/authorize` param length validation, `metaConnected` spoofing check, `logger.ts` redaction expansion, redacted Meta callback error logs, `formatUtcDate` NaN guard, and `WorkspaceApiKeysPanel` UX/a11y polish).
+- **Next action:** Paste [`0004_workspace_api_keys.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0004_workspace_api_keys.sql) into your Supabase SQL Editor to activate live Static API Keys, then connect Cloudflare R2 and deploy to a permanent HTTPS domain.
+
+---
+
+## 2026-12-24 · Light-Mode Monid Cobalt Dashboard Redesign, Speed/Realtime Upgrades & Audit #9 (`PASS`)
+- **What changed:**
+  - **Light-Mode Redesign (inspired by ManyChat, Intercom, Featurebase, Lemni & Twenty):** Replaced the dark AI-slop dashboard with a clean `#FFFFFF` / `#F8F9FB` light-mode shell and `#EFF6FF` / `#1D4ED8` cobalt accents across Overview, 3-Pane Realtime Inbox, Playbooks & Reel Studio, Leads CRM, Agent Connect, Billing, and Settings.
+  - **Real Speed Upgrades (why clicks felt instant now):** Switched to compiled standalone Docker production builds (no more on-demand dev recompiles), collapsed 2 sequential workspace DB queries into 1 relational join, preloaded the first thread's messages server-side on Inbox mount, added a client message cache (`0ms` thread switching), patched Realtime `INSERT`/`UPDATE` events directly in memory, added optimistic Pause/Resume AI, Draft Approve/Dismiss, Manual Reply, and Leads updates, plus `loading.tsx` skeletons and a top navigation shimmer bar.
+  - **Workspace Customization & Better Workflows:** Built `PATCH /api/settings/workspace` & `POST /api/settings/workspace/test-webhook` (Admin RBAC, CSRF origin check, AES-256-GCM encryption, DNS-pinned HTTPS) so you can rename your workspace, save a BYO AI key (Gemini/OpenAI/Anthropic), and configure/test n8n/Zapier outgoing webhooks. Upgraded Playbooks with Edit mode, multi-link allowlist, `{{handle}}` chip, and a sticky **Live Instagram Comment/DM Preview**.
+  - **Bug Fixes & Link Cleanups:** Fixed the silent CLI/MCP `publish-reel` QStash payload mismatch (`{ postId, stage: "create", attempt: 0 }`) in `inbox-actions.ts`, fixed `github.com/inboxhog/inboxhog` → `github.com/AnkurFulzele21/inboxhog` across landing/agents snippets, and aligned landing pricing specs with Dodo Billing (`25` Agency accounts, `VIBE20` monthly launch coupon, AI Closer under Pro/Agency + BYO self-host).
+  - **Security Head Audit #9 (`PASS`):** Resolved all `3 HIGH`, `5 MEDIUM`, and `5 LOW` findings (`UTC_TIME_FMT`, optimistic rollback/thread guards, Cmd-click shimmer guard, `draft_pending` dedupe, saved-URL webhook test guard, deterministic workspace ordering, mobile drawer a11y + iOS zoom-safe inputs, sanitized webhook error reasons, HTTPS port allowlist `443`/`8443`, CSRF check on sign-out, `reel.scheduled` audit log, `hasEmail` & search export filters).
+- **Next action:** Commit and push these changes to `AnkurFulzele21/inboxhog` (private), connect Cloudflare R2 to live-test 1 MP4 Reel upload + publish, deploy to a permanent HTTPS domain, test Dodo `test_mode` checkout, record your 45s demo GIF, and create a real Discord invite link before Phase 7.
+
+---
+
 ## 2026-12-23 · Phase 6 — Docker Self-Host Pack, Rate Limiting, Converting README & Audit #8 (`PASS`)
 - **What changed:**
   - **Docker Self-Hosting Pack:** Added `output: "standalone"` in `apps/web/next.config.ts`, multi-stage non-root `Dockerfile`, hardened `docker-compose.yml` (`127.0.0.1` default bind, `cap_drop: ALL`, `no-new-privileges`, `/api/health` probe), `.dockerignore`, and `railway.json`.

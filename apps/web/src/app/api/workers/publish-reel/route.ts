@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { decryptSecret, verifyQstashSignature } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl, publishQstashJob } from "@/lib/qstash";
-import { getPublicMediaUrl } from "@/lib/r2";
+import { deleteR2Object, getPublicMediaUrl } from "@/lib/r2";
 import { sendOperationalAlertEmail } from "@/lib/email";
 import {
   createInstagramReelContainer,
@@ -280,17 +280,54 @@ export async function POST(request: NextRequest) {
           error_message: null,
         })
         .eq("id", post.id);
-      return NextResponse.json({ ok: true, action: "already_published" });
+      const delRes = await deleteR2Object(post.media_object_key);
+      return NextResponse.json({
+        ok: true,
+        action: "already_published",
+        mediaDeleted: delRes.ok,
+      });
     }
 
     if (status.statusCode === "FINISHED") {
-      // Atomic publish guard using error_message sentinel? Better: transition only if external_media_id is null
-      // and status is publishing (never double-publish on concurrent poll workers).
-      const published = await publishInstagramContainer({
-        igAccountId: acctRes.data.external_account_id,
-        containerId,
-        accessToken,
-      });
+      // Atomic publish claim prevents concurrent QStash poll workers from calling
+      // Meta media_publish twice without requiring a new post_status enum value.
+      const publishClaim = await admin
+        .from("scheduled_posts")
+        .update({ error_message: "__publishing_meta__" })
+        .eq("id", post.id)
+        .eq("status", "publishing")
+        .is("external_media_id", null)
+        .is("error_message", null)
+        .select("id");
+
+      if (publishClaim.error) {
+        return NextResponse.json(
+          { error: "Failed to claim publish lock; retrying." },
+          { status: 500 }
+        );
+      }
+      if (!publishClaim.data || publishClaim.data.length === 0) {
+        return NextResponse.json({ ok: true, action: "publish_already_claimed" });
+      }
+
+      let published: { mediaId: string };
+      try {
+        published = await publishInstagramContainer({
+          igAccountId: acctRes.data.external_account_id,
+          containerId,
+          accessToken,
+        });
+      } catch (pubErr) {
+        if (pubErr instanceof MetaApiError && pubErr.isRetryable) {
+          await admin
+            .from("scheduled_posts")
+            .update({ error_message: null })
+            .eq("id", post.id)
+            .eq("status", "publishing")
+            .eq("error_message", "__publishing_meta__");
+        }
+        throw pubErr;
+      }
 
       const pubUpd = await admin
         .from("scheduled_posts")
@@ -300,7 +337,8 @@ export async function POST(request: NextRequest) {
           published_at: new Date().toISOString(),
           error_message: null,
         })
-        .eq("id", post.id);
+        .eq("id", post.id)
+        .is("external_media_id", null);
 
       if (pubUpd.error) {
         return NextResponse.json(
@@ -309,18 +347,24 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const delRes = await deleteR2Object(post.media_object_key);
+
       await admin.from("audit_logs").insert({
         workspace_id: post.workspace_id,
         action: "reel.published",
         resource_type: "scheduled_post",
         resource_id: post.id,
-        metadata: { external_media_id: published.mediaId },
+        metadata: {
+          external_media_id: published.mediaId,
+          media_deleted: delRes.ok,
+        },
       });
 
       return NextResponse.json({
         ok: true,
         action: "published",
         externalMediaId: published.mediaId,
+        mediaDeleted: delRes.ok,
       });
     }
 

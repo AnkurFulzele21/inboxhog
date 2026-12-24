@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Cpu, CreditCard, HelpCircle, Home, Layers } from "lucide-react";
+import { Code, CreditCard, GitCompareArrows, HelpCircle, Home } from "lucide-react";
 import { NavBar, type NavItem } from "@/components/ui/tubelight-navbar";
 import { InboxHogLogo } from "./InboxHogLogo";
 
 const NAV_ITEMS: NavItem[] = [
   { name: "Home", url: "#hero", icon: Home },
-  { name: "How it works", url: "#how-it-works", icon: Layers },
-  { name: "System", url: "#system", icon: Cpu },
-  { name: "Pricing", url: "#pricing", icon: CreditCard },
-  { name: "FAQ", url: "#faq", icon: HelpCircle },
+  { name: "Pricing", url: "/pricing", icon: CreditCard },
+  { name: "Compare", url: "/compare", icon: GitCompareArrows },
+  { name: "Help", url: "/help", icon: HelpCircle },
+  { name: "API", url: "/docs", icon: Code },
 ];
 
 /**
@@ -22,10 +22,12 @@ export function FloatingNav() {
   const [activeTab, setActiveTab] = useState("Home");
 
   useEffect(() => {
-    const sections = NAV_ITEMS.map((item) => ({
-      name: item.name,
-      el: document.querySelector<HTMLElement>(item.url),
-    })).filter((s): s is { name: string; el: HTMLElement } => Boolean(s.el));
+    const sections = NAV_ITEMS.filter((item) => item.url.startsWith("#"))
+      .map((item) => ({
+        name: item.name,
+        el: document.querySelector<HTMLElement>(item.url),
+      }))
+      .filter((s): s is { name: string; el: HTMLElement } => Boolean(s.el));
 
     if (!sections.length) return;
 
@@ -68,20 +70,18 @@ export function FloatingNav() {
 
         {/* Right: Actions (hidden on tiny mobile so pill stays crisp) */}
         <div className="pointer-events-auto hidden items-center justify-self-end gap-2.5 md:flex">
-          <a
-            href="https://github.com/inboxhog/inboxhog"
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            href="/login"
             className="inline-flex rounded-full border border-[#E4E7EC]/80 bg-white/82 px-4.5 py-2.5 text-[0.9375rem] font-medium text-[#0B0D12] shadow-[0_6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md transition-colors hover:bg-white"
           >
-            GitHub
-          </a>
-          <a
-            href="#pricing"
+            Sign in
+          </Link>
+          <Link
+            href="/login?mode=signup"
             className="inline-flex items-center justify-center rounded-full bg-[#1D4ED8] px-5 py-2.5 text-[0.9375rem] font-medium text-white shadow-[0_6px_20px_rgba(29,78,216,0.24)] transition-all duration-200 hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
           >
             Get started
-          </a>
+          </Link>
         </div>
       </div>
     </header>

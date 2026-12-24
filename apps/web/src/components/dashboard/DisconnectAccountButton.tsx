@@ -23,7 +23,7 @@ export function DisconnectAccountButton({
       <input type="hidden" name="accountId" value={accountId} />
       <button
         type="submit"
-        className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#CBD5E1] hover:border-red-400/50 hover:text-red-300"
+        className="rounded-lg border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-medium text-[#344054] hover:border-red-300 hover:bg-red-50 hover:text-red-700"
       >
         Disconnect
       </button>

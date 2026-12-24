@@ -1,5 +1,5 @@
 import type { NormalizedMetaEvent } from "./meta-webhook.js";
-import type { SafetyMode, TriggerType } from "./schemas.js";
+import type { SafetyMode, TargetScope, TriggerType } from "./schemas.js";
 
 export interface MatchablePlaybook {
   id: string;
@@ -9,6 +9,8 @@ export interface MatchablePlaybook {
   openingDmTemplate: string;
   safetyMode: SafetyMode;
   isActive: boolean;
+  targetScope?: TargetScope;
+  targetMediaId?: string | null;
 }
 
 function escapeRegExp(str: string): string {
@@ -39,6 +41,15 @@ function isPlaybookCompatible(
   if (!playbook.isActive) return false;
   switch (event.eventType) {
     case "comment":
+      if (playbook.targetScope === "next_post") {
+        // Pending next_post Playbooks do not match existing Reels until bound on publish.
+        return false;
+      }
+      if (playbook.targetScope === "specific_post") {
+        if (!playbook.targetMediaId || !event.mediaId || playbook.targetMediaId !== event.mediaId) {
+          return false;
+        }
+      }
       if (playbook.triggerType === "any_comment") return true;
       if (playbook.triggerType === "keyword") {
         return matchesKeyword(event.text, playbook.triggerKeywords);
@@ -83,6 +94,22 @@ export function matchPlaybook(
 
   // 2. Event-type priority matching
   if (event.eventType === "comment") {
+    const specificKeyword = active.find(
+      (p) =>
+        p.targetScope === "specific_post" &&
+        p.triggerType === "keyword" &&
+        isPlaybookCompatible(p, event)
+    );
+    if (specificKeyword) return specificKeyword;
+
+    const specificAny = active.find(
+      (p) =>
+        p.targetScope === "specific_post" &&
+        p.triggerType === "any_comment" &&
+        isPlaybookCompatible(p, event)
+    );
+    if (specificAny) return specificAny;
+
     const keywordMatch = active.find(
       (p) => p.triggerType === "keyword" && isPlaybookCompatible(p, event)
     );

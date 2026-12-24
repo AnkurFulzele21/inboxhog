@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
-import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { DashboardShell, type ShellAccount } from "@/components/dashboard/DashboardShell";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +17,38 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
+  let accounts: ShellAccount[] = [];
+  if (context) {
+    const supabase = await createSupabaseServerClient();
+    const fullRes = await supabase
+      .from("social_accounts")
+      .select("id, handle, is_active, is_pinned, is_hidden")
+      .eq("workspace_id", context.workspaceId)
+      .order("is_pinned", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (fullRes.error) {
+      const baseRes = await supabase
+        .from("social_accounts")
+        .select("id, handle, is_active")
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      accounts = (baseRes.data ?? []) as ShellAccount[];
+    } else {
+      accounts = ((fullRes.data ?? []) as Array<ShellAccount & { is_hidden?: boolean }>).filter(
+        (a) => !a.is_hidden
+      );
+    }
+  }
+
   return (
     <DashboardShell
       workspaceName={context?.workspaceName ?? "Pending Setup"}
       userEmail={context?.email ?? userEmail ?? "Signed in"}
       plan={context?.plan ?? "free"}
+      accounts={accounts}
       schemaMissing={schemaMissing}
     >
       {children}

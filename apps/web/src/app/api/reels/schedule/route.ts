@@ -5,6 +5,7 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl, publishQstashJob } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
+import { deleteR2Object } from "@/lib/r2";
 
 const ScheduleReelSchema = z.object({
   socialAccountId: z.string().uuid(),
@@ -199,4 +200,64 @@ export async function POST(request: NextRequest) {
       { status: 502 }
     );
   }
+}
+
+export async function DELETE(request: NextRequest) {
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
+    return NextResponse.json(
+      { error: "Cross-origin request denied." },
+      { status: 403 }
+    );
+  }
+
+  const { authenticated, context } = await getActiveWorkspaceContext();
+  if (!authenticated || !context) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const id = request.nextUrl.searchParams.get("id")?.trim() ?? "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return NextResponse.json({ error: "Invalid Reel ID." }, { status: 400 });
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const deleted = await supabase
+    .from("scheduled_posts")
+    .delete()
+    .eq("id", id)
+    .eq("workspace_id", context.workspaceId)
+    .in("status", ["scheduled", "draft", "failed"])
+    .select("id, media_object_key")
+    .maybeSingle();
+
+  if (deleted.error) {
+    return NextResponse.json(
+      { error: "Failed to cancel scheduled Reel." },
+      { status: 500 }
+    );
+  }
+  if (!deleted.data) {
+    return NextResponse.json(
+      { error: "Scheduled Reel not found or already publishing/published." },
+      { status: 404 }
+    );
+  }
+
+  let mediaDeleted = false;
+  if (deleted.data.media_object_key) {
+    const delRes = await deleteR2Object(deleted.data.media_object_key);
+    mediaDeleted = delRes.ok;
+  }
+
+  await supabase.from("audit_logs").insert({
+    workspace_id: context.workspaceId,
+    actor_user_id: context.userId,
+    action: "reel.cancelled",
+    resource_type: "scheduled_post",
+    resource_id: deleted.data.id,
+    metadata: { media_deleted: mediaDeleted },
+  });
+
+  return NextResponse.json({ ok: true, mediaDeleted });
 }

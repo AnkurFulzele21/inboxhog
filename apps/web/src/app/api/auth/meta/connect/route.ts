@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeMetaReturnTo } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { buildInstagramAuthorizeUrl, isUnifiedLoginMode } from "@/lib/meta";
@@ -9,20 +10,35 @@ import {
   signMetaOAuthStateCookie,
 } from "@/lib/meta-oauth-state";
 
+function buildErrorRedirect(
+  canonicalOrigin: string,
+  returnTo: string,
+  code: string
+): NextResponse {
+  const url = new URL(sanitizeMetaReturnTo(returnTo), canonicalOrigin);
+  url.searchParams.delete("meta_connected");
+  url.searchParams.set("meta_error", code);
+  return NextResponse.redirect(url);
+}
+
 export async function GET(request: NextRequest) {
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  const returnTo = sanitizeMetaReturnTo(
+    request.nextUrl.searchParams.get("returnTo")
+  );
   const { authenticated, context } = await getActiveWorkspaceContext();
 
   if (!authenticated || !context) {
     return NextResponse.redirect(
-      new URL("/login?next=/dashboard/settings", canonicalOrigin)
+      new URL(
+        `/login?next=${encodeURIComponent(returnTo)}`,
+        canonicalOrigin
+      )
     );
   }
 
   if (context.role !== "owner" && context.role !== "admin") {
-    return NextResponse.redirect(
-      new URL("/dashboard/settings?meta_error=forbidden", canonicalOrigin)
-    );
+    return buildErrorRedirect(canonicalOrigin, returnTo, "forbidden");
   }
 
   const appId = isUnifiedLoginMode()
@@ -32,9 +48,7 @@ export async function GET(request: NextRequest) {
       "";
   const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
   if (!appId || !/^[0-9a-f]{64}$/i.test(encryptionKey)) {
-    return NextResponse.redirect(
-      new URL("/dashboard/settings?meta_error=not_configured", canonicalOrigin)
-    );
+    return buildErrorRedirect(canonicalOrigin, returnTo, "not_configured");
   }
 
   const state = crypto
@@ -43,15 +57,30 @@ export async function GET(request: NextRequest) {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/g, "");
-  const cookieValue = signMetaOAuthStateCookie(
+  let safeReturnTo = returnTo;
+  let cookieValue = signMetaOAuthStateCookie(
     {
       state,
       userId: context.userId,
       workspaceId: context.workspaceId,
       iat: Date.now(),
+      returnTo: safeReturnTo,
     },
     encryptionKey
   );
+  if (Buffer.byteLength(cookieValue, "utf8") > 3800) {
+    safeReturnTo = "/dashboard/settings";
+    cookieValue = signMetaOAuthStateCookie(
+      {
+        state,
+        userId: context.userId,
+        workspaceId: context.workspaceId,
+        iat: Date.now(),
+        returnTo: safeReturnTo,
+      },
+      encryptionKey
+    );
+  }
 
   const redirectUri = `${canonicalOrigin}/api/auth/meta/callback`;
   const authorizeUrl = buildInstagramAuthorizeUrl({ state, redirectUri });

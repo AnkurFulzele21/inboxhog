@@ -170,6 +170,9 @@ export function isSafeOutboundWebhookUrl(rawUrl: string): boolean {
   }
 
   if (parsed.protocol !== "https:") return false;
+  if (parsed.port && parsed.port !== "443" && parsed.port !== "8443") {
+    return false;
+  }
   if (parsed.username || parsed.password) return false;
 
   const host = parsed.hostname

@@ -153,3 +153,47 @@ export function normalizeRequestedScopes(rawScope?: string | null): OAuthScope[]
 
   return Array.from(seen);
 }
+
+export const WORKSPACE_API_KEY_PREFIX = "ih_live_";
+const WORKSPACE_API_KEY_RE = /^ih_live_[0-9a-f]{48}$/;
+
+export function isWorkspaceApiKeyFormat(token: string): boolean {
+  return WORKSPACE_API_KEY_RE.test(token.trim());
+}
+
+const ALLOWED_META_RETURN_PATHS = new Set<string>([
+  "/dashboard/settings",
+  "/dashboard/onboarding",
+  "/oauth/authorize",
+]);
+
+/**
+ * Strictly sanitizes post-Meta-OAuth return paths so Meta redirects can only
+ * land on `/dashboard/settings`, `/dashboard/onboarding`, or `/oauth/authorize`
+ * on the same origin.
+ */
+export function sanitizeMetaReturnTo(raw: string | null | undefined): string {
+  const fallback = "/dashboard/settings";
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return fallback;
+  if (/[\x00-\x1f\x7f\\]/.test(trimmed)) return fallback;
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed, "https://inboxhog.local");
+  } catch {
+    return fallback;
+  }
+
+  if (parsed.origin !== "https://inboxhog.local") return fallback;
+  if (!ALLOWED_META_RETURN_PATHS.has(parsed.pathname)) return fallback;
+
+  parsed.searchParams.delete("meta_connected");
+  parsed.searchParams.delete("meta_error");
+  parsed.hash = "";
+
+  const result = `${parsed.pathname}${parsed.search}`;
+  return result.length <= 1500 ? result : fallback;
+}

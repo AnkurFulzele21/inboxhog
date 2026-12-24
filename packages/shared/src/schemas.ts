@@ -22,6 +22,13 @@ export const TriggerTypeSchema = z.enum([
 ]);
 export type TriggerType = z.infer<typeof TriggerTypeSchema>;
 
+export const TargetScopeSchema = z.enum([
+  "any_post",
+  "specific_post",
+  "next_post",
+]);
+export type TargetScope = z.infer<typeof TargetScopeSchema>;
+
 export const ApprovedLinkSchema = z.object({
   label: z.string().trim().min(1).max(80),
   url: z
@@ -53,6 +60,11 @@ export const PlaybookInputSchema = z
     aiCloserGoal: z.string().trim().min(5).max(1000),
     approvedLinks: z.array(ApprovedLinkSchema).max(10).default([]),
     safetyMode: SafetyModeSchema.default("draft_approve"),
+    folderId: z.string().uuid().nullable().optional(),
+    targetScope: TargetScopeSchema.default("any_post"),
+    targetMediaId: z.string().trim().max(120).nullable().optional(),
+    followGateEnabled: z.boolean().default(false),
+    followGateMessage: z.string().trim().max(500).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.triggerType === "keyword" && data.triggerKeywords.length === 0) {
@@ -60,6 +72,17 @@ export const PlaybookInputSchema = z
         code: z.ZodIssueCode.custom,
         path: ["triggerKeywords"],
         message: "At least one keyword is required when triggerType is 'keyword'.",
+      });
+    }
+    if (
+      data.targetScope === "specific_post" &&
+      !data.targetMediaId?.trim()
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetMediaId"],
+        message:
+          "Instagram Media ID is required when targeting a specific Reel or post.",
       });
     }
   });

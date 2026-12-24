@@ -5,10 +5,16 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UuidSchema = z.string().uuid();
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
+const BASE_CONV_SELECT =
+  "id, social_account_id, playbook_id, source_post_id, participant_external_id, participant_handle, participant_avatar_url, ai_paused, last_inbound_at, last_message_preview, unread_count, updated_at";
+const FULL_CONV_SELECT = `${BASE_CONV_SELECT}, is_favorite, is_completed, reminder_at, reminder_note`;
+
 export async function GET(request: NextRequest) {
   const { authenticated, context } = await getActiveWorkspaceContext();
   if (!authenticated || !context) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: NO_STORE });
   }
 
   const params = request.nextUrl.searchParams;
@@ -17,23 +23,20 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createSupabaseServerClient();
 
-  let convQuery = supabase
-    .from("conversations")
-    .select(
-      "id, social_account_id, playbook_id, source_post_id, participant_external_id, participant_handle, participant_avatar_url, ai_paused, last_inbound_at, last_message_preview, unread_count, updated_at"
-    )
-    .eq("workspace_id", context.workspaceId)
-    .order("updated_at", { ascending: false })
-    .limit(50);
+  const buildConvQuery = (cols: string) => {
+    let q = supabase
+      .from("conversations")
+      .select(cols)
+      .eq("workspace_id", context.workspaceId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (filter === "unread") q = q.gt("unread_count", 0);
+    else if (filter === "paused") q = q.eq("ai_paused", true);
+    return q;
+  };
 
-  if (filter === "unread") {
-    convQuery = convQuery.gt("unread_count", 0);
-  } else if (filter === "paused") {
-    convQuery = convQuery.eq("ai_paused", true);
-  }
-
-  const [convRes, draftsRes] = await Promise.all([
-    convQuery,
+  const [convFullRes, draftsRes] = await Promise.all([
+    buildConvQuery(FULL_CONV_SELECT),
     supabase
       .from("messages")
       .select("conversation_id")
@@ -41,11 +44,26 @@ export async function GET(request: NextRequest) {
       .eq("delivery_state", "draft_pending"),
   ]);
 
-  if (convRes.error) {
+  let rawConvs: Array<Record<string, unknown>> = [];
+  if (
+    convFullRes.error &&
+    (convFullRes.error.code === "42703" || convFullRes.error.code === "PGRST204")
+  ) {
+    const convBaseRes = await buildConvQuery(BASE_CONV_SELECT);
+    if (convBaseRes.error) {
+      return NextResponse.json(
+        { error: "Failed to load conversations." },
+        { status: 500, headers: NO_STORE }
+      );
+    }
+    rawConvs = (convBaseRes.data ?? []) as unknown as Array<Record<string, unknown>>;
+  } else if (convFullRes.error) {
     return NextResponse.json(
       { error: "Failed to load conversations." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE }
     );
+  } else {
+    rawConvs = (convFullRes.data ?? []) as unknown as Array<Record<string, unknown>>;
   }
 
   const draftCountsByConversation: Record<string, number> = {};
@@ -54,10 +72,10 @@ export async function GET(request: NextRequest) {
       (draftCountsByConversation[row.conversation_id] ?? 0) + 1;
   }
 
-  let conversations = convRes.data ?? [];
+  let conversations = rawConvs;
   if (filter === "drafts") {
     conversations = conversations.filter(
-      (c) => (draftCountsByConversation[c.id] ?? 0) > 0
+      (c) => (draftCountsByConversation[String(c.id)] ?? 0) > 0
     );
   }
 
@@ -78,7 +96,7 @@ export async function GET(request: NextRequest) {
     if (!UuidSchema.safeParse(conversationId).success) {
       return NextResponse.json(
         { error: "Invalid conversationId." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE }
       );
     }
 
@@ -95,7 +113,7 @@ export async function GET(request: NextRequest) {
     if (msgRes.error) {
       return NextResponse.json(
         { error: "Failed to load messages." },
-        { status: 500 }
+        { status: 500, headers: NO_STORE }
       );
     }
     messages = (msgRes.data ?? []).reverse().map((m) => ({
@@ -114,9 +132,12 @@ export async function GET(request: NextRequest) {
     }));
   }
 
-  return NextResponse.json({
-    conversations,
-    draftCountsByConversation,
-    messages,
-  });
+  return NextResponse.json(
+    {
+      conversations,
+      draftCountsByConversation,
+      messages,
+    },
+    { status: 200, headers: NO_STORE }
+  );
 }

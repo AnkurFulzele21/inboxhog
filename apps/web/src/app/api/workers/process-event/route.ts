@@ -28,8 +28,6 @@ import {
 } from "@/lib/meta";
 
 const MAX_WORKER_BYTES = 1_048_576;
-const DAY_MS = 24 * 60 * 60 * 1000;
-void DAY_MS;
 
 interface WorkerBody {
   webhookEventId?: string;
@@ -48,6 +46,17 @@ interface WebhookProgressPayload {
 interface FullPlaybookRow extends MatchablePlaybook {
   aiCloserGoal: string;
   approvedLinks: ApprovedLink[];
+  followGateEnabled?: boolean;
+  followGateMessage?: string | null;
+}
+
+function isMissingColumnError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  if (err.code === "42703" || err.code === "PGRST204") return true;
+  const lower = (err.message ?? "").toLowerCase();
+  return lower.includes("does not exist") && lower.includes("column");
 }
 
 function isValidNormalizedEvent(ev: unknown): ev is NormalizedMetaEvent {
@@ -518,24 +527,59 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const pbRes = await admin
+    let rawPlaybooks: Array<{
+      id: string;
+      trigger_type: FullPlaybookRow["triggerType"];
+      trigger_keywords: string[] | null;
+      public_reply_templates: string[] | null;
+      opening_dm_template: string;
+      ai_closer_goal: string | null;
+      approved_links: unknown;
+      safety_mode: FullPlaybookRow["safetyMode"];
+      is_active: boolean;
+      target_scope?: FullPlaybookRow["targetScope"];
+      target_media_id?: string | null;
+      follow_gate_enabled?: boolean;
+      follow_gate_message?: string | null;
+    }> = [];
+
+    const pbFullRes = await admin
       .from("playbooks")
       .select(
-        "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active"
+        "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, target_scope, target_media_id, follow_gate_enabled, follow_gate_message"
       )
       .eq("workspace_id", account.workspace_id)
       .eq("social_account_id", account.id)
       .eq("is_active", true)
       .order("created_at", { ascending: true });
 
-    if (pbRes.error) {
+    if (pbFullRes.error && isMissingColumnError(pbFullRes.error)) {
+      const pbBaseRes = await admin
+        .from("playbooks")
+        .select(
+          "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active"
+        )
+        .eq("workspace_id", account.workspace_id)
+        .eq("social_account_id", account.id)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true });
+      if (pbBaseRes.error) {
+        return NextResponse.json(
+          { error: "Failed to load playbooks." },
+          { status: 500 }
+        );
+      }
+      rawPlaybooks = pbBaseRes.data ?? [];
+    } else if (pbFullRes.error) {
       return NextResponse.json(
         { error: "Failed to load playbooks." },
         { status: 500 }
       );
+    } else {
+      rawPlaybooks = pbFullRes.data ?? [];
     }
 
-    const playbooks: FullPlaybookRow[] = (pbRes.data ?? []).map((p) => ({
+    const playbooks: FullPlaybookRow[] = rawPlaybooks.map((p) => ({
       id: p.id,
       triggerType: p.trigger_type,
       triggerKeywords: p.trigger_keywords ?? [],
@@ -547,6 +591,10 @@ export async function POST(request: NextRequest) {
         : [],
       safetyMode: p.safety_mode,
       isActive: p.is_active,
+      targetScope: p.target_scope ?? "any_post",
+      targetMediaId: p.target_media_id ?? null,
+      followGateEnabled: Boolean(p.follow_gate_enabled),
+      followGateMessage: p.follow_gate_message ?? null,
     }));
 
     const matched = matchPlaybook(
@@ -577,6 +625,40 @@ export async function POST(request: NextRequest) {
       is_ai_generated: false,
       is_echo: false,
     });
+
+    // Respect per-contact pause/unsubscribe state BEFORE mutating leads or firing webhooks
+    const normalizedContactHandle = conv.participantHandle
+      .replace(/^@+/, "")
+      .trim()
+      .toLowerCase();
+    if (normalizedContactHandle) {
+      const leadStateRes = await admin
+        .from("leads")
+        .select("automations_paused, status")
+        .eq("workspace_id", account.workspace_id)
+        .eq("ig_handle", normalizedContactHandle)
+        .maybeSingle();
+
+      if (leadStateRes.error && !isMissingColumnError(leadStateRes.error)) {
+        return NextResponse.json(
+          { error: "Failed to verify contact automation status." },
+          { status: 500 }
+        );
+      }
+
+      if (
+        !leadStateRes.error &&
+        leadStateRes.data &&
+        (leadStateRes.data.automations_paused === true ||
+          leadStateRes.data.status === "unsubscribed")
+      ) {
+        await markProcessed(admin, webhookEventId);
+        return NextResponse.json({
+          ok: true,
+          action: "contact_automations_paused",
+        });
+      }
+    }
 
     const fallbackEmail = extractEmailFallback(event.text);
     if (fallbackEmail) {

@@ -37,8 +37,9 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
 
   const membership = await supabase
     .from("workspace_members")
-    .select("workspace_id, role, workspaces(name)")
+    .select("workspace_id, role, workspaces(name, subscriptions(plan))")
     .eq("user_id", user.id)
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
 
@@ -63,17 +64,18 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
     };
   }
 
-  const sub = await supabase
-    .from("subscriptions")
-    .select("plan")
-    .eq("workspace_id", membership.data.workspace_id)
-    .maybeSingle();
-
+  type WorkspaceJoin = {
+    name?: string;
+    subscriptions?: { plan?: string } | Array<{ plan?: string }> | null;
+  };
   const rawWs = membership.data.workspaces as
-    | { name?: string }
-    | Array<{ name?: string }>
+    | WorkspaceJoin
+    | WorkspaceJoin[]
     | null;
-  const wsName = Array.isArray(rawWs) ? rawWs[0]?.name : rawWs?.name;
+  const wsObj = Array.isArray(rawWs) ? rawWs[0] : rawWs;
+  const wsName = wsObj?.name;
+  const rawSub = wsObj?.subscriptions;
+  const plan = Array.isArray(rawSub) ? rawSub[0]?.plan : rawSub?.plan;
 
   return {
     authenticated: true,
@@ -85,7 +87,7 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
       workspaceId: membership.data.workspace_id,
       workspaceName: wsName || "My Studio",
       role: membership.data.role,
-      plan: sub.data?.plan || "free",
+      plan: plan || "free",
     },
   };
 });

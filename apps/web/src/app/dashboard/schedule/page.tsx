@@ -4,69 +4,143 @@ import { getEnvReadiness } from "@/lib/env";
 import {
   SchedulePlaybookStudio,
   type StudioAccount,
+  type StudioFolder,
   type StudioPlaybook,
   type StudioPost,
+  type StudioTemplate,
 } from "@/components/dashboard/SchedulePlaybookStudio";
+import type { StudioSequence } from "@/components/dashboard/SequencesManagerTab";
 
-export default async function SchedulePage() {
+const BASE_PB_SELECT =
+  "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active";
+const FULL_PB_SELECT = `${BASE_PB_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+
+export default async function SchedulePage(props: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const params = await props.searchParams;
+  const rawTab = params.tab;
+  const initialTab =
+    rawTab === "calendar" || rawTab === "feed" || rawTab === "sequences"
+      ? rawTab
+      : "playbooks";
+
   const { context } = await getActiveWorkspaceContext();
   const env = getEnvReadiness();
 
   let accounts: StudioAccount[] = [];
   let playbooks: StudioPlaybook[] = [];
   let posts: StudioPost[] = [];
+  let folders: StudioFolder[] = [];
+  let sequences: StudioSequence[] = [];
+  let templates: StudioTemplate[] = [];
+  let migrationRequired = false;
 
   if (context) {
     const supabase = await createSupabaseServerClient();
-    const [acctRes, pbRes, postRes] = await Promise.all([
-      supabase
-        .from("social_accounts")
-        .select("id, handle, is_active")
-        .eq("workspace_id", context.workspaceId)
-        .eq("is_active", true)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("playbooks")
-        .select(
-          "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active"
-        )
-        .eq("workspace_id", context.workspaceId)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("scheduled_posts")
-        .select(
-          "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message"
-        )
-        .eq("workspace_id", context.workspaceId)
-        .order("scheduled_for", { ascending: false })
-        .limit(30),
-    ]);
+    const [acctRes, pbFullRes, postRes, folderRes, seqRes, tplRes] =
+      await Promise.all([
+        supabase
+          .from("social_accounts")
+          .select("id, handle, is_active")
+          .eq("workspace_id", context.workspaceId)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("playbooks")
+          .select(FULL_PB_SELECT)
+          .eq("workspace_id", context.workspaceId)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("scheduled_posts")
+          .select(
+            "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message"
+          )
+          .eq("workspace_id", context.workspaceId)
+          .order("scheduled_for", { ascending: false })
+          .limit(100),
+        supabase
+          .from("automation_folders")
+          .select("id, name, created_at")
+          .eq("workspace_id", context.workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("automation_sequences")
+          .select("id, social_account_id, name, is_active, steps, updated_at")
+          .eq("workspace_id", context.workspaceId)
+          .order("updated_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("user_templates")
+          .select("id, name, description, share_slug, created_at")
+          .eq("workspace_id", context.workspaceId)
+          .order("created_at", { ascending: false })
+          .limit(50),
+      ]);
 
     accounts = (acctRes.data ?? []) as StudioAccount[];
-    playbooks = (pbRes.data ?? []) as StudioPlaybook[];
     posts = (postRes.data ?? []) as StudioPost[];
+
+    if (
+      pbFullRes.error &&
+      (pbFullRes.error.code === "42703" || pbFullRes.error.code === "PGRST204")
+    ) {
+      migrationRequired = true;
+      const pbBaseRes = await supabase
+        .from("playbooks")
+        .select(BASE_PB_SELECT)
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false });
+      playbooks = (pbBaseRes.data ?? []) as StudioPlaybook[];
+    } else if (!pbFullRes.error) {
+      playbooks = (pbFullRes.data ?? []) as StudioPlaybook[];
+    }
+
+    if (
+      folderRes.error?.code === "42P01" ||
+      folderRes.error?.code === "PGRST205" ||
+      seqRes.error?.code === "42P01" ||
+      seqRes.error?.code === "PGRST205" ||
+      tplRes.error?.code === "42P01" ||
+      tplRes.error?.code === "PGRST205"
+    ) {
+      migrationRequired = true;
+    }
+
+    if (!folderRes.error && folderRes.data) {
+      folders = folderRes.data as StudioFolder[];
+    }
+    if (!seqRes.error && seqRes.data) {
+      sequences = seqRes.data as StudioSequence[];
+    }
+    if (!tplRes.error && tplRes.data) {
+      templates = tplRes.data as StudioTemplate[];
+    }
   }
 
   return (
-    <div>
-      <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#60A5FA]">
-        Phase 4 · Unified Reel Studio
-      </p>
-      <h1 className="font-display mt-2 text-3xl font-medium tracking-[-0.03em] text-white">
-        Schedule + Playbook
-      </h1>
-      <p className="mt-1.5 max-w-2xl text-sm text-[#94A3B8]">
-        Upload MP4 Reels straight to Cloudflare R2 and attach a simple 3-field Playbook — no flowchart canvas required.
-      </p>
-
-      <div className="mt-8">
-        <SchedulePlaybookStudio
-          initialAccounts={accounts}
-          initialPlaybooks={playbooks}
-          initialPosts={posts}
-          r2Ready={env.r2.ready}
-        />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="font-display text-[clamp(1.6rem,2.4vw,2rem)] font-semibold tracking-[-0.03em] text-[#0B0D12]">
+          Automations{" "}
+          <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+            studio
+          </span>
+        </h1>
       </div>
+
+      <SchedulePlaybookStudio
+        initialAccounts={accounts}
+        initialPlaybooks={playbooks}
+        initialPosts={posts}
+        initialFolders={folders}
+        initialSequences={sequences}
+        initialTemplates={templates}
+        migrationRequired={migrationRequired}
+        r2Ready={env.r2.ready}
+        initialTab={initialTab}
+      />
     </div>
   );
 }

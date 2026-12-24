@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { encryptSecret } from "@inboxhog/shared";
+import { encryptSecret, sanitizeMetaReturnTo } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
+import { logError, logWarn } from "@/lib/logger";
 import {
   exchangeCodeForLongLivedToken,
   fetchInstagramProfile,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/meta";
 import {
   META_OAUTH_COOKIE_NAME,
+  peekVerifiedMetaReturnTo,
   verifyMetaOAuthStateCookie,
 } from "@/lib/meta-oauth-state";
 
@@ -28,16 +30,21 @@ export async function GET(request: NextRequest) {
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   const secureCookie = canonicalOrigin.startsWith("https://");
 
+  const buildReturnRedirect = (
+    basePath: string,
+    key: "meta_connected" | "meta_error",
+    value: string
+  ) => {
+    const url = new URL(sanitizeMetaReturnTo(basePath), canonicalOrigin);
+    url.searchParams.delete("meta_connected");
+    url.searchParams.delete("meta_error");
+    url.searchParams.set(key, value);
+    return clearOAuthCookie(NextResponse.redirect(url), secureCookie);
+  };
+
+  let targetReturnTo = "/dashboard/settings";
   const redirectWithError = (code: string) =>
-    clearOAuthCookie(
-      NextResponse.redirect(
-        new URL(
-          `/dashboard/settings?meta_error=${encodeURIComponent(code)}`,
-          canonicalOrigin
-        )
-      ),
-      secureCookie
-    );
+    buildReturnRedirect(targetReturnTo, "meta_error", code);
 
   const { authenticated, context } = await getActiveWorkspaceContext();
   if (!authenticated || !context) {
@@ -46,6 +53,15 @@ export async function GET(request: NextRequest) {
       secureCookie
     );
   }
+
+  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+  const stateCookie = request.cookies.get(META_OAUTH_COOKIE_NAME)?.value;
+  targetReturnTo = peekVerifiedMetaReturnTo(
+    stateCookie,
+    context.userId,
+    context.workspaceId,
+    encryptionKey
+  );
 
   if (context.role !== "owner" && context.role !== "admin") {
     return redirectWithError("forbidden");
@@ -58,13 +74,11 @@ export async function GET(request: NextRequest) {
 
   const code = params.get("code")?.trim() ?? "";
   const stateParam = params.get("state")?.trim() ?? "";
-  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
 
   if (!code || !stateParam || !/^[0-9a-f]{64}$/i.test(encryptionKey)) {
     return redirectWithError("invalid_state");
   }
 
-  const stateCookie = request.cookies.get(META_OAUTH_COOKIE_NAME)?.value;
   const verifiedState = verifyMetaOAuthStateCookie(
     stateCookie,
     stateParam,
@@ -77,6 +91,7 @@ export async function GET(request: NextRequest) {
   ) {
     return redirectWithError("invalid_state");
   }
+  targetReturnTo = sanitizeMetaReturnTo(verifiedState.returnTo);
 
   try {
     const redirectUri = `${canonicalOrigin}/api/auth/meta/callback`;
@@ -159,11 +174,15 @@ export async function GET(request: NextRequest) {
         igAccountId: profile.externalAccountId,
         accessToken,
       });
-    } catch {
-      // Best-effort until webhooks are configured in Meta Console.
+    } catch (subErr) {
+      logWarn("meta.webhook_subscribe_failed", {
+        workspaceId: context.workspaceId,
+        accountId,
+        err: subErr,
+      });
     }
 
-    await admin.from("audit_logs").insert({
+    const auditRes = await admin.from("audit_logs").insert({
       workspace_id: context.workspaceId,
       actor_user_id: context.userId,
       action: "social_account.connected",
@@ -175,14 +194,20 @@ export async function GET(request: NextRequest) {
         token_expires_at: tokenExpiresAt,
       },
     });
+    if (auditRes.error) {
+      logWarn("meta.connect_audit_failed", {
+        workspaceId: context.workspaceId,
+        accountId,
+        message: auditRes.error.message,
+      });
+    }
 
-    return clearOAuthCookie(
-      NextResponse.redirect(
-        new URL("/dashboard/settings?meta_connected=1", canonicalOrigin)
-      ),
-      secureCookie
-    );
-  } catch {
+    return buildReturnRedirect(targetReturnTo, "meta_connected", "1");
+  } catch (err) {
+    logError("meta.oauth_exchange_failed", {
+      workspaceId: context.workspaceId,
+      err,
+    });
     return redirectWithError("exchange_failed");
   }
 }

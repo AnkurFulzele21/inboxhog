@@ -1,0 +1,88 @@
+import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  InboxHogAiClient,
+  type AiGoalItem,
+  type AiSkillsConfig,
+  type KnowledgeSourceRow,
+} from "@/components/dashboard/InboxHogAiClient";
+
+const DEFAULT_GOALS: AiGoalItem[] = [
+  {
+    id: "share-link",
+    title: "Share an approved link",
+    description: "Route interested commenters directly to your approved resource URL.",
+    enabled: true,
+  },
+  {
+    id: "grow-followers",
+    title: "Grow followers",
+    description: "Encourage new viewers to follow before sending exclusive assets.",
+    enabled: false,
+  },
+  {
+    id: "capture-leads",
+    title: "Capture emails & intent",
+    description: "Ask warm leads for their best email and sync straight to your CRM.",
+    enabled: true,
+  },
+];
+
+export default async function AiHubPage() {
+  const { context } = await getActiveWorkspaceContext();
+  let sources: KnowledgeSourceRow[] = [];
+  let skills: AiSkillsConfig = {
+    aiRepliesEnabled: true,
+    aiCommentsEnabled: false,
+    goals: DEFAULT_GOALS,
+  };
+  let migrationRequired = false;
+
+  if (context) {
+    const supabase = await createSupabaseServerClient();
+    const [srcRes, skillRes] = await Promise.all([
+      supabase
+        .from("ai_knowledge_sources")
+        .select("id, source_type, title, content, source_url, is_active, created_at")
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("ai_skills_config")
+        .select("ai_replies_enabled, ai_comments_enabled, goals")
+        .eq("workspace_id", context.workspaceId)
+        .maybeSingle(),
+    ]);
+
+    if (
+      srcRes.error?.code === "42P01" ||
+      srcRes.error?.code === "PGRST205" ||
+      skillRes.error?.code === "42P01" ||
+      skillRes.error?.code === "PGRST205"
+    ) {
+      migrationRequired = true;
+    }
+    if (!srcRes.error && srcRes.data) {
+      sources = srcRes.data as KnowledgeSourceRow[];
+    }
+    if (!skillRes.error && skillRes.data) {
+      skills = {
+        aiRepliesEnabled: skillRes.data.ai_replies_enabled ?? true,
+        aiCommentsEnabled: skillRes.data.ai_comments_enabled ?? false,
+        goals:
+          Array.isArray(skillRes.data.goals) && skillRes.data.goals.length > 0
+            ? (skillRes.data.goals as AiGoalItem[])
+            : DEFAULT_GOALS,
+      };
+    }
+  }
+
+  return (
+    <InboxHogAiClient
+      initialSources={sources}
+      initialSkills={skills}
+      migrationRequired={migrationRequired}
+      isAdmin={context?.role === "owner" || context?.role === "admin"}
+    />
+  );
+}

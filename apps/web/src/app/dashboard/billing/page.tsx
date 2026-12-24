@@ -31,29 +31,26 @@ export default async function BillingPage(props: {
   }
 
   return (
-    <div>
-      <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#60A5FA]">
-        Phase 4 · Dodo Payments (Merchant of Record)
-      </p>
-      <h1 className="font-display mt-2 text-3xl font-medium tracking-[-0.03em] text-white">
-        Billing
-      </h1>
-      <p className="mt-1.5 max-w-2xl text-sm text-[#94A3B8]">
-        Flat unlimited-contact plans with Dodo Payments handling global cards, India UPI, and GST/VAT automatically.
-      </p>
-
-      <div className="mt-8">
-        <BillingClient
-          plans={DODO_PLANS}
-          launchCoupon={DODO_LAUNCH_COUPON}
-          currentPlan={currentPlan}
-          currentStatus={currentStatus}
-          hasCustomer={hasCustomer}
-          isAdmin={context?.role === "owner" || context?.role === "admin"}
-          dodoReady={env.dodoPayments.ready}
-          checkoutSuccess={params.checkout === "success"}
-        />
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0B0D12]">
+          Billing
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-[#525866]">
+          Flat unlimited-contact plans via Dodo Payments (global cards, India UPI, GST/VAT handled automatically).
+        </p>
       </div>
+
+      <BillingClient
+        plans={DODO_PLANS}
+        launchCoupon={DODO_LAUNCH_COUPON}
+        currentPlan={currentPlan}
+        currentStatus={currentStatus}
+        hasCustomer={hasCustomer}
+        isAdmin={context?.role === "owner" || context?.role === "admin"}
+        dodoReady={env.dodoPayments.ready}
+        checkoutSuccess={params.checkout === "success"}
+      />
     </div>
   );
 }

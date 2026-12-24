@@ -1,6 +1,7 @@
 import {
   buildWorkspaceMediaKey,
   createR2PresignedPutUrl,
+  createR2SignedDeleteRequest,
   isAllowedMediaMimeType,
   MAX_MEDIA_BYTES,
   type AllowedMediaMimeType,
@@ -14,20 +15,29 @@ export interface R2Config {
   publicUrl: string;
 }
 
-export function getR2Config(): R2Config | null {
+interface R2S3Config {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucketName: string;
+}
+
+function getR2S3Config(): R2S3Config | null {
   const accountId = process.env.R2_ACCOUNT_ID?.trim() ?? "";
   const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim() ?? "";
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim() ?? "";
   const bucketName = process.env.R2_BUCKET_NAME?.trim() ?? "";
-  const publicUrl = process.env.R2_PUBLIC_URL?.trim().replace(/\/+$/, "") ?? "";
 
-  if (
-    !accountId ||
-    !accessKeyId ||
-    !secretAccessKey ||
-    !bucketName ||
-    !publicUrl
-  ) {
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
+    return null;
+  }
+  return { accountId, accessKeyId, secretAccessKey, bucketName };
+}
+
+export function getR2Config(): R2Config | null {
+  const s3 = getR2S3Config();
+  const publicUrl = process.env.R2_PUBLIC_URL?.trim().replace(/\/+$/, "") ?? "";
+  if (!s3 || !publicUrl) {
     return null;
   }
 
@@ -38,7 +48,7 @@ export function getR2Config(): R2Config | null {
     return null;
   }
 
-  return { accountId, accessKeyId, secretAccessKey, bucketName, publicUrl };
+  return { ...s3, publicUrl };
 }
 
 export function getPublicMediaUrl(objectKey: string): string | null {
@@ -123,4 +133,49 @@ export function presignWorkspaceUpload(params: {
     contentType: params.mimeType,
     expiresInSeconds,
   };
+}
+
+/**
+ * Best-effort signed R2 object deletion. Treats 200, 204, and 404 as success.
+ * Never throws so publish workers remain resilient (35-day R2 lifecycle rule is the backstop).
+ */
+export async function deleteR2Object(objectKey: string): Promise<{
+  ok: boolean;
+  status?: number;
+  skipped?: boolean;
+  error?: string;
+}> {
+  const cfg = getR2S3Config();
+  if (!cfg) {
+    return { ok: false, skipped: true, error: "R2 not configured." };
+  }
+
+  try {
+    const { url, headers } = createR2SignedDeleteRequest({
+      accountId: cfg.accountId,
+      accessKeyId: cfg.accessKeyId,
+      secretAccessKey: cfg.secretAccessKey,
+      bucket: cfg.bucketName,
+      objectKey,
+    });
+
+    const fetchHeaders = { ...headers };
+    delete fetchHeaders.Host;
+
+    const res = await fetch(url, {
+      method: "DELETE",
+      headers: fetchHeaders,
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (res.status === 200 || res.status === 204 || res.status === 404) {
+      return { ok: true, status: res.status };
+    }
+    return { ok: false, status: res.status, error: `R2 DELETE returned ${res.status}.` };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "R2 DELETE failed.",
+    };
+  }
 }
