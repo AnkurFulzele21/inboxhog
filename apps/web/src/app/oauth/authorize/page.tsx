@@ -13,12 +13,12 @@ import { OAuthConsentForm } from "@/components/oauth/OAuthConsentForm";
 
 const META_ERROR_MESSAGES: Record<string, string> = {
   forbidden: "Only workspace owners and admins can connect Instagram accounts.",
-  not_configured: "Meta Instagram app credentials or encryption key are not configured yet.",
+  not_configured: "Instagram connection is temporarily unavailable. Please try again shortly.",
   oauth_denied: "Instagram login was cancelled or denied before completion.",
-  invalid_state: "Your Instagram login session expired or failed CSRF verification. Please try again.",
+  invalid_state: "Your Instagram login session expired. Please try again.",
   account_linked_elsewhere: "That Instagram account is already connected to another InboxHog workspace.",
-  save_failed: "Instagram login succeeded, but saving the encrypted token failed. Please retry.",
-  exchange_failed: "Could not complete the Meta token exchange. Verify Redirect URI and Instagram Tester status.",
+  save_failed: "Instagram login succeeded, but saving your connection failed. Please retry.",
+  exchange_failed: "Could not complete Instagram sign-in. Please try again.",
 };
 
 export default async function OAuthAuthorizePage(props: {
@@ -46,6 +46,7 @@ export default async function OAuthAuthorizePage(props: {
     "state",
     "code_challenge",
     "code_challenge_method",
+    "resource",
   ] as const;
   const qs = new URLSearchParams();
   for (const k of ALLOWED_OAUTH_PARAMS) {
@@ -134,7 +135,7 @@ export default async function OAuthAuthorizePage(props: {
 
   const SHORT_SCOPE_SUMMARY: Record<string, string> = {
     "reels:write": "upload & schedule Reels",
-    "playbooks:write": "manage playbooks",
+    "playbooks:write": "manage automations",
     "inbox:read": "read DM threads",
     "inbox:write": "approve drafts & send DMs",
     "leads:read": "read leads",

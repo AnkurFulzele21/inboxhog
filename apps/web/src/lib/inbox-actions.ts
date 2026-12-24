@@ -123,14 +123,25 @@ export async function listPlaybooksForWorkspace(
   const { data, error } = await admin
     .from("playbooks")
     .select(
-      "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, created_at"
+      "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, flow_config, created_at"
     )
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(50);
 
   if (error) {
-    throw new Error("Failed to load playbooks.");
+    const fallback = await admin
+      .from("playbooks")
+      .select(
+        "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, created_at"
+      )
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (fallback.error) {
+      throw new Error("Failed to load playbooks.");
+    }
+    return fallback.data ?? [];
   }
   return data ?? [];
 }

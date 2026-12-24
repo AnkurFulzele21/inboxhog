@@ -26,12 +26,19 @@ import {
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, X-API-Key, Content-Type, Mcp-Session-Id",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "Authorization, X-API-Key, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version",
   "Access-Control-Expose-Headers":
     "WWW-Authenticate, Mcp-Session-Id, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After",
   "Cache-Control": "no-store",
 };
+
+const SUPPORTED_PROTOCOL_VERSIONS = [
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+] as const;
 
 const TOOL_SCOPES: Record<string, readonly OAuthScope[]> = {
   list_playbooks: ["playbooks:write", "inbox:read"],
@@ -149,7 +156,7 @@ const MCP_TOOLS = [
   {
     name: "presign_media_upload",
     description:
-      "Request a short-lived signed PUT URL to upload a vertical MP4 Reel to Cloudflare R2 before calling schedule_instagram_reel.",
+      "Request a short-lived signed PUT URL to upload a vertical MP4 Reel before calling schedule_instagram_reel.",
     inputSchema: {
       type: "object",
       properties: {
@@ -256,6 +263,10 @@ function rpcError(
 }
 
 export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function DELETE() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
@@ -459,16 +470,25 @@ export async function POST(request: NextRequest) {
 
   // Native InboxHog Cloud MCP handling
   if (rpc.method === "initialize") {
+    const requestedVersion =
+      typeof rpc.params?.protocolVersion === "string"
+        ? rpc.params.protocolVersion.trim()
+        : "";
+    const negotiatedVersion = (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(
+      requestedVersion
+    )
+      ? requestedVersion
+      : "2025-03-26";
     return withQuota(
       rpcResult(rpc.id, {
-        protocolVersion: "2025-03-26",
+        protocolVersion: negotiatedVersion,
         capabilities: { tools: {} },
         serverInfo: { name: "inboxhog", version: "0.2.0" },
       })
     );
   }
 
-  if (rpc.method === "notifications/initialized") {
+  if (rpc.method.startsWith("notifications/")) {
     return withQuota(new NextResponse(null, { status: 202, headers: CORS_HEADERS }));
   }
 

@@ -1,18 +1,45 @@
 {
   "name": "inboxhog",
   "version": "0.2.0",
-  "description": "Agent-first CLI for InboxHog — schedule Instagram Reels, manage AI DM playbooks, and export captured leads.",
+  "description": "Agent-first CLI for InboxHog — schedule Instagram Reels, manage AI DM automations, and export captured leads.",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "homepage": "https://inboxhog.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnkurFulzele21/inboxhog.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/AnkurFulzele21/inboxhog/issues"
+  },
+  "keywords": [
+    "inboxhog",
+    "instagram",
+    "mcp",
+    "ai-agent",
+    "cli",
+    "dm-automation",
+    "reels",
+    "manychat-alternative"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "inboxhog": "./dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "build": "tsc && chmod +x dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

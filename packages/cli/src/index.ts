@@ -45,19 +45,37 @@ const COMMANDS: readonly CommandDef[] = [
     status: "ready",
   },
   {
+    name: "whoami",
+    usage: "inboxhog whoami [--json]",
+    summary: "Show current connected workspace URL, scopes, and token expiration (never prints tokens).",
+    status: "ready",
+  },
+  {
+    name: "logout",
+    usage: "inboxhog logout [--json]",
+    summary: "Remove local credentials from ~/.inboxhog/credentials.json.",
+    status: "ready",
+  },
+  {
     name: "reels:schedule",
     usage:
       'inboxhog reels:schedule --video <path.mp4> --caption "<text>" --at <ISO8601> [--playbook <id>] [--json]',
     summary:
-      "Upload an MP4 Reel to Cloudflare R2 and schedule publishing with an optional Playbook.",
+      "Upload an MP4 Reel and schedule publishing with an optional Automation.",
+    status: "ready",
+  },
+  {
+    name: "playbooks:list",
+    usage: "inboxhog playbooks:list [--json]  (alias: automations:list)",
+    summary: "List all Instagram Comment-to-DM & AI Closer automations in your workspace.",
     status: "ready",
   },
   {
     name: "playbooks:create",
     usage:
-      'inboxhog playbooks:create --keyword <WORD> --offer <url> [--name "<name>"] [--mode draft_approve|auto_send] [--json]',
+      'inboxhog playbooks:create --keyword <WORD> --offer <url> [--name "<name>"] [--mode draft_approve|auto_send] [--json]  (alias: automations:create)',
     summary:
-      "Create a 3-field Comment-to-DM & AI Closer playbook without flowchart boilerplate.",
+      "Create a 3-field Comment-to-DM & AI Closer automation without flowchart boilerplate.",
     status: "ready",
   },
   {
@@ -494,7 +512,7 @@ async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> 
     signal: AbortSignal.timeout(120_000),
   });
   if (!putRes.ok) {
-    throw new Error(`R2 upload failed (HTTP ${putRes.status}).`);
+    throw new Error(`Video upload failed (HTTP ${putRes.status}).`);
   }
 
   const schedRes = await apiRequest("/api/v1/reels/schedule", {
@@ -518,6 +536,81 @@ async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> 
     asJson,
     `Scheduled Reel successfully for ${at}.`
   );
+}
+
+async function runWhoami(asJson: boolean): Promise<void> {
+  const creds = loadCredentials();
+  if (!creds) {
+    printOutput(
+      { ok: true, authenticated: false, credentialsPath: CREDENTIALS_PATH },
+      asJson,
+      'Not signed in. Run "npx inboxhog login" to connect your workspace.'
+    );
+    return;
+  }
+  const expired = creds.expiresAt > 0 && creds.expiresAt <= Date.now();
+  const payload = {
+    ok: true,
+    authenticated: true,
+    instanceUrl: creds.instanceUrl,
+    credentialsPath: CREDENTIALS_PATH,
+    scopes: creds.scope.split(/\s+/).filter(Boolean),
+    expiresAt: creds.expiresAt > 0 ? new Date(creds.expiresAt).toISOString() : null,
+    expired,
+    hasRefreshToken: Boolean(creds.refreshToken),
+  };
+  const summary = [
+    `Connected to: ${payload.instanceUrl}`,
+    `Credentials:  ${payload.credentialsPath}`,
+    `Scopes:       ${payload.scopes.join(", ") || "(default)"}`,
+    `Token expiry: ${payload.expiresAt ?? "unknown"}${expired ? " (expired — will auto-refresh)" : ""}`,
+  ].join("\n");
+  printOutput(payload, asJson, summary);
+}
+
+async function runLogout(asJson: boolean): Promise<void> {
+  const existed = fs.existsSync(CREDENTIALS_PATH);
+  if (existed) {
+    fs.rmSync(CREDENTIALS_PATH, { force: true });
+  }
+  printOutput(
+    { ok: true, removed: existed, credentialsPath: CREDENTIALS_PATH },
+    asJson,
+    existed
+      ? `Signed out. Removed ${CREDENTIALS_PATH}.`
+      : "Already signed out (no local credentials found)."
+  );
+}
+
+async function runPlaybooksList(asJson: boolean): Promise<void> {
+  const res = await apiRequest("/api/v1/playbooks");
+  const json = safeJsonParse<{
+    playbooks?: Array<{
+      id: string;
+      name: string;
+      trigger_type: string;
+      trigger_keywords?: string[];
+      safety_mode: string;
+      is_active: boolean;
+    }>;
+    error?: string;
+  }>(res.text);
+  if (!res.ok || !json) {
+    throw new Error(
+      json?.error || `Automations fetch failed (${res.status}): ${res.text.slice(0, 180)}`
+    );
+  }
+  const list = json.playbooks ?? [];
+  const summary =
+    list.length === 0
+      ? "No automations found in this workspace."
+      : list
+          .map(
+            (pb) =>
+              `- ${pb.name} (${pb.id}) | ${pb.is_active ? "live" : "paused"} | ${pb.safety_mode} | ${pb.trigger_keywords?.join(", ") || pb.trigger_type}`
+          )
+          .join("\n");
+  printOutput({ ok: true, count: list.length, playbooks: list }, asJson, summary);
 }
 
 async function runPlaybooksCreate(args: string[], asJson: boolean): Promise<void> {
@@ -702,7 +795,13 @@ async function main(): Promise<void> {
     return;
   }
 
-  const matched = COMMANDS.find((cmd) => cmd.name === commandName);
+  const COMMAND_ALIASES: Record<string, string> = {
+    "automations:list": "playbooks:list",
+    "automations:create": "playbooks:create",
+  };
+  const resolvedName = COMMAND_ALIASES[commandName] ?? commandName;
+
+  const matched = COMMANDS.find((cmd) => cmd.name === resolvedName);
   if (!matched) {
     const errPayload = {
       ok: false,
@@ -729,8 +828,17 @@ async function main(): Promise<void> {
       case "login":
         await runLogin(args, asJson);
         break;
+      case "whoami":
+        await runWhoami(asJson);
+        break;
+      case "logout":
+        await runLogout(asJson);
+        break;
       case "reels:schedule":
         await runReelsSchedule(args, asJson);
+        break;
+      case "playbooks:list":
+        await runPlaybooksList(asJson);
         break;
       case "playbooks:create":
         await runPlaybooksCreate(args, asJson);

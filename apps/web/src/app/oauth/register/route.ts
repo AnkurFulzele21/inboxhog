@@ -7,7 +7,12 @@ import { readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const RegisterSchema = z.object({
-  client_name: z.string().trim().min(1).max(100).default("MCP Agent Client"),
+  client_name: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : "MCP Agent Client")),
   redirect_uris: z.array(z.string().trim().url().max(400)).min(1).max(10),
   token_endpoint_auth_method: z.literal("none").optional().default("none"),
 });
@@ -86,6 +91,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json(
     {
       client_id: clientId,
+      client_id_issued_at: Math.floor(Date.now() / 1000),
       client_name: parsed.data.client_name,
       redirect_uris: parsed.data.redirect_uris,
       token_endpoint_auth_method: "none",

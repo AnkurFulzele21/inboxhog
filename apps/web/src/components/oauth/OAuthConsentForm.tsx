@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const SCOPE_LABELS: Record<string, string> = {
   "reels:write": "Upload & schedule Instagram Reels",
-  "playbooks:write": "Create & update Playbooks",
+  "playbooks:write": "Create & update Automations",
   "inbox:read": "Read DM threads & pending drafts",
   "inbox:write": "Approve drafts & send replies",
   "leads:read": "List & export captured leads",
