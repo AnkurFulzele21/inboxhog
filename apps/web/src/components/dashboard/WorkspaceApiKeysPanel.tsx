@@ -8,6 +8,7 @@ import {
   Key,
   Trash,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
 
@@ -137,7 +138,13 @@ export function WorkspaceApiKeysPanel({
   };
 
   const handleRevoke = async (item: WorkspaceApiKeyItem) => {
-    if (!window.confirm(`Revoke API key "${item.name}"? Any n8n/Zapier workflows using it will stop working immediately.`)) {
+    const confirmed = await confirmAction({
+      title: `Revoke "${item.name}"?`,
+      description:
+        "Any n8n, Zapier, or Make workflows using this key will stop working immediately.",
+      confirmLabel: "Revoke key",
+    });
+    if (!confirmed) {
       return;
     }
     setError(null);

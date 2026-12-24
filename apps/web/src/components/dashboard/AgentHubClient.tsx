@@ -14,6 +14,7 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -206,7 +207,13 @@ export function AgentHubClient({
   };
 
   const handleRevokeKey = async (item: AgentHubApiKey) => {
-    if (!window.confirm(`Revoke "${item.name}"? Workflows using this key will stop immediately.`)) {
+    const confirmed = await confirmAction({
+      title: `Revoke "${item.name}"?`,
+      description:
+        "Any n8n, Zapier, Make, or API workflow using this key will stop immediately.",
+      confirmLabel: "Revoke key",
+    });
+    if (!confirmed) {
       return;
     }
     setBusyId(item.id);
@@ -247,7 +254,13 @@ export function AgentHubClient({
   };
 
   const handleRemoveProxy = async (proxy: AgentHubProxy) => {
-    if (!window.confirm(`Remove self-hosted proxy "${proxy.label}"?`)) return;
+    const confirmed = await confirmAction({
+      title: `Remove "${proxy.label}"?`,
+      description:
+        "Connected AI clients routed through this self-hosted instance will be disconnected.",
+      confirmLabel: "Remove proxy",
+    });
+    if (!confirmed) return;
     setBusyId(proxy.id);
     setError(null);
     setProxies((prev) => prev.filter((p) => p.id !== proxy.id));

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Trash } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -146,7 +147,12 @@ export function SequencesManagerTab({
   };
 
   const handleDelete = async (seq: StudioSequence) => {
-    if (!window.confirm(`Delete "${seq.name}"?`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete "${seq.name}"?`,
+      description: "This permanently removes the saved follow-up sequence.",
+      confirmLabel: "Delete sequence",
+    });
+    if (!confirmed) return;
     setSequences((prev) => {
       const next = prev.filter((s) => s.id !== seq.id);
       onCountChange?.(next.length);

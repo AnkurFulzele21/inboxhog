@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Trash, CheckCircle } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { StatusNotice } from "@/components/ui/status-notice";
 
 export interface AgentTokenItem {
@@ -75,7 +76,13 @@ export function AgentConnectionsPanel({
   };
 
   const handleRemoveProxy = async (proxy: AgentProxyItem) => {
-    if (!window.confirm(`Remove self-hosted proxy "${proxy.label}"?`)) return;
+    const confirmed = await confirmAction({
+      title: `Remove "${proxy.label}"?`,
+      description:
+        "Connected AI clients routed through this self-hosted instance will be disconnected.",
+      confirmLabel: "Remove proxy",
+    });
+    if (!confirmed) return;
     setError(null);
     setNotice(null);
     setBusyId(proxy.id);

@@ -11,6 +11,7 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -146,7 +147,14 @@ export function InboxHogAiClient({
   };
 
   const handleDeleteSource = async (src: KnowledgeSourceRow) => {
-    if (!isAdmin || !window.confirm(`Remove "${src.title}"?`)) return;
+    if (!isAdmin) return;
+    const confirmed = await confirmAction({
+      title: `Remove "${src.title}"?`,
+      description:
+        "InboxHog AI will stop using this source when drafting replies.",
+      confirmLabel: "Remove source",
+    });
+    if (!confirmed) return;
     const prev = sources;
     setSources((list) => list.filter((s) => s.id !== src.id));
     try {

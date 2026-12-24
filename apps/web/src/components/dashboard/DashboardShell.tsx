@@ -25,6 +25,7 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { Sidebar, SidebarBody, SidebarLink, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import {
@@ -617,6 +618,7 @@ export function DashboardShell({
         onClose={() => setActivityOpen(false)}
       />
       <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />
+      <ConfirmDialogHost />
     </div>
   );
 }

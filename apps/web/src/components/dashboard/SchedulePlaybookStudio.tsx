@@ -13,6 +13,7 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -244,7 +245,13 @@ export function SchedulePlaybookStudio({
   };
 
   const handleDeletePlaybook = async (pb: StudioPlaybook) => {
-    if (!window.confirm(`Delete "${pb.name}"?`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete "${pb.name}"?`,
+      description:
+        "This permanently removes the automation and stops future keyword replies.",
+      confirmLabel: "Delete automation",
+    });
+    if (!confirmed) return;
     const prev = playbooks;
     setPlaybooks((list) => list.filter((p) => p.id !== pb.id));
     try {
@@ -287,7 +294,13 @@ export function SchedulePlaybookStudio({
   };
 
   const handleDeleteFolder = async (folder: StudioFolder) => {
-    if (!window.confirm(`Delete folder "${folder.name}"?`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete folder "${folder.name}"?`,
+      description:
+        "Automations inside this folder will stay active and move to Unfiled.",
+      confirmLabel: "Delete folder",
+    });
+    if (!confirmed) return;
     const prev = folders;
     setFolders((f) => f.filter((item) => item.id !== folder.id));
     if (folderFilter === folder.id) setFolderFilter("all");
@@ -338,7 +351,13 @@ export function SchedulePlaybookStudio({
   };
 
   const handleDeletePost = async (post: StudioPost): Promise<boolean> => {
-    if (!window.confirm(`Delete "${post.caption || "Untitled Reel"}"?`)) return false;
+    const confirmed = await confirmAction({
+      title: `Delete "${post.caption || "Untitled Reel"}"?`,
+      description:
+        "This removes the Reel from your schedule and cleans up pending media.",
+      confirmLabel: "Delete Reel",
+    });
+    if (!confirmed) return false;
     setError(null);
     try {
       const res = await fetch(

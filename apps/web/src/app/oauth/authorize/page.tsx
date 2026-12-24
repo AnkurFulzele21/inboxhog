@@ -169,10 +169,10 @@ export default async function OAuthAuthorizePage(props: {
             <p className="mt-4 text-[16px] leading-[1.6] text-[#475467]">
               {validationError}
             </p>
-            <div className="mt-7 flex flex-col gap-3">
+            <div className="mt-7 flex flex-col gap-3.5">
               <Link
                 href="/dashboard/agents"
-                className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.24)] transition-colors hover:bg-[#1E40AF]"
+                className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF]"
               >
                 Back to Agent Connect
               </Link>

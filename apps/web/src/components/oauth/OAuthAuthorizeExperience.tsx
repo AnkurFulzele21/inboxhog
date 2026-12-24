@@ -133,6 +133,12 @@ export function OAuthAuthorizeExperience({
     !skippedInstagram &&
     canManageProxies;
 
+  const compactClientName =
+    clientName.replace(/\s*\([^)]*\)\s*$/, "").trim() || clientName;
+  const activeWorkspaceLabel =
+    target === "self_hosted"
+      ? proxyLabel.trim() || "your self-hosted instance"
+      : workspaceName;
   const destinationLabel = formatDestinationHost(redirectUri);
   const isCliClient = /cli/i.test(clientName) || /cli/i.test(clientId);
   const ClientIcon = isCliClient ? TerminalWindow : Robot;
@@ -187,11 +193,14 @@ export function OAuthAuthorizeExperience({
     }
   };
 
-  const stepBadgeLabel = needsInstagramStep
-    ? "Step 1 of 2"
-    : metaConnected
-      ? "Step 2 of 2"
-      : workspaceName;
+  const stepBadgeLabel =
+    target === "self_hosted"
+      ? "Self-hosted"
+      : needsInstagramStep
+        ? "Step 1 of 2"
+        : metaConnected
+          ? "Step 2 of 2"
+          : workspaceName;
 
   const selfHostedIncomplete =
     target === "self_hosted" &&
@@ -272,10 +281,10 @@ export function OAuthAuthorizeExperience({
                 <StatusNotice tone="error" message={metaError} />
               ) : null}
 
-              <div className="space-y-3">
+              <div className="flex flex-col gap-3.5">
                 <a
                   href={connectMetaHref}
-                  className="inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.24)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99]"
+                  className="inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99]"
                 >
                   <InstagramLogo className="h-5 w-5" weight="fill" />
                   <span>Continue with Instagram</span>
@@ -323,11 +332,11 @@ export function OAuthAuthorizeExperience({
                 </h1>
                 <p className="mt-4 text-[16px] leading-[1.6] text-[#475467]">
                   <strong className="font-semibold text-[#0B0D12]">
-                    {clientName}
+                    {compactClientName}
                   </strong>{" "}
                   will be able to {scopeSummaryText} for{" "}
                   <strong className="font-semibold text-[#0B0D12]">
-                    {workspaceName}
+                    {activeWorkspaceLabel}
                   </strong>
                   . You can revoke access anytime.
                 </p>
@@ -364,11 +373,11 @@ export function OAuthAuthorizeExperience({
                           className="h-4 w-4 text-[#1D4ED8]"
                           weight="fill"
                         />
-                        <span>@{acct.handle.replace(/^@+/, "")}</span>
                         <span
                           aria-hidden="true"
                           className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]"
                         />
+                        <span>@{acct.handle.replace(/^@+/, "")}</span>
                       </span>
                     ))}
                     {canManageProxies ? (
@@ -413,13 +422,13 @@ export function OAuthAuthorizeExperience({
                 </div>
               ) : null}
 
-              <div className="space-y-3 pt-1">
+              <div className="flex flex-col gap-3.5 pt-1">
                 <button
                   type="submit"
                   disabled={submitting || selfHostedIncomplete}
-                  className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.24)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {submitting ? "Authorizing…" : `Allow ${clientName}`}
+                  {submitting ? "Authorizing…" : `Allow ${compactClientName}`}
                 </button>
 
                 <button
@@ -476,7 +485,7 @@ export function OAuthAuthorizeExperience({
                       }
                       className="overflow-hidden"
                     >
-                      <div className="mt-3 space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-[0_12px_32px_rgba(11,13,18,0.06)]">
+                      <div className="mb-4 mt-3 space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-[0_12px_32px_rgba(11,13,18,0.06)]">
                         {/* Plain-English Permissions */}
                         <div>
                           <p className="text-[13px] font-semibold text-[#0B0D12]">
@@ -687,12 +696,12 @@ export function OAuthAuthorizeExperience({
             {/* 3-node connection bridge */}
             <div className="flex items-center justify-between gap-2 pb-6">
               {/* Client node */}
-              <div className="flex w-[116px] flex-col items-center gap-2 text-center">
+              <div className="flex w-[124px] flex-col items-center gap-2 text-center">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E4E7EC] bg-[#F5F6F8] text-[#0B0D12]">
                   <ClientIcon className="h-5 w-5" weight="duotone" />
                 </div>
                 <span className="w-full truncate text-[12.5px] font-semibold text-[#0B0D12]">
-                  {clientName}
+                  {compactClientName}
                 </span>
               </div>
 
@@ -716,39 +725,60 @@ export function OAuthAuthorizeExperience({
                 <span
                   className={cn(
                     "h-px flex-1 border-t border-dashed",
-                    primaryHandle ? "border-[#93C5FD]" : "border-[#D0D5DD]"
+                    target === "self_hosted" || primaryHandle
+                      ? "border-[#93C5FD]"
+                      : "border-[#D0D5DD]"
                   )}
                 />
               </div>
 
-              {/* Instagram node */}
-              <div className="flex w-[116px] flex-col items-center gap-2 text-center">
-                <div
-                  className={cn(
-                    "flex h-12 w-12 items-center justify-center rounded-2xl border",
-                    primaryHandle
-                      ? "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]"
-                      : "border-dashed border-[#D0D5DD] bg-[#F8F9FB] text-[#667085]"
-                  )}
-                >
-                  <InstagramLogo
-                    className="h-5 w-5"
-                    weight={primaryHandle ? "fill" : "regular"}
-                  />
-                </div>
-                <span className="inline-flex w-full items-center justify-center gap-1 truncate text-[12.5px] font-semibold text-[#0B0D12]">
-                  {primaryHandle ? (
-                    <>
+              {/* Target node (Instagram or Self-hosted) */}
+              <div className="flex w-[124px] flex-col items-center gap-2 text-center">
+                {target === "self_hosted" ? (
+                  <>
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]">
+                      <Desktop className="h-5 w-5" weight="fill" />
+                    </div>
+                    <span className="inline-flex w-full items-center justify-center gap-1 truncate text-[12.5px] font-semibold text-[#0B0D12]">
                       <span
                         aria-hidden="true"
                         className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]"
                       />
-                      <span className="truncate">@{primaryHandle}</span>
-                    </>
-                  ) : (
-                    <span className="text-[#667085]">Your Instagram</span>
-                  )}
-                </span>
+                      <span className="truncate">
+                        {proxyLabel.trim() || "Self-hosted"}
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className={cn(
+                        "flex h-12 w-12 items-center justify-center rounded-2xl border",
+                        primaryHandle
+                          ? "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                          : "border-dashed border-[#D0D5DD] bg-[#F8F9FB] text-[#667085]"
+                      )}
+                    >
+                      <InstagramLogo
+                        className="h-5 w-5"
+                        weight={primaryHandle ? "fill" : "regular"}
+                      />
+                    </div>
+                    <span className="inline-flex w-full items-center justify-center gap-1 truncate text-[12.5px] font-semibold text-[#0B0D12]">
+                      {primaryHandle ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]"
+                          />
+                          <span className="truncate">@{primaryHandle}</span>
+                        </>
+                      ) : (
+                        <span className="text-[#667085]">Your Instagram</span>
+                      )}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 

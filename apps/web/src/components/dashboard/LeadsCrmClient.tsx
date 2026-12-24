@@ -10,6 +10,7 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -321,7 +322,13 @@ export function LeadsCrmClient({
   };
 
   const handleDeleteLead = async (lead: LeadRow) => {
-    if (!window.confirm(`Delete @${lead.ig_handle}?`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete @${lead.ig_handle}?`,
+      description:
+        "This permanently removes this contact and their saved notes from your workspace.",
+      confirmLabel: "Delete contact",
+    });
+    if (!confirmed) return;
     setError(null);
     const prev = leads;
     setLeads((list) => list.filter((l) => l.id !== lead.id));
@@ -348,7 +355,13 @@ export function LeadsCrmClient({
     const primary = leads.find((l) => l.id === ids[0]);
     const secondary = leads.find((l) => l.id === ids[1]);
     if (!primary || !secondary) return;
-    if (!window.confirm(`Merge @${secondary.ig_handle} into @${primary.ig_handle}?`)) return;
+    const confirmed = await confirmAction({
+      title: `Merge @${secondary.ig_handle} into @${primary.ig_handle}?`,
+      description: `Tags, notes, and lead details will combine under @${primary.ig_handle}.`,
+      confirmLabel: "Merge contacts",
+      tone: "primary",
+    });
+    if (!confirmed) return;
     setBusyBulk(true);
     setError(null);
     try {
@@ -405,7 +418,13 @@ export function LeadsCrmClient({
         const ok = await handleTagAssign(ids, bulkTagId, "add");
         if (ok) setNotice(`Tagged ${ids.length} contact(s).`);
       } else if (action === "delete") {
-        if (!window.confirm(`Delete ${ids.length} contact(s)?`)) return;
+        const confirmed = await confirmAction({
+          title: `Delete ${ids.length} contact${ids.length === 1 ? "" : "s"}?`,
+          description:
+            "Selected contacts and their notes will be permanently removed from your workspace.",
+          confirmLabel: ids.length === 1 ? "Delete contact" : "Delete contacts",
+        });
+        if (!confirmed) return;
         const succeeded = new Set<string>();
         for (const id of ids) {
           const res = await fetch(`/api/leads?id=${encodeURIComponent(id)}`, {

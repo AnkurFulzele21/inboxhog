@@ -8,6 +8,7 @@ import {
   PaperPlaneTilt,
   Trash,
 } from "@phosphor-icons/react";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
@@ -149,7 +150,13 @@ export function ScheduledActivityDrawer({
   };
 
   const handleDelete = async (post: ActivityPost) => {
-    if (!window.confirm(`Delete "${post.caption || "Untitled Reel"}"?`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete "${post.caption || "Untitled Reel"}"?`,
+      description:
+        "This removes the Reel from your schedule and cleans up pending media.",
+      confirmLabel: "Delete Reel",
+    });
+    if (!confirmed) return;
     setBusyId(post.id);
     try {
       const res = await fetch(`/api/reels/schedule?id=${encodeURIComponent(post.id)}`, {
