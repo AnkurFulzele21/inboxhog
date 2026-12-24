@@ -5,9 +5,9 @@ import {
   CaretLeft,
   CaretRight,
   Plus,
-  WarningCircle,
   X,
 } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
 import type { StudioPlaybook, StudioPost } from "./SchedulePlaybookStudio";
 
@@ -391,10 +391,7 @@ export function VisualCalendarView({
           </div>
 
           {activePost.error_message && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              <WarningCircle className="mt-0.5 h-4 w-4 shrink-0" weight="fill" />
-              <span>{activePost.error_message}</span>
-            </div>
+            <StatusNotice tone="error" message={activePost.error_message} className="mt-3" />
           )}
         </div>
       )}

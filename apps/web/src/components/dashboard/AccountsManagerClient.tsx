@@ -13,6 +13,7 @@ import {
   Sparkle,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
 
 export interface ManagedAccountRow {
@@ -184,14 +185,10 @@ export function AccountsManagerClient({
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
+        <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       )}
       {notice && (
-        <div role="status" className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]">
-          {notice}
-        </div>
+        <StatusNotice tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
       {tab === "accounts" ? (

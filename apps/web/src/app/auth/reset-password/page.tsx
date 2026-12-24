@@ -5,13 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  CheckCircle,
   Eye,
   EyeSlash,
-  WarningCircle,
 } from "@phosphor-icons/react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { StatusNotice } from "@/components/ui/status-notice";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -109,7 +108,11 @@ export default function ResetPasswordPage() {
         </p>
 
         {checking ? (
-          <div className="mt-8 rounded-2xl border border-[#E4E7EC] bg-[#FAFAFB] px-4 py-6 text-center text-xs text-[#667085]">
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-8 rounded-2xl border border-[#E4E7EC] bg-[#FAFAFB] px-4 py-6 text-center text-xs text-[#667085]"
+          >
             Verifying your reset session…
           </div>
         ) : !hasSession ? (
@@ -129,16 +132,11 @@ export default function ResetPasswordPage() {
             </Link>
           </div>
         ) : done ? (
-          <div
-            role="status"
-            className="mt-8 flex items-start gap-2.5 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-4 text-sm text-[#1E40AF]"
-          >
-            <CheckCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#1D4ED8]"
-              weight="fill"
-            />
-            <span>Password updated. Redirecting to your dashboard…</span>
-          </div>
+          <StatusNotice
+            tone="success"
+            message="Password updated. Redirecting to your dashboard…"
+            className="mt-8"
+          />
         ) : (
           <form onSubmit={handleSubmit} className="mt-7 space-y-3.5">
             <div>
@@ -195,16 +193,11 @@ export default function ResetPasswordPage() {
             </div>
 
             {error ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
-              >
-                <WarningCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]"
-                  weight="fill"
-                />
-                <span>{error}</span>
-              </div>
+              <StatusNotice
+                tone="error"
+                message={error}
+                onDismiss={() => setError(null)}
+              />
             ) : null}
 
             <button

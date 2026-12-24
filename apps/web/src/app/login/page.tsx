@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   ChatCircleDots,
-  CheckCircle,
   Eye,
   EyeSlash,
   FilmSlate,
@@ -16,10 +15,9 @@ import {
   Robot,
   UserPlus,
   Users,
-  WarningCircle,
 } from "@phosphor-icons/react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { StatusNotice } from "@/components/ui/status-notice";
 
 type AuthMode = "signin" | "signup" | "magic" | "verify_otp" | "forgot";
 
@@ -54,9 +52,12 @@ const SAFE_ERROR_MESSAGES: Record<string, string> = {
   link_expired: "That link has expired or was already used. Request a new one below.",
 };
 
-function getSafeNextPath(): string {
+function getSafeNextPath(override?: string | null): string {
   if (typeof window === "undefined") return "/dashboard";
-  const raw = new URLSearchParams(window.location.search).get("next") ?? "";
+  const raw =
+    override !== undefined
+      ? (override ?? "")
+      : (new URLSearchParams(window.location.search).get("next") ?? "");
   if (
     !raw ||
     raw.length > 500 ||
@@ -124,6 +125,14 @@ export default function LoginPage() {
     const errParam = sp.get("error");
     if (errParam && Object.hasOwn(SAFE_ERROR_MESSAGES, errParam)) {
       setError(SAFE_ERROR_MESSAGES[errParam]);
+    }
+    // Clean up ugly OAuth error fragments like `#error=access_denied&sb=` from address bar.
+    if (window.location.hash && window.location.hash.includes("error=")) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}`
+      );
     }
   }, []);
 
@@ -238,7 +247,8 @@ export default function LoginPage() {
 
       if (submitMode === "signup") {
         if (data.hasSession) {
-          router.push(data.nextPath || nextPath);
+          const safeDest = data.nextPath ? getSafeNextPath(data.nextPath) : nextPath;
+          router.push(safeDest);
           router.refresh();
           return;
         }
@@ -246,7 +256,8 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(data.nextPath || nextPath);
+      const safeDest = data.nextPath ? getSafeNextPath(data.nextPath) : nextPath;
+      router.push(safeDest);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
@@ -261,28 +272,12 @@ export default function LoginPage() {
     void submitAuth(mode);
   };
 
-  const handleGoogle = async () => {
+  const handleGoogle = () => {
     setError(null);
     setNotice(null);
     setLoading(true);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const nextPath = getSafeNextPath();
-      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
-        },
-      });
-      if (oauthErr) throw oauthErr;
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Google sign-in is not configured yet. Use email sign-in below."
-      );
-      setLoading(false);
-    }
+    const nextPath = getSafeNextPath();
+    window.location.href = `/api/auth/google/start?next=${encodeURIComponent(nextPath)}`;
   };
 
   const isSignInTab = mode === "signin" || mode === "magic" || mode === "verify_otp";
@@ -402,6 +397,7 @@ export default function LoginPage() {
             <div className="mb-3.5 flex items-center justify-center gap-4 text-xs">
               <button
                 type="button"
+                aria-pressed={mode === "signin"}
                 onClick={() => switchMode("signin")}
                 className={`pb-0.5 font-medium transition-colors ${
                   mode === "signin"
@@ -413,6 +409,7 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={mode === "magic"}
                 onClick={() => switchMode("magic")}
                 className={`pb-0.5 font-medium transition-colors ${
                   mode === "magic"
@@ -543,29 +540,19 @@ export default function LoginPage() {
             ) : null}
 
             {error ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
-              >
-                <WarningCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]"
-                  weight="fill"
-                />
-                <span>{error}</span>
-              </div>
+              <StatusNotice
+                tone="error"
+                message={error}
+                onDismiss={() => setError(null)}
+              />
             ) : null}
 
             {notice ? (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs text-[#1E40AF]"
-              >
-                <CheckCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]"
-                  weight="fill"
-                />
-                <span>{notice}</span>
-              </div>
+              <StatusNotice
+                tone="success"
+                message={notice}
+                onDismiss={() => setNotice(null)}
+              />
             ) : null}
 
             {TURNSTILE_SITE_KEY ? (

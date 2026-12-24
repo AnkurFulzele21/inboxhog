@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle, PaperPlaneRight, WarningCircle } from "@phosphor-icons/react";
+import { CheckCircle, PaperPlaneRight } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 import type { ByoLlmProvider, WorkspaceCustomization } from "@/lib/workspace-settings";
 
 export function WorkspaceCustomizationForm({
@@ -145,13 +146,7 @@ export function WorkspaceCustomizationForm({
       ) : null}
 
       {error ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
-        >
-          <WarningCircle className="h-4 w-4 shrink-0 text-red-600" weight="fill" />
-          {error}
-        </div>
+        <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       ) : null}
 
       <div className="space-y-4">

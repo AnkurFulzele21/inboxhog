@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Trash, WarningCircle, CheckCircle } from "@phosphor-icons/react";
+import { Trash, CheckCircle } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 
 export interface AgentTokenItem {
   id: string;
@@ -107,13 +108,7 @@ export function AgentConnectionsPanel({
       ) : null}
 
       {error ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
-        >
-          <WarningCircle className="h-4 w-4 shrink-0 text-red-600" weight="fill" />
-          <span>{error}</span>
-        </div>
+        <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       ) : null}
 
       {/* Connected OAuth Agent Tokens */}

@@ -8,6 +8,7 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { ConsentConciergeArt } from "@/components/oauth/ConsentConciergeArt";
 import { OAuthConsentForm } from "@/components/oauth/OAuthConsentForm";
 
 const META_ERROR_MESSAGES: Record<string, string> = {
@@ -68,6 +69,8 @@ export default async function OAuthAuthorizePage(props: {
 
   if (!clientId || !redirectUri) {
     validationError = "Missing required client_id or redirect_uri parameter.";
+  } else if (clientId.length > 128) {
+    validationError = "client_id exceeds maximum allowed length (128 characters).";
   } else if (redirectUri.length > 400) {
     validationError = "redirect_uri exceeds maximum allowed length (400 characters).";
   } else if (state.length > 512) {
@@ -75,12 +78,10 @@ export default async function OAuthAuthorizePage(props: {
   } else if (responseType !== "code") {
     validationError = "Only response_type=code is supported (OAuth 2.1).";
   } else if (
-    !codeChallenge ||
-    codeChallenge.length < 43 ||
-    codeChallenge.length > 128 ||
+    !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge) ||
     codeChallengeMethod !== "S256"
   ) {
-    validationError = "PKCE S256 (code_challenge 43-128 chars & code_challenge_method=S256) is required.";
+    validationError = "PKCE S256 (base64url code_challenge 43–128 chars and code_challenge_method=S256) is required.";
   } else {
     const admin = createSupabaseAdminClient();
     const { data: client, error } = await admin
@@ -124,60 +125,119 @@ export default async function OAuthAuthorizePage(props: {
 
   const metaErrorCode = pick("meta_error");
   const metaError = metaErrorCode
-    ? META_ERROR_MESSAGES[metaErrorCode] ??
-      "Could not connect Instagram. Please try again."
+    ? Object.hasOwn(META_ERROR_MESSAGES, metaErrorCode)
+      ? META_ERROR_MESSAGES[metaErrorCode]
+      : "Could not connect Instagram. Please try again."
     : null;
   const metaConnected =
     pick("meta_connected") === "1" && connectedAccounts.length > 0;
 
+  const SHORT_SCOPE_SUMMARY: Record<string, string> = {
+    "reels:write": "upload & schedule Reels",
+    "playbooks:write": "manage playbooks",
+    "inbox:read": "read DM threads",
+    "inbox:write": "approve drafts & send DMs",
+    "leads:read": "read leads",
+    "stats:read": "read daily stats",
+    "mcp:tools": "run MCP tools",
+  };
+  const scopeSummaryParts = scopes
+    .filter((s) => s !== "mcp:tools" || scopes.length === 1)
+    .map((s) => SHORT_SCOPE_SUMMARY[s] ?? s);
+  const scopeSummaryText =
+    scopeSummaryParts.length <= 1
+      ? scopeSummaryParts[0] ?? "access your workspace"
+      : `${scopeSummaryParts.slice(0, -1).join(", ")}, and ${scopeSummaryParts[scopeSummaryParts.length - 1]}`;
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8F9FB] px-4 py-12 text-[#0B0D12]">
-      <Link href="/dashboard/agents" className="mb-7 inline-flex items-center">
-        <InboxHogLogo size={28} wordmarkClassName="text-[1.25rem]" />
-      </Link>
+    <div className="flex min-h-screen flex-col bg-white text-[#0B0D12]">
+      <header className="px-6 py-7 sm:px-10">
+        <Link
+          href="/dashboard/agents"
+          className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
+        >
+          <InboxHogLogo size={26} wordmarkClassName="text-[1.15rem]" />
+        </Link>
+      </header>
 
-      <div className="w-full max-w-lg rounded-2xl border border-[#E4E7EC] bg-white p-7 shadow-[0_12px_40px_rgba(16,24,40,0.06)]">
-        <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[#1D4ED8]">
-          OAuth 2.1 + PKCE Consent
-        </p>
-        <h1 className="font-display mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#0B0D12]">
-          {validationError ? "Authorization Request Invalid" : `Authorize ${clientName}`}
-        </h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#525866]">
-          {validationError
-            ? validationError
-            : `Signed in to workspace "${context.workspaceName}". Access tokens are stored hashed and can be revoked anytime in Agent Connect.`}
-        </p>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center px-6 pb-16 pt-4 sm:px-10">
+        <div className="grid w-full items-center gap-12 lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)] lg:gap-16">
+          {/* Left Column — Calm editorial consent */}
+          <div className="w-full">
+            <h1 className="font-editorial-serif text-[clamp(2.45rem,4vw,3.15rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
+              {validationError ? (
+                <>
+                  Link{" "}
+                  <span className="italic text-[#1D4ED8]">invalid</span>
+                </>
+              ) : (
+                <>
+                  You&apos;re{" "}
+                  <span className="italic text-[#1D4ED8]">in</span>
+                </>
+              )}
+            </h1>
 
-        {validationError ? (
-          <div className="mt-6">
-            <Link
-              href="/dashboard/agents"
-              className="inline-flex rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7]"
-            >
-              Back to Agent Connect
-            </Link>
+            {validationError ? (
+              <div className="mt-5 space-y-6">
+                <p className="text-[15px] leading-relaxed text-[#525866]">
+                  {validationError}
+                </p>
+                <div className="flex flex-col gap-3 pt-1">
+                  <Link
+                    href="/dashboard/agents"
+                    className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(29,78,216,0.2)] transition-colors hover:bg-[#1E40AF]"
+                  >
+                    Back to Agent Connect
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex h-12 w-full items-center justify-center rounded-full border border-[#E4E7EC] bg-white px-6 text-sm font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FB]"
+                  >
+                    Open dashboard
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4">
+                <p className="text-[15px] leading-relaxed text-[#525866]">
+                  <strong className="font-semibold text-[#0B0D12]">
+                    {clientName}
+                  </strong>{" "}
+                  will be able to {scopeSummaryText} for{" "}
+                  <strong className="font-semibold text-[#0B0D12]">
+                    {context.workspaceName}
+                  </strong>
+                  . Revoke access anytime.
+                </p>
+
+                <div className="mt-6">
+                  <OAuthConsentForm
+                    clientId={clientId}
+                    clientName={clientName}
+                    redirectUri={redirectUri}
+                    state={state}
+                    codeChallenge={codeChallenge}
+                    scopes={scopes}
+                    workspaceName={context.workspaceName}
+                    canManageProxies={canManageProxies}
+                    isDynamicClient={isDynamicClient}
+                    connectedAccounts={connectedAccounts}
+                    connectMetaHref={connectMetaHref}
+                    metaConnected={metaConnected}
+                    metaError={metaError}
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="mt-6">
-            <OAuthConsentForm
-              clientId={clientId}
-              clientName={clientName}
-              redirectUri={redirectUri}
-              state={state}
-              codeChallenge={codeChallenge}
-              scopes={scopes}
-              workspaceName={context.workspaceName}
-              canManageProxies={canManageProxies}
-              isDynamicClient={isDynamicClient}
-              connectedAccounts={connectedAccounts}
-              connectMetaHref={connectMetaHref}
-              metaConnected={metaConnected}
-              metaError={metaError}
-            />
+
+          {/* Right Column — Bespoke ink + cobalt concierge illustration */}
+          <div className="hidden items-center justify-center lg:flex">
+            <ConsentConciergeArt />
           </div>
-        )}
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

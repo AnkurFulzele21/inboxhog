@@ -17,6 +17,7 @@ import {
 import { DisconnectAccountButton } from "./DisconnectAccountButton";
 import { WorkspaceCustomizationForm } from "./WorkspaceCustomizationForm";
 import { DialogModal } from "@/components/ui/dialog-modal";
+import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
 
@@ -653,12 +654,7 @@ export function CompanySettingsClient({
                 >
                   <form onSubmit={handleInvite} className="space-y-4">
                     {inviteError && (
-                      <p
-                        role="alert"
-                        className="rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
-                      >
-                        {inviteError}
-                      </p>
+                      <StatusNotice tone="error" message={inviteError} />
                     )}
                     <div>
                       <label className="block text-xs font-medium text-[#344054]">

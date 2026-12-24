@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, Trash } from "@phosphor-icons/react";
 import { SlideOver } from "@/components/ui/slide-over";
+import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import type { StudioAccount } from "./SchedulePlaybookStudio";
 
@@ -282,12 +283,7 @@ export function SequencesManagerTab({
       >
         <form id="seq-create-form" onSubmit={handleCreate} className="space-y-4">
           {drawerError && (
-            <p
-              role="alert"
-              className="rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
-            >
-              {drawerError}
-            </p>
+            <StatusNotice tone="error" message={drawerError} />
           )}
           <div>
             <label htmlFor="seq-name-input" className="block text-xs font-medium text-[#344054]">Name</label>

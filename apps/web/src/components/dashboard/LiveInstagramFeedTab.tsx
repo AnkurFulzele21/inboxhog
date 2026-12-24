@@ -11,8 +11,8 @@ import {
   Image as ImageIcon,
   InstagramLogo,
   Sparkle,
-  WarningCircle,
 } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 import type { StudioAccount } from "./SchedulePlaybookStudio";
 
 interface FeedMediaItem {
@@ -199,23 +199,11 @@ export function LiveInstagramFeedTab({
       </div>
 
       {warning && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]"
-        >
-          <WarningCircle className="h-4 w-4 shrink-0" weight="fill" />
-          <span>{warning}</span>
-        </div>
+        <StatusNotice tone="info" message={warning} />
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
-        >
-          <WarningCircle className="h-4 w-4 shrink-0" weight="fill" />
-          <span>{error}</span>
-        </div>
+        <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       )}
 
       {loading && items.length === 0 ? (

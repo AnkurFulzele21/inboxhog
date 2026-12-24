@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { Check, CheckCircle } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 import type { DodoPlanDefinition } from "@inboxhog/shared";
 import type { WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
@@ -149,13 +150,7 @@ export function BillingClient({
       ) : null}
 
       {error ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          <WarningCircle className="h-4.5 w-4.5 shrink-0 text-red-600" weight="fill" />
-          {error}
-        </div>
+        <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       ) : null}
 
       {/* Current Plan Bar */}

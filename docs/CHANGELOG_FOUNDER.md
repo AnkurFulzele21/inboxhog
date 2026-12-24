@@ -4,6 +4,19 @@ A simple log of every change made to InboxHog so you can track what was built, w
 
 ---
 
+## 2026-12-24 · Step 1 Complete — 8-Tool Remote MCP, Consent Redesign, StatusNotice & Branded Google OIDC (`PASS`)
+- **What changed:**
+  - **Remote MCP Complete ([`api/mcp/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/mcp/route.ts)):** Added `list_leads` (`leads:read`) and `presign_media_upload` (`reels:write`) so AI agents can run all 8 InboxHog tools purely via prompting; added Streamable HTTP `GET /api/mcp` (`405` with `Allow: POST, OPTIONS` and `60 req/min` rate limit); bumped `serverInfo.version` to `0.2.0`.
+  - **Editorial OAuth Consent Redesign ([`authorize/page.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/oauth/authorize/page.tsx), [`OAuthConsentForm.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/oauth/OAuthConsentForm.tsx), [`ConsentConciergeArt.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/oauth/ConsentConciergeArt.tsx)):** Pure-white 2-column consent experience matching the reference layout in InboxHog's `Instrument Serif` + Cobalt (`#1D4ED8`) palette, with bespoke fine-ink hog concierge SVG illustration, dynamic scope-based copy, stacked **`Allow` / `Cancel`** pill buttons, inline Connect Instagram card, and collapsible **`Details & permissions`** panel (with visible Self-Hosted target indicator).
+  - **Premium `<StatusNotice />` Card ([`status-notice.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/ui/status-notice.tsx)):** Replaced washed-out pink/red/amber/emerald alert rectangles across `/login`, `/auth/reset-password`, `/oauth/authorize`, and all 13 dashboard components with crisp monochrome + cobalt elevated notice cards, and cleaned ugly `#error=...` fragments from `/login` URLs on mount.
+  - **Branded Google Sign-In on `inboxhog.com` ([`google/start/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/auth/google/start/route.ts), [`google/callback/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/auth/google/callback/route.ts)):** Direct PKCE `S256` + SHA-256 bound nonce OIDC flow exchanging via Supabase `signInWithIdToken` so Google's account chooser displays **`inboxhog.com`** instead of `labpcqioaisxrlwyyyab.supabase.co` once `GOOGLE_OAUTH_CLIENT_ID` & `GOOGLE_OAUTH_CLIENT_SECRET` are added to root `.env` (falls back seamlessly until then).
+  - **Security & QA Audit #20 (`PASS`):** `0` CRITICAL, `0` HIGH, all `6` MEDIUM and `10` LOW findings fixed immediately (`Object.hasOwn` guards, rate limits on `GET /api/mcp` & Google callback, dynamic consent copy, collapsed proxy state chip, schema tightening).
+- **Important action (to switch Google chooser from `supabase.co` to `inboxhog.com`):**
+  1. In Google Cloud Console → Credentials → your `InboxHog` Web OAuth Client, add **`https://inboxhog.com/api/auth/google/callback`** under **Authorized redirect URIs**.
+  2. Add `GOOGLE_OAUTH_CLIENT_ID=...` and `GOOGLE_OAUTH_CLIENT_SECRET=...` to root `.env` and run `docker compose --profile tunnel up -d --build`.
+
+---
+
 ## 2026-12-24 · Stage 4 — QStash + Realtime Latency Optimization (`PASS`)
 - **What changed:**
   - **Committed & Pushed Stage 3 to GitHub (`8c4e031`):** Backed up all 20 Stage 3 files cleanly to `origin/main` (zero secret files staged).

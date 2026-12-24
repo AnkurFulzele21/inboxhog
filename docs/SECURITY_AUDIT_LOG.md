@@ -2,7 +2,28 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Audit #19 — `0` CRITICAL, `5` HIGH, `5` MEDIUM, and key LOW findings resolved; Stage 4 QStash + Realtime Latency Optimization verified)
+**Latest Verdict:** `PASS` (Audit #20 — `0` CRITICAL, `0` HIGH, `6` MEDIUM, and `10` LOW findings resolved; 8-tool MCP, Branded Google OIDC, OAuth Consent Redesign & `<StatusNotice />` verified)
+
+---
+
+## Audit #20 · 2026-12-24 · Full 8-Tool Remote MCP, Branded Google OIDC, OAuth Consent Redesign & StatusNotice (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `0` · **MEDIUM:** `6` (resolved) · **LOW:** `10` (resolved)
+
+### Baseline Verified
+- All 8 MCP tools (`list_playbooks`, `create_or_update_playbook`, `presign_media_upload`, `schedule_instagram_reel`, `list_inbox_conversations`, `approve_or_send_dm`, `list_leads`, `get_daily_lead_report`) enforce `.strict()` Zod schemas, required OAuth scopes, workspace isolation, and `enforceWorkspaceApiQuota`.
+- Branded Google OIDC (`start` + `callback`) uses PKCE `S256`, 32-byte `state` with `timingSafeEqual`, SHA-256 bound nonce (`sha256Hex(rawNonce)` to Google, `rawNonce` to Supabase `signInWithIdToken`), AES-256-GCM HttpOnly `SameSite=Lax` cookie scoped to `/api/auth/google`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and strict open-redirect checks.
+- Zero client value-imports of `@inboxhog/shared`, zero `uppercase` classes, zero rainbow colors across all audited auth/OAuth/notice files.
+
+### Fixed Immediately in This Turn
+1. **`MEDIUM` Prototype lookup HTTP 500 on `POST /api/mcp` (`api/mcp/route.ts`):** Guarded `TOOL_SCOPES[toolName]` with `Object.hasOwn(TOOL_SCOPES, toolName)`.
+2. **`MEDIUM` Prototype lookup HTTP 500 on `/oauth/authorize` (`oauth/authorize/page.tsx`):** Guarded `META_ERROR_MESSAGES[metaErrorCode]` with `Object.hasOwn(META_ERROR_MESSAGES, metaErrorCode)`.
+3. **`MEDIUM` Unthrottled `GET /api/mcp` (`api/mcp/route.ts`):** Added `enforceRateLimit(request, "mcp:get", { windowMs: 60_000, maxRequests: 60 })`.
+4. **`MEDIUM` Unthrottled `GET /api/auth/google/callback` (`api/auth/google/callback/route.ts`):** Added `enforceRateLimit(request, "auth:google:callback", { windowMs: 60_000, maxRequests: 30 })` with `no-store` and `no-referrer`.
+5. **`MEDIUM` Collapsed self-hosted proxy state trap (`OAuthConsentForm.tsx`):** Added visible `"Target: Self-hosted — Edit"` chip when collapsed, added `!proxyLabel.trim()` disabled check, and linked `aria-controls="oauth-details-panel"`.
+6. **`MEDIUM` Overstated static consent copy (`oauth/authorize/page.tsx`):** Dynamically generated the primary consent sentence from the exact requested `scopes`.
+7. **`LOW` Schema, proxy & a11y polish:** Tightened `PresignMediaArgsSchema` (`video/mp4`, `500 MB` max), synced `MCP_TOOLS` JSON schemas (`socialAccountId`, nullable `playbookId`), sanitized unexpected MCP tool errors, validated `x-inboxhog-proxy-hop`, rejected non-object `params.arguments`, wrapped proxy error returns in `withQuota`, checked `iat` future-bound + `typeof id_token === "string"` + partial-config warning in Google OIDC, enforced base64url `code_challenge` & `clientId <= 128`, sanitized `data.nextPath` on `/login`, restricted hash cleanup to `error=`, and added focus/ARIA polish on `StatusNotice` / `reset-password`.
 
 ---
 

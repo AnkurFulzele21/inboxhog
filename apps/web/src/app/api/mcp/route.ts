@@ -10,6 +10,7 @@ import {
 import { authenticateBearerToken, relayToSelfHostedInstance } from "@/lib/oauth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
+import { presignWorkspaceUpload } from "@/lib/r2";
 import { readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse, withRateLimitHeaders } from "@/lib/rate-limit";
 import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
@@ -18,13 +19,14 @@ import {
   createOrUpdatePlaybookForWorkspace,
   getDailyStatsForWorkspace,
   listInboxForWorkspace,
+  listLeadsForWorkspace,
   listPlaybooksForWorkspace,
   scheduleReelForWorkspace,
 } from "@/lib/inbox-actions";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, X-API-Key, Content-Type, Mcp-Session-Id",
   "Access-Control-Expose-Headers":
     "WWW-Authenticate, Mcp-Session-Id, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After",
@@ -34,9 +36,11 @@ const CORS_HEADERS = {
 const TOOL_SCOPES: Record<string, readonly OAuthScope[]> = {
   list_playbooks: ["playbooks:write", "inbox:read"],
   create_or_update_playbook: ["playbooks:write"],
+  presign_media_upload: ["reels:write"],
   schedule_instagram_reel: ["reels:write"],
   list_inbox_conversations: ["inbox:read"],
   approve_or_send_dm: ["inbox:write"],
+  list_leads: ["leads:read"],
   get_daily_lead_report: ["stats:read"],
 };
 
@@ -54,6 +58,22 @@ const UpsertPlaybookArgsSchema = z
     aiCloserGoal: z.string().trim().min(5).max(1000).optional(),
     approvedLinks: z.array(ApprovedLinkSchema).max(10).optional(),
     safetyMode: SafetyModeSchema.optional(),
+  })
+  .strict();
+
+const MAX_MCP_REEL_BYTES = 500 * 1024 * 1024; // 500 MB hard cap matching R2 presign
+
+const PresignMediaArgsSchema = z
+  .object({
+    mimeType: z.enum(["video/mp4"]),
+    fileSizeBytes: z.number().int().positive().max(MAX_MCP_REEL_BYTES),
+  })
+  .strict();
+
+const ListLeadsArgsSchema = z
+  .object({
+    intent: z.enum(["hot", "warm", "cold"]).optional(),
+    search: z.string().trim().max(100).optional(),
   })
   .strict();
 
@@ -100,6 +120,7 @@ const MCP_TOOLS = [
       type: "object",
       properties: {
         id: { type: "string", description: "Optional existing Playbook UUID to update." },
+        socialAccountId: { type: "string", description: "Optional Instagram account UUID." },
         name: { type: "string" },
         triggerType: {
           type: "string",
@@ -126,6 +147,20 @@ const MCP_TOOLS = [
     },
   },
   {
+    name: "presign_media_upload",
+    description:
+      "Request a short-lived signed PUT URL to upload a vertical MP4 Reel to Cloudflare R2 before calling schedule_instagram_reel.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        mimeType: { type: "string", enum: ["video/mp4"], description: "Vertical Reel MIME type (video/mp4)." },
+        fileSizeBytes: { type: "integer", description: "Exact file size in bytes (max 500 MB)." },
+      },
+      required: ["mimeType", "fileSizeBytes"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "schedule_instagram_reel",
     description:
       "Schedule an uploaded workspace MP4 Reel on Instagram with an optional pre-attached Playbook.",
@@ -133,7 +168,7 @@ const MCP_TOOLS = [
       type: "object",
       properties: {
         socialAccountId: { type: "string" },
-        playbookId: { type: "string" },
+        playbookId: { type: ["string", "null"] },
         mediaObjectKey: { type: "string" },
         caption: { type: "string" },
         scheduledFor: { type: "string", description: "ISO 8601 timestamp with timezone offset." },
@@ -174,6 +209,19 @@ const MCP_TOOLS = [
     },
   },
   {
+    name: "list_leads",
+    description:
+      "List captured Instagram leads in the connected workspace (optional filter by intent: hot | warm | cold and search string).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: { type: "string", enum: ["hot", "warm", "cold"] },
+        search: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_daily_lead_report",
     description:
       "Fetch daily Reel-to-Lead outcome metrics: inbound caught, DMs sent, pending drafts, hot leads, emails captured, and failed publishes.",
@@ -209,6 +257,53 @@ function rpcError(
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET(request: NextRequest) {
+  const rl = enforceRateLimit(request, "mcp:get", {
+    windowMs: 60_000,
+    maxRequests: 60,
+  });
+  if (!rl.ok) {
+    return rateLimitJsonResponse(
+      rl.retryAfterSec,
+      { ...CORS_HEADERS, Allow: "POST, OPTIONS" },
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32029, message: "Rate limit exceeded. Retry shortly." },
+      }
+    );
+  }
+
+  const auth = await authenticateBearerToken(request, "mcp:tools");
+  if (!auth.ok) {
+    return NextResponse.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32001, message: auth.error } },
+      {
+        status: auth.status,
+        headers: {
+          ...CORS_HEADERS,
+          Allow: "POST, OPTIONS",
+          "WWW-Authenticate": auth.wwwAuthenticate,
+        },
+      }
+    );
+  }
+  return NextResponse.json(
+    {
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32600,
+        message: "Streamable HTTP MCP expects POST JSON-RPC requests.",
+      },
+    },
+    {
+      status: 405,
+      headers: { ...CORS_HEADERS, Allow: "POST, OPTIONS" },
+    }
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -258,22 +353,34 @@ export async function POST(request: NextRequest) {
   // Nevo's Self-Host Cloud MCP Proxy: fail closed whenever targetMode is self_hosted or proxyConnectionId is set.
   if (auth.agent.targetMode === "self_hosted" || auth.agent.proxyConnectionId) {
     if (!auth.agent.proxyConnectionId) {
-      return rpcError(
-        rpc.id,
-        -32002,
-        "Linked self-hosted proxy is inactive or removed.",
-        404
+      return withQuota(
+        rpcError(
+          rpc.id,
+          -32002,
+          "Linked self-hosted proxy is inactive or removed.",
+          404
+        )
       );
     }
 
-    const incomingHop = Number(request.headers.get("x-inboxhog-proxy-hop") ?? "0");
-    if (Number.isFinite(incomingHop) && incomingHop >= 1) {
-      return rpcError(rpc.id, -32003, "Proxy relay loop detected.", 508);
+    const rawHopHeader = request.headers.get("x-inboxhog-proxy-hop");
+    let incomingHop = 0;
+    if (rawHopHeader !== null && rawHopHeader.trim() !== "") {
+      if (!/^\d+$/.test(rawHopHeader.trim())) {
+        return withQuota(rpcError(rpc.id, -32600, "Invalid proxy hop header.", 400));
+      }
+      incomingHop = Number(rawHopHeader.trim());
+      if (!Number.isSafeInteger(incomingHop) || incomingHop < 0) {
+        return withQuota(rpcError(rpc.id, -32600, "Invalid proxy hop header.", 400));
+      }
+    }
+    if (incomingHop >= 1) {
+      return withQuota(rpcError(rpc.id, -32003, "Proxy relay loop detected.", 508));
     }
 
     const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
     if (!/^[0-9a-f]{64}$/i.test(encryptionKey)) {
-      return rpcError(rpc.id, -32603, "Proxy encryption key not configured.", 503);
+      return withQuota(rpcError(rpc.id, -32603, "Proxy encryption key not configured.", 503));
     }
 
     const proxyRes = await admin
@@ -285,14 +392,16 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (proxyRes.error || !proxyRes.data) {
-      return rpcError(rpc.id, -32002, "Linked self-hosted proxy is inactive or removed.", 404);
+      return withQuota(
+        rpcError(rpc.id, -32002, "Linked self-hosted proxy is inactive or removed.", 404)
+      );
     }
 
     let apiKey: string;
     try {
       apiKey = decryptSecret(proxyRes.data.api_key_enc, encryptionKey);
     } catch {
-      return rpcError(rpc.id, -32603, "Failed to decrypt self-hosted proxy key.", 500);
+      return withQuota(rpcError(rpc.id, -32603, "Failed to decrypt self-hosted proxy key.", 500));
     }
 
     const relay = await relayToSelfHostedInstance({
@@ -302,11 +411,11 @@ export async function POST(request: NextRequest) {
       method: "POST",
       body: JSON.stringify(rpc),
       canonicalOrigin: getCanonicalAppUrl(request.nextUrl.origin),
-      proxyHop: Number.isFinite(incomingHop) && incomingHop >= 0 ? incomingHop : 0,
+      proxyHop: incomingHop,
     });
 
     if (!relay.ok) {
-      return rpcError(rpc.id, -32003, relay.error, relay.status);
+      return withQuota(rpcError(rpc.id, -32003, relay.error, relay.status));
     }
 
     const proxyId = proxyRes.data.id;
@@ -354,7 +463,7 @@ export async function POST(request: NextRequest) {
       rpcResult(rpc.id, {
         protocolVersion: "2025-03-26",
         capabilities: { tools: {} },
-        serverInfo: { name: "inboxhog", version: "0.1.0" },
+        serverInfo: { name: "inboxhog", version: "0.2.0" },
       })
     );
   }
@@ -373,12 +482,22 @@ export async function POST(request: NextRequest) {
 
   if (rpc.method === "tools/call") {
     const toolName = String(rpc.params?.name ?? "");
-    const rawArgs =
-      rpc.params?.arguments && typeof rpc.params.arguments === "object" && !Array.isArray(rpc.params.arguments)
-        ? rpc.params.arguments
-        : {};
+    const rawArgsCandidate = rpc.params?.arguments;
+    if (
+      rawArgsCandidate !== undefined &&
+      (rawArgsCandidate === null ||
+        typeof rawArgsCandidate !== "object" ||
+        Array.isArray(rawArgsCandidate))
+    ) {
+      return withQuota(
+        rpcError(rpc.id, -32602, "Tool arguments must be a JSON object.")
+      );
+    }
+    const rawArgs = rawArgsCandidate ?? {};
 
-    const requiredToolScopes = TOOL_SCOPES[toolName];
+    const requiredToolScopes = Object.hasOwn(TOOL_SCOPES, toolName)
+      ? TOOL_SCOPES[toolName]
+      : undefined;
     if (!requiredToolScopes) {
       return withQuota(rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`));
     }
@@ -433,6 +552,30 @@ export async function POST(request: NextRequest) {
           );
           return withQuota(
             res.ok ? textContent(res.playbook) : textContent({ error: res.error }, true)
+          );
+        }
+
+        case "presign_media_upload": {
+          const parsed = PresignMediaArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return withQuota(
+              rpcError(
+                rpc.id,
+                -32602,
+                parsed.error.issues[0]?.message ||
+                  "Provide mimeType and positive integer fileSizeBytes."
+              )
+            );
+          }
+          const presigned = presignWorkspaceUpload({
+            workspaceId: auth.agent.workspaceId,
+            mimeType: parsed.data.mimeType,
+            fileSizeBytes: parsed.data.fileSizeBytes,
+          });
+          return withQuota(
+            presigned.ok
+              ? textContent(presigned)
+              : textContent({ error: presigned.error }, true)
           );
         }
 
@@ -502,6 +645,25 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        case "list_leads": {
+          const parsed = ListLeadsArgsSchema.safeParse(rawArgs);
+          if (!parsed.success) {
+            return withQuota(
+              rpcError(
+                rpc.id,
+                -32602,
+                parsed.error.issues[0]?.message || "Invalid list_leads arguments."
+              )
+            );
+          }
+          const leads = await listLeadsForWorkspace(
+            admin,
+            auth.agent.workspaceId,
+            parsed.data
+          );
+          return withQuota(textContent({ leads, count: leads.length }));
+        }
+
         case "get_daily_lead_report": {
           const parsed = EmptyArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
@@ -522,12 +684,12 @@ export async function POST(request: NextRequest) {
           );
       }
     } catch (err) {
-      return withQuota(
-        textContent(
-          { error: err instanceof Error ? err.message : "Tool execution failed." },
-          true
-        )
+      console.error(
+        "[mcp] tool error:",
+        toolName,
+        err instanceof Error ? err.message : "unknown"
       );
+      return withQuota(textContent({ error: "Tool execution failed." }, true));
     }
   }
 

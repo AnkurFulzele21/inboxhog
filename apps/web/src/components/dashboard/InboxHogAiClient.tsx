@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
+import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
 
@@ -479,12 +480,7 @@ export function InboxHogAiClient({
       >
         <form onSubmit={handleAddSource} className="space-y-4">
           {addError && (
-            <p
-              role="alert"
-              className="rounded-xl border border-[#FEE4E2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#B42318]"
-            >
-              {addError}
-            </p>
+            <StatusNotice tone="error" message={addError} />
           )}
           <div className="grid grid-cols-3 rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium">
             {(["faq", "text", "url"] as const).map((t) => (

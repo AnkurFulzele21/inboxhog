@@ -7,8 +7,8 @@ import {
   Copy,
   Key,
   Trash,
-  WarningCircle,
 } from "@phosphor-icons/react";
+import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
 
 export interface WorkspaceApiKeyItem {
@@ -219,13 +219,7 @@ export function WorkspaceApiKeysPanel({
       ) : null}
 
       {error ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
-        >
-          <WarningCircle className="h-4 w-4 shrink-0 text-red-600" weight="fill" />
-          <span>{error}</span>
-        </div>
+        <StatusNotice tone="error" message={error} onDismiss={() => setError(null)} />
       ) : null}
 
       {/* One-time Key Reveal */}
