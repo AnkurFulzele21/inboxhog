@@ -263,7 +263,7 @@ export function AnalyticsDashboardClient({
           <table className="w-full min-w-[520px] text-left text-xs">
             <thead>
               <tr className="font-display border-b border-[#E4E7EC] bg-[#F8F9FB] text-xs font-semibold text-[#475467]">
-                <th className="px-5 py-3">Playbook</th>
+                <th className="px-5 py-3">Automation</th>
                 <th className="px-4 py-3">Mode</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Triggered conversations</th>

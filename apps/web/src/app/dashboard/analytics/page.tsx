@@ -80,7 +80,7 @@ export default async function AnalyticsPage() {
           </span>
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-[#525866]">
-          Track inbound Instagram engagement, delivered DMs, captured emails, and Playbook conversions — exportable anytime.
+          Track inbound Instagram engagement, delivered DMs, captured emails, and automation conversions — exportable anytime.
         </p>
       </div>
 

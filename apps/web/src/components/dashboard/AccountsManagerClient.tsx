@@ -403,7 +403,7 @@ export function AccountsManagerClient({
                     {tpl.name}
                   </h3>
                   <p className="mt-1 text-xs text-[#525866]">
-                    {tpl.description || "Custom saved Playbook recipe."}
+                    {tpl.description || "Custom saved automation recipe."}
                   </p>
                 </div>
                 <Link

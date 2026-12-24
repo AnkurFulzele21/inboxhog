@@ -118,7 +118,8 @@ describe("parseMetaWebhookPayload", () => {
     ]);
     expect(events[1].mediaId).toBe("story_77");
     expect(events[2].appId).toBe("1477061157871830");
-    expect(events[3].text).toBe("GET_LINK");
+    expect(events[3].text).toBe("Get Link");
+    expect(events[3].postbackPayload).toBe("GET_LINK");
   });
 
   it("skips malformed entries without throwing", () => {

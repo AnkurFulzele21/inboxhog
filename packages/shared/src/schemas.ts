@@ -76,6 +76,41 @@ export const ApprovedLinkSchema = z.object({
 });
 export type ApprovedLink = z.infer<typeof ApprovedLinkSchema>;
 
+export const DmCtaButtonSchema = z.object({
+  label: z.string().trim().min(1).max(20),
+  url: z
+    .string()
+    .url()
+    .refine((value) => {
+      try {
+        const parsed = new URL(value);
+        if (parsed.username || parsed.password) return false;
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }, "Only HTTP(S) URLs without userinfo are allowed."),
+});
+export type DmCtaButton = z.infer<typeof DmCtaButtonSchema>;
+
+export const AutomationFlowConfigSchema = z.object({
+  ctaButtons: z.array(DmCtaButtonSchema).max(3).default([]),
+  confirmBeforeLink: z.boolean().default(false),
+  confirmButtonLabel: z.string().trim().min(1).max(20).default("Send me the guide"),
+  followGateVisitLabel: z.string().trim().min(1).max(20).default("Visit Profile"),
+  followGateConfirmLabel: z.string().trim().min(1).max(20).default("I'm following"),
+  followGateNotFollowingMessage: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .default(
+      "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
+    ),
+  rewardDmMessage: z.string().trim().max(900).optional(),
+});
+export type AutomationFlowConfig = z.infer<typeof AutomationFlowConfigSchema>;
+
 export const PlaybookInputSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
@@ -95,6 +130,7 @@ export const PlaybookInputSchema = z
     targetMediaId: z.string().trim().max(120).nullable().optional(),
     followGateEnabled: z.boolean().default(false),
     followGateMessage: z.string().trim().max(500).nullable().optional(),
+    flowConfig: AutomationFlowConfigSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.triggerType === "keyword" && data.triggerKeywords.length === 0) {

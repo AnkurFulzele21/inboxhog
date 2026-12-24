@@ -9,6 +9,7 @@ export interface NormalizedMetaEvent {
   commentId: string | null;
   mediaId: string | null;
   externalMessageId: string | null;
+  postbackPayload?: string | null;
   appId?: string | null;
   isEcho: boolean;
   timestamp: number;
@@ -195,9 +196,11 @@ export function parseMetaWebhookPayload(payload: unknown): NormalizedMetaEvent[]
           if (!participantId) continue;
 
           const postbackMid = asString(postback.mid).trim();
-          const fallbackId = `${igAccountId}:${participantId}:${itemTimestamp}`;
+          const postbackPayload = asString(postback.payload).trim() || null;
+          const fallbackSuffix = (postbackPayload || asString(postback.title).trim()).slice(0, 32);
+          const fallbackId = `${igAccountId}:${participantId}:${itemTimestamp}:${fallbackSuffix}`;
           const text =
-            asString(postback.payload).trim() || asString(postback.title).trim();
+            asString(postback.title).trim() || postbackPayload || "";
 
           events.push({
             channel: "instagram",
@@ -210,8 +213,9 @@ export function parseMetaWebhookPayload(payload: unknown): NormalizedMetaEvent[]
             commentId: null,
             mediaId: null,
             externalMessageId: postbackMid || null,
+            postbackPayload,
             appId: null,
-            isEcho: false,
+            isEcho: participantId === igAccountId,
             timestamp: itemTimestamp,
           });
         }

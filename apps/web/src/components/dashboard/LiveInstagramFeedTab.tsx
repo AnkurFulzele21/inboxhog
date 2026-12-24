@@ -141,7 +141,7 @@ export function LiveInstagramFeedTab({
           Connect an Instagram account to browse your live feed
         </h2>
         <p className="mx-auto mt-1.5 max-w-md text-sm text-[#525866]">
-          Pick any Reel you posted natively on Instagram (even with trending audio) and create a keyword Playbook in one click.
+          Pick any Reel you posted natively on Instagram (even with trending audio) and create a keyword automation in one click.
         </p>
         <Link
           href="/dashboard/settings"
@@ -311,7 +311,7 @@ export function LiveInstagramFeedTab({
                     className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] transition-colors hover:bg-[#1D4ED8] hover:text-white"
                   >
                     <Sparkle className="h-3.5 w-3.5" weight="fill" />
-                    Create Playbook from post
+                    Create automation from post
                   </button>
                   <p className="mt-1.5 text-center text-[10px] text-[#667085]">
                     Targets comments specifically on this post

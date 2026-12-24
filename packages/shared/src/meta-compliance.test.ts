@@ -135,6 +135,20 @@ describe("classifyMetaError", () => {
       classifyMetaError({ status: 400, subcode: 2534014 }).category
     ).toBe("already_replied");
     expect(classifyMetaError({ status: 503 }).isRetryable).toBe(true);
+    expect(
+      classifyMetaError({
+        status: 400,
+        code: 9007,
+        message: "Media ID is not available",
+      }).isRetryable
+    ).toBe(true);
+    expect(
+      classifyMetaError({
+        status: 400,
+        subcode: 2207027,
+        message: "The media is not ready for publishing",
+      }).isRetryable
+    ).toBe(true);
     expect(classifyMetaError({ status: 400, code: 100 }).category).toBe(
       "permanent"
     );

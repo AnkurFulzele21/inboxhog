@@ -182,7 +182,7 @@ function extractJsonObject(raw: string): unknown {
   return JSON.parse(candidate);
 }
 
-const ATTEMPT_TIMEOUT_MS = 9_000;
+const ATTEMPT_TIMEOUT_MS = 8_000;
 const CHAIN_DEADLINE_MS = 24_000;
 
 function remainingTimeoutMs(deadlineMs: number): number {
@@ -285,10 +285,15 @@ async function callGemini(
   deadlineMs: number
 ): Promise<{ text: string; usage: AiTokenUsage }> {
   const primaryModel =
-    process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash-lite";
+    process.env.GEMINI_MODEL?.trim() || "gemini-flash-lite-latest";
   const modelsToTry = Array.from(
-    new Set([primaryModel, "gemini-2.5-flash"])
-  ).slice(0, 2);
+    new Set([
+      primaryModel,
+      "gemini-flash-lite-latest",
+      "gemini-3.5-flash-lite",
+      "gemini-flash-latest",
+    ])
+  ).slice(0, 3);
 
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -345,8 +350,10 @@ async function callGemini(
     const retryableGeminiStatus =
       res.status === 404 || res.status === 429 || res.status === 503;
     if (!retryableGeminiStatus || i === modelsToTry.length - 1) {
+      await res.body?.cancel();
       throw new Error(`Gemini HTTP ${res.status}`);
     }
+    await res.body?.cancel();
   }
 
   if (!data) throw new Error(`Gemini HTTP ${lastStatus}`);

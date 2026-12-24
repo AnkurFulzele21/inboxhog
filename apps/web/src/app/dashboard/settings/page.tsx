@@ -206,7 +206,7 @@ export default async function SettingsPage(props: {
       {disconnectedBanner && (
         <div className="flex items-center gap-2.5 rounded-xl border border-[#E4E7EC] bg-white px-4 py-3 text-sm text-[#344054]">
           <CheckCircle className="h-4.5 w-4.5 shrink-0 text-[#525866]" weight="fill" />
-          Instagram account disconnected. Encrypted token, linked Playbooks, scheduled posts, and messages were removed.
+          Instagram account disconnected. Encrypted token, linked automations, scheduled posts, and messages were removed.
         </div>
       )}
       {mappedError && (

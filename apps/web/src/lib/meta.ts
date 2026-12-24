@@ -561,6 +561,248 @@ export async function sendInstagramDirectMessage(params: {
   return { messageId: json.message_id ?? json.id ?? null, usage };
 }
 
+export type InstagramTemplateButton =
+  | { type: "web_url"; title: string; url: string }
+  | { type: "postback"; title: string; payload: string };
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.username || parsed.password) return false;
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function safeSlice(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  let cut = text.slice(0, maxLen);
+  const lastCodeUnit = cut.charCodeAt(cut.length - 1);
+  if (lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff) {
+    cut = cut.slice(0, -1);
+  }
+  return cut;
+}
+
+function sanitizeTemplateButtons(
+  buttons: ReadonlyArray<InstagramTemplateButton>
+): InstagramTemplateButton[] {
+  const out: InstagramTemplateButton[] = [];
+  for (const btn of buttons) {
+    if (out.length >= 3) break;
+    const title = safeSlice((btn.title ?? "").trim(), 20);
+    if (!title) continue;
+    if (btn.type === "web_url") {
+      const url = (btn.url ?? "").trim();
+      if (!isSafeHttpUrl(url)) continue;
+      out.push({ type: "web_url", title, url });
+    } else {
+      const payload = safeSlice((btn.payload ?? "").trim(), 1000);
+      if (!payload) continue;
+      out.push({ type: "postback", title, payload });
+    }
+  }
+  return out;
+}
+
+function buildPlainTextWithButtons(
+  text: string,
+  buttons: ReadonlyArray<InstagramTemplateButton>
+): string {
+  const links = buttons
+    .filter((b): b is { type: "web_url"; title: string; url: string } => b.type === "web_url")
+    .map((b) => `${b.title}: ${b.url}`);
+  const combined = links.length === 0 ? text.trim() : `${text.trim()}\n\n${links.join("\n")}`;
+  if (combined.length <= 1000) return combined;
+  return `${safeSlice(combined, 999)}…`;
+}
+
+function isTemplateRejectionError(err: unknown): boolean {
+  if (!(err instanceof MetaApiError)) return false;
+  if (err.isRetryable) return false;
+  if (
+    err.classification.tripCircuitBreaker ||
+    err.classification.needsReconnect ||
+    err.classification.category === "window_closed" ||
+    err.classification.category === "already_replied"
+  ) {
+    return false;
+  }
+  return err.status === 400;
+}
+
+/**
+ * Sends an Instagram DM or Private Reply with up to 3 interactive buttons.
+ * - For IGSID (`{ id }`): tries `button` template → `generic` template → plain text + URLs.
+ * - For Comment Private Reply (`{ comment_id }`): tries `generic` template → plain text + URLs.
+ * Guarantees the recipient always receives the message even if Meta rejects structured templates.
+ */
+export async function sendInstagramInteractiveMessage(params: {
+  igAccountId: string;
+  recipient: { id: string } | { comment_id: string };
+  text: string;
+  buttons: ReadonlyArray<InstagramTemplateButton>;
+  fallbackText?: string;
+  accessToken: string;
+}): Promise<{
+  messageId: string | null;
+  usage: MetaUsageTelemetry;
+  mode: "button_template" | "generic_template" | "plain_text";
+}> {
+  const cleanButtons = sanitizeTemplateButtons(params.buttons);
+  const plainBody =
+    params.fallbackText?.trim()
+      ? (params.fallbackText.trim().length <= 1000
+          ? params.fallbackText.trim()
+          : `${safeSlice(params.fallbackText.trim(), 999)}…`)
+      : buildPlainTextWithButtons(params.text, cleanButtons);
+  const deadlineMs = Date.now() + 24_000;
+
+  const postPayload = async (message: Record<string, unknown>) => {
+    const remainingMs = Math.max(2_000, Math.min(12_000, deadlineMs - Date.now()));
+    const res = await fetch(
+      `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${params.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recipient: params.recipient,
+          message,
+        }),
+        signal: AbortSignal.timeout(remainingMs),
+      }
+    );
+    const bodyText = await res.text();
+    const usage = parseMetaUsageHeaders(res.headers);
+    if (!res.ok) {
+      throw buildMetaApiError(res.status, bodyText, res.headers);
+    }
+    const json = parseMetaJson<{ message_id?: string; id?: string }>(
+      bodyText,
+      res.status
+    );
+    return { messageId: json.message_id ?? json.id ?? null, usage };
+  };
+
+  if (cleanButtons.length === 0) {
+    const plain = await postPayload({ text: plainBody });
+    return { ...plain, mode: "plain_text" };
+  }
+
+  const isCommentReply = "comment_id" in params.recipient;
+  const trimmedText = params.text.trim();
+  const genericElement: Record<string, unknown> = {
+    title: safeSlice(trimmedText, 80) || "Message",
+    buttons: cleanButtons,
+  };
+  if (trimmedText.length > 80) {
+    genericElement.subtitle = safeSlice(trimmedText.slice(80), 80);
+  }
+
+  if (!isCommentReply && trimmedText.length <= 640) {
+    try {
+      const btnRes = await postPayload({
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "button",
+            text: safeSlice(trimmedText, 640),
+            buttons: cleanButtons,
+          },
+        },
+      });
+      return { ...btnRes, mode: "button_template" };
+    } catch (err) {
+      if (!isTemplateRejectionError(err)) throw err;
+    }
+  }
+
+  if (trimmedText.length <= 160 || !isCommentReply) {
+    try {
+      const genRes = await postPayload({
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "generic",
+            elements: [genericElement],
+          },
+        },
+      });
+      return { ...genRes, mode: "generic_template" };
+    } catch (err) {
+      if (!isTemplateRejectionError(err)) throw err;
+    }
+  }
+
+  const fallbackRes = await postPayload({ text: plainBody });
+  return { ...fallbackRes, mode: "plain_text" };
+}
+
+/**
+ * Checks whether an Instagram-scoped user follows the connected Business/Creator account.
+ * Returns `isFollowing: null` when Meta omits the field (HTTP 200 without consent),
+ * and surfaces structured `metaError` so auth/policy/rate-limit errors hit compliance handling.
+ */
+export async function checkInstagramUserFollowsBusiness(params: {
+  igScopedUserId: string;
+  accessToken: string;
+}): Promise<{
+  isFollowing: boolean | null;
+  username: string | null;
+  error?: string;
+  metaError?: MetaApiError;
+  usage?: MetaUsageTelemetry;
+}> {
+  const cleanId = params.igScopedUserId.trim();
+  if (!/^\d{5,32}$/.test(cleanId)) {
+    return { isFollowing: null, username: null, error: "invalid_igsid" };
+  }
+  try {
+    const res = await fetch(
+      `${getGraphApiBase()}/${encodeURIComponent(cleanId)}?fields=name,username,is_user_follow_business`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${params.accessToken}` },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    const usage = parseMetaUsageHeaders(res.headers);
+    const text = await res.text();
+    if (!res.ok) {
+      const metaError = buildMetaApiError(res.status, text, res.headers);
+      return {
+        isFollowing: null,
+        username: null,
+        error: `Meta HTTP ${res.status}`,
+        metaError,
+        usage,
+      };
+    }
+    const json = parseMetaJson<{
+      username?: string;
+      is_user_follow_business?: boolean;
+    }>(text, res.status);
+    return {
+      isFollowing:
+        typeof json.is_user_follow_business === "boolean"
+          ? json.is_user_follow_business
+          : null,
+      username: typeof json.username === "string" ? json.username : null,
+      usage,
+    };
+  } catch (err) {
+    return {
+      isFollowing: null,
+      username: null,
+      error: err instanceof Error ? err.message.slice(0, 140) : "follow_check_failed",
+    };
+  }
+}
+
 /**
  * Creates an Instagram Reels media container (Step 1 of Reel publishing).
  */

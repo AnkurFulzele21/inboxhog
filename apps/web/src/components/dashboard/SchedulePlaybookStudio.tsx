@@ -22,6 +22,11 @@ import { VisualCalendarView } from "./VisualCalendarView";
 import { LiveInstagramFeedTab } from "./LiveInstagramFeedTab";
 import { ReelComposerDrawer } from "./ReelComposerDrawer";
 import {
+  dispatchScheduleUpdated,
+  notifyDashboard,
+  openScheduledActivityDrawer,
+} from "./DashboardNotifications";
+import {
   SequencesManagerTab,
   type StudioSequence,
 } from "./SequencesManagerTab";
@@ -51,6 +56,16 @@ export interface StudioTemplate {
   created_at: string;
 }
 
+export interface StudioFlowConfig {
+  ctaButtons?: ApprovedLink[];
+  confirmBeforeLink?: boolean;
+  confirmButtonLabel?: string;
+  followGateVisitLabel?: string;
+  followGateConfirmLabel?: string;
+  followGateNotFollowingMessage?: string;
+  rewardDmMessage?: string;
+}
+
 export interface StudioPlaybook {
   id: string;
   social_account_id: string;
@@ -68,6 +83,7 @@ export interface StudioPlaybook {
   target_media_id?: string | null;
   follow_gate_enabled?: boolean;
   follow_gate_message?: string | null;
+  flow_config?: StudioFlowConfig | null;
 }
 
 export interface StudioPostPublishOptions {
@@ -192,7 +208,7 @@ export function SchedulePlaybookStudio({
       setPlaybooks((prev) =>
         prev.map((p) => (p.id === pb.id ? { ...p, is_active: !next } : p))
       );
-      setError("Could not update Playbook status.");
+      setError("Could not update automation status.");
     } finally {
       setBusyId(null);
     }
@@ -205,9 +221,10 @@ export function SchedulePlaybookStudio({
     try {
       const res = await fetch(`/api/playbooks/${pb.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed");
+      notifyDashboard({ message: `Deleted "${pb.name}".`, tone: "info" });
     } catch {
       setPlaybooks(prev);
-      setError("Could not delete Playbook.");
+      setError("Could not delete automation.");
     }
   };
 
@@ -302,7 +319,12 @@ export function SchedulePlaybookStudio({
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Could not delete Reel.");
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
-      setNotice("Reel deleted and pending media cleaned up.");
+      dispatchScheduleUpdated();
+      notifyDashboard({
+        message: "Reel deleted and pending media cleaned up.",
+        tone: "info",
+        showActivityAction: true,
+      });
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete Reel.");
@@ -324,7 +346,12 @@ export function SchedulePlaybookStudio({
       };
       if (!res.ok || !json.post) throw new Error(json.error || "Could not publish Reel.");
       setPosts((prev) => prev.map((p) => (p.id === post.id ? json.post! : p)));
-      setNotice("Queued for immediate Instagram publishing.");
+      dispatchScheduleUpdated();
+      notifyDashboard({
+        message: "Queued for immediate Instagram publishing.",
+        tone: "success",
+        showActivityAction: true,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not publish Reel.");
     }
@@ -370,7 +397,7 @@ export function SchedulePlaybookStudio({
         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
       >
         <Plus className="h-3.5 w-3.5" weight="bold" />
-        New Playbook
+        New automation
       </button>
     );
   };
@@ -386,7 +413,7 @@ export function SchedulePlaybookStudio({
         >
           {(
             [
-              { id: "playbooks", label: `Playbooks (${playbooks.length})` },
+              { id: "playbooks", label: `Automations (${playbooks.length})` },
               { id: "sequences", label: `Sequences (${seqCount})` },
               { id: "calendar", label: `Calendar (${posts.length})` },
               { id: "feed", label: "Live Feed" },
@@ -512,7 +539,7 @@ export function SchedulePlaybookStudio({
                 <MagnifyingGlass className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#8A94A6]" />
                 <input
                   type="search"
-                  aria-label="Search Playbooks"
+                  aria-label="Search automations"
                   value={pbSearch}
                   onChange={(e) => setPbSearch(e.target.value)}
                   placeholder="Search…"
@@ -532,7 +559,7 @@ export function SchedulePlaybookStudio({
                 <option value="paused">Paused</option>
               </select>
               <select
-                aria-label="Sort Playbooks"
+                aria-label="Sort automations"
                 value={pbSort}
                 onChange={(e) =>
                   setPbSort(e.target.value as "newest" | "name" | "live")
@@ -591,7 +618,7 @@ export function SchedulePlaybookStudio({
                 className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
               >
                 <Plus className="h-3.5 w-3.5" weight="bold" />
-                New Playbook
+                New automation
               </button>
             </div>
           ) : pbView === "grid" ? (
@@ -809,6 +836,7 @@ export function SchedulePlaybookStudio({
           }}
           onPostNow={handlePostNow}
           onDeletePost={handleDeletePost}
+          onOpenActivity={openScheduledActivityDrawer}
         />
       )}
 
@@ -835,14 +863,20 @@ export function SchedulePlaybookStudio({
         onSaved={(pb, meta) => {
           if (meta.isEdit) {
             setPlaybooks((prev) => prev.map((p) => (p.id === pb.id ? pb : p)));
-            setNotice(`Updated "${pb.name}".`);
+            notifyDashboard({
+              message: meta.migrationRequired
+                ? `Updated "${pb.name}". Apply SQL migration 0010 in Supabase to persist interactive button settings.`
+                : `Updated "${pb.name}".`,
+              tone: meta.migrationRequired ? "info" : "success",
+            });
           } else {
             setPlaybooks((prev) => [pb, ...prev]);
-            setNotice(
-              meta.migrationRequired
-                ? `Saved base "${pb.name}". Apply 0005_company_saas_os.sql for folders & targeting.`
-                : `Published "${pb.name}".`
-            );
+            notifyDashboard({
+              message: meta.migrationRequired
+                ? `Saved base "${pb.name}". Apply SQL migrations 0005 & 0010 for interactive button settings.`
+                : `Published "${pb.name}".`,
+              tone: "success",
+            });
           }
         }}
       />
@@ -855,7 +889,7 @@ export function SchedulePlaybookStudio({
           setFolderModalOpen(false);
         }}
         title="New folder"
-        subtitle="Group Playbooks by campaign or launch"
+        subtitle="Group automations by campaign or launch"
         maxWidthClass="max-w-sm"
       >
         <form onSubmit={handleCreateFolder} className="space-y-4">
@@ -904,26 +938,31 @@ export function SchedulePlaybookStudio({
         editingPost={editingPost}
         prefillDateIso={reelPrefillDate}
         onSaved={(savedPost, meta) => {
+          dispatchScheduleUpdated();
           if (meta.isEdit) {
             setPosts((prev) =>
               prev.map((p) => (p.id === savedPost.id ? savedPost : p))
             );
-            setNotice(
-              meta.migrationRequired
-                ? "Reel rescheduled. Run migration 0009_reel_scheduler_options.sql in Supabase to save cover, audio, and collaborators."
+            notifyDashboard({
+              message: meta.migrationRequired
+                ? "Reel rescheduled. Run migration 0009 in Supabase to save cover, audio, and collaborators."
                 : meta.publishNow
                   ? "Reel queued for immediate publishing."
-                  : "Reel updated and rescheduled."
-            );
+                  : "Reel updated and rescheduled.",
+              tone: "success",
+              showActivityAction: true,
+            });
           } else {
             setPosts((prev) => [savedPost, ...prev]);
-            setNotice(
-              meta.migrationRequired
-                ? "Reel scheduled. Run migration 0009_reel_scheduler_options.sql in Supabase to save cover, audio, and collaborators."
+            notifyDashboard({
+              message: meta.migrationRequired
+                ? "Reel scheduled. Run migration 0009 in Supabase to save cover, audio, and collaborators."
                 : meta.publishNow
                   ? "Reel uploaded and queued to post now."
-                  : "Reel scheduled in your local timezone."
-            );
+                  : "Reel scheduled in your local timezone.",
+              tone: "success",
+              showActivityAction: true,
+            });
           }
         }}
       />

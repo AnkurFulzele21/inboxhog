@@ -60,6 +60,12 @@ export function InstagramPhonePreview({
   targetMediaId = "",
   followGateEnabled = false,
   followGateMessage = "",
+  followGateVisitLabel = "Visit Profile",
+  followGateConfirmLabel = "I'm following",
+  followGateNotFollowingMessage = "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link.",
+  confirmBeforeLink = false,
+  confirmButtonLabel = "Send me the guide",
+  rewardDmMessage = "",
   safetyMode = "draft_approve",
   simInput,
   onSimInputChange,
@@ -76,6 +82,12 @@ export function InstagramPhonePreview({
   targetMediaId?: string;
   followGateEnabled?: boolean;
   followGateMessage?: string;
+  followGateVisitLabel?: string;
+  followGateConfirmLabel?: string;
+  followGateNotFollowingMessage?: string;
+  confirmBeforeLink?: boolean;
+  confirmButtonLabel?: string;
+  rewardDmMessage?: string;
   safetyMode?: "auto_send" | "draft_approve";
   simInput: string;
   onSimInputChange: (val: string) => void;
@@ -83,6 +95,7 @@ export function InstagramPhonePreview({
   reelImageSrc?: string;
 }) {
   const [view, setView] = useState<"reel" | "comments" | "dm">(defaultView);
+  const [simFollowing, setSimFollowing] = useState(true);
   const prefersReducedMotion = useReducedMotion();
 
   const cleanHandle = accountHandle.replace(/^@+/, "").trim() || "yourbrand";
@@ -397,38 +410,96 @@ export function InstagramPhonePreview({
                     </div>
                   </div>
 
-                  {/* Optional Follow-for-Link Preview Card */}
-                  {followGateEnabled && (
-                    <div className="ml-auto max-w-[88%] rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] px-3.5 py-2.5 text-[11.5px] text-[#0B0D12]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold">Follow check</span>
-                        <span className="text-[9.5px] font-medium text-[#667085]">
-                          Preview only
-                        </span>
+                  {/* Interactive Follow-Gate Flow Preview */}
+                  {followGateEnabled ? (
+                    <>
+                      <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[12px] text-[#0B0D12]">
+                        <p className="px-3.5 py-2.5 leading-snug">
+                          {followGateMessage.trim() ||
+                            "Tap Follow on our profile to unlock your link."}
+                        </p>
+                        <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center text-[11.5px] font-semibold text-[#1D4ED8]">
+                          <div className="py-2">{followGateVisitLabel || "Visit Profile"}</div>
+                          <div className="py-2">{followGateConfirmLabel || "I'm following"}</div>
+                        </div>
                       </div>
-                      <p className="mt-1 leading-snug text-[#525866]">
-                        {followGateMessage.trim() ||
-                          "Tap Follow on our profile to unlock your link."}
+
+                      <div className="flex items-end gap-1.5">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2F4F7] text-[8px] font-semibold text-[#344054]">
+                          MB
+                        </span>
+                        <div className="max-w-[78%] rounded-[18px] rounded-bl-[5px] bg-[#EFEFEF] px-3 py-1.5 text-[11.5px] text-[#0B0D12]">
+                          {followGateConfirmLabel || "I'm following"}
+                        </div>
+                      </div>
+
+                      {simFollowing ? (
+                        <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] text-white">
+                          <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-relaxed">
+                            {(rewardDmMessage.trim() || renderedDm)
+                              .replace(/\{\{\s*handle\s*\}\}/gi, "@maya.builds")
+                              .replace(/\{\{\s*username\s*\}\}/gi, "maya.builds")}
+                          </p>
+                          {validLinks.length > 0 && (
+                            <div className="divide-y divide-white/20 border-t border-white/20 text-center text-[11.5px] font-semibold text-white">
+                              {validLinks.slice(0, 3).map((lnk, idx) => (
+                                <div key={`${lnk.label}-${idx}`} className="py-2">
+                                  {lnk.label}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]">
+                          <p className="px-3.5 py-2.5 leading-snug">
+                            {followGateNotFollowingMessage}
+                          </p>
+                          <div className="divide-y divide-[#EAECEF] border-t border-[#EAECEF] bg-white text-center font-semibold text-[#1D4ED8]">
+                            <div className="py-2">{followGateVisitLabel || "Visit Profile"}</div>
+                            <div className="py-2">{followGateConfirmLabel || "I'm following"}</div>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : confirmBeforeLink ? (
+                    <>
+                      <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] text-white">
+                        <p className="whitespace-pre-wrap break-words px-3.5 py-2.5 leading-relaxed">
+                          {renderedDm}
+                        </p>
+                        <div className="border-t border-white/20 py-2 text-center text-[11.5px] font-semibold">
+                          {confirmButtonLabel || "Send me the guide"}
+                        </div>
+                      </div>
+                      {validLinks.length > 0 && (
+                        <div className="ml-auto max-w-[86%] overflow-hidden rounded-[18px] rounded-br-[5px] border border-[#EAECEF] bg-[#F8F9FA] text-[11.5px] text-[#0B0D12]">
+                          <div className="divide-y divide-[#EAECEF] text-center font-semibold text-[#1D4ED8]">
+                            {validLinks.slice(0, 3).map((lnk, idx) => (
+                              <div key={`${lnk.label}-${idx}`} className="py-2">
+                                {lnk.label}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="ml-auto max-w-[88%] overflow-hidden rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] text-[12px] leading-relaxed text-white">
+                      <p className="whitespace-pre-wrap break-words px-3.5 py-2.5">
+                        {renderedDm}
                       </p>
+                      {validLinks.length > 0 && (
+                        <div className="divide-y divide-white/20 border-t border-white/20 text-center text-[11.5px] font-semibold text-white">
+                          {validLinks.slice(0, 3).map((lnk, idx) => (
+                            <div key={`${lnk.label}-${idx}`} className="py-2">
+                              {lnk.label}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
-
-                  {/* Outgoing DM Bubble (Cobalt, authentic IG Direct style) */}
-                  <div className="ml-auto max-w-[86%] space-y-2 rounded-[18px] rounded-br-[5px] bg-[#1D4ED8] px-3.5 py-2.5 text-[12px] leading-relaxed text-white">
-                    <p className="whitespace-pre-wrap break-words">{renderedDm}</p>
-                    {validLinks.length > 0 && (
-                      <div className="space-y-1.5 pt-0.5">
-                        {validLinks.slice(0, 3).map((lnk, idx) => (
-                          <div
-                            key={`${lnk.label}-${idx}`}
-                            className="rounded-xl bg-white/16 px-3 py-1.5 text-center text-[11.5px] font-semibold text-white"
-                          >
-                            {lnk.label}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
 
                   <p className="text-right text-[10px] text-[#8A94A6]">
                     {safetyMode === "auto_send" ? "Sent" : "Held in Drafts"}
@@ -457,6 +528,32 @@ export function InstagramPhonePreview({
 
       {/* Compact Interactive Test Input */}
       <div className="mt-4 w-full max-w-[290px] space-y-2">
+        {followGateEnabled && view === "dm" && (
+          <div className="grid grid-cols-2 rounded-full border border-[#EAECEF] bg-white p-0.5 text-[11px] font-medium">
+            <button
+              type="button"
+              aria-pressed={simFollowing}
+              onClick={() => setSimFollowing(true)}
+              className={cn(
+                "rounded-full py-1 transition-colors",
+                simFollowing ? "bg-[#1D4ED8] text-white" : "text-[#667085]"
+              )}
+            >
+              Following
+            </button>
+            <button
+              type="button"
+              aria-pressed={!simFollowing}
+              onClick={() => setSimFollowing(false)}
+              className={cn(
+                "rounded-full py-1 transition-colors",
+                !simFollowing ? "bg-[#0B0D12] text-white" : "text-[#667085]"
+              )}
+            >
+              Not following
+            </button>
+          </div>
+        )}
         <div className="flex items-center gap-2 rounded-full border border-[#EAECEF] bg-white px-3 py-1.5 focus-within:border-[#1D4ED8]">
           <Play className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="fill" />
           <input

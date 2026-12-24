@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import {
   ApprovedLinkSchema,
+  AutomationFlowConfigSchema,
   SafetyModeSchema,
   TargetScopeSchema,
   TriggerTypeSchema,
@@ -16,7 +17,8 @@ const UuidSchema = z.string().uuid();
 
 const BASE_SELECT =
   "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, created_at, updated_at";
-const FULL_SELECT = `${BASE_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+const MID_SELECT = `${BASE_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+const FULL_SELECT = `${MID_SELECT}, flow_config`;
 
 function isMissingColumn(
   err: { code?: string; message?: string } | null | undefined
@@ -46,6 +48,7 @@ const PlaybookPatchSchema = z.object({
   targetMediaId: z.string().trim().max(120).nullable().optional(),
   followGateEnabled: z.boolean().optional(),
   followGateMessage: z.string().trim().max(500).nullable().optional(),
+  flowConfig: AutomationFlowConfigSchema.optional(),
 });
 
 export async function PATCH(
@@ -187,6 +190,8 @@ export async function PATCH(
   if (parsed.data.followGateMessage !== undefined)
     updatePayload.follow_gate_message =
       parsed.data.followGateMessage?.trim() || null;
+  if (parsed.data.flowConfig !== undefined)
+    updatePayload.flow_config = parsed.data.flowConfig;
 
   if (Object.keys(updatePayload).length === 0) {
     return NextResponse.json(
@@ -205,10 +210,34 @@ export async function PATCH(
 
   if (updated.error) {
     if (isMissingColumn(updated.error)) {
+      const { flow_config: _ignored, ...withoutFlow } = updatePayload;
+      if (Object.keys(withoutFlow).length > 0) {
+        const midUpdated = await supabase
+          .from("playbooks")
+          .update(withoutFlow)
+          .eq("id", id)
+          .eq("workspace_id", context.workspaceId)
+          .select(MID_SELECT)
+          .maybeSingle();
+        if (!midUpdated.error && midUpdated.data) {
+          await supabase.from("audit_logs").insert({
+            workspace_id: context.workspaceId,
+            actor_user_id: context.userId,
+            action: "playbook.updated",
+            resource_type: "playbook",
+            resource_id: id,
+            metadata: { fields: Object.keys(withoutFlow) },
+          });
+          return NextResponse.json(
+            { playbook: midUpdated.data, migrationRequired: true },
+            { headers: NO_STORE }
+          );
+        }
+      }
       return NextResponse.json(
         {
           error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to save folders, target scope, or Follow-for-Link settings.",
+            "Apply supabase/migrations/0010_automation_interactive_buttons.sql in Supabase SQL Editor to save interactive button settings.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }

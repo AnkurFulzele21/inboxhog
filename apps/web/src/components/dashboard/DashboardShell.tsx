@@ -10,6 +10,7 @@ import {
   ChartBar,
   ChatCircleDots,
   Check,
+  ClockCounterClockwise,
   CreditCard,
   FilmSlate,
   GearSix,
@@ -26,6 +27,25 @@ import {
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { Sidebar, SidebarBody, SidebarLink, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import {
+  DashboardToastViewport,
+  onOpenScheduledActivity,
+} from "./DashboardNotifications";
+import { ScheduledActivityDrawer } from "./ScheduledActivityDrawer";
+
+function getWorkspacePageLabel(pathname: string): string {
+  if (pathname.startsWith("/dashboard/schedule")) return "Automations";
+  if (pathname.startsWith("/dashboard/leads")) return "Contacts";
+  if (pathname.startsWith("/dashboard/ai")) return "InboxHog AI";
+  if (pathname.startsWith("/dashboard/inbox")) return "Inbox";
+  if (pathname.startsWith("/dashboard/analytics")) return "Analytics";
+  if (pathname.startsWith("/dashboard/agents")) return "Agent Connect";
+  if (pathname.startsWith("/dashboard/accounts")) return "Accounts";
+  if (pathname.startsWith("/dashboard/billing")) return "Billing";
+  if (pathname.startsWith("/dashboard/onboarding")) return "Onboarding";
+  if (pathname.startsWith("/dashboard/settings")) return "Settings";
+  return "Home";
+}
 
 export interface ShellAccount {
   id: string;
@@ -436,10 +456,15 @@ export function DashboardShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
 
   useEffect(() => {
     setPendingHref(null);
   }, [pathname]);
+
+  useEffect(() => {
+    return onOpenScheduledActivity(() => setActivityOpen(true));
+  }, []);
 
   useEffect(() => {
     if (!pendingHref) return;
@@ -476,7 +501,7 @@ export function DashboardShell({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F2F4F7] text-[#0B0D12] lg:flex-row">
+    <div className="flex min-h-dvh flex-col bg-[#F2F4F7] text-[#0B0D12] lg:h-dvh lg:flex-row lg:overflow-hidden">
       {navigating ? (
         <div
           aria-hidden="true"
@@ -511,26 +536,46 @@ export function DashboardShell({
 
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col lg:mt-2 lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-[#E4E7EC]",
-          isInboxRoute
-            ? "overflow-hidden bg-white lg:h-[calc(100vh-0.5rem)]"
-            : "bg-[#F8F9FB]"
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:mt-2 lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-[#E4E7EC]",
+          isInboxRoute ? "bg-white" : "bg-[#F8F9FB]"
         )}
       >
+        {!isInboxRoute && (
+          <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[#EAECEF] bg-white px-5 sm:px-7">
+            <span className="font-display truncate text-sm font-semibold tracking-[-0.015em] text-[#0B0D12]">
+              {getWorkspacePageLabel(activeRoute)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActivityOpen(true)}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
+            >
+              <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span className="hidden sm:inline">Scheduled activity</span>
+              <span className="sm:hidden">Activity</span>
+            </button>
+          </header>
+        )}
         {schemaMissing && (
-          <div className="border-b border-[#EAECEF] bg-[#FAFAFB] px-5 py-2.5 text-xs text-[#525866]">
+          <div className="shrink-0 border-b border-[#EAECEF] bg-[#FAFAFB] px-5 py-2.5 text-xs text-[#525866]">
             Database setup pending — apply migrations in Supabase SQL Editor.
           </div>
         )}
         <main
           className={cn(
-            "min-w-0 flex-1",
-            isInboxRoute ? "min-h-0" : "p-5 sm:p-7 lg:p-8"
+            "min-h-0 min-w-0 flex-1",
+            isInboxRoute ? "overflow-hidden" : "overflow-y-auto p-5 sm:p-7 lg:p-8"
           )}
         >
           {children}
         </main>
       </div>
+
+      <ScheduledActivityDrawer
+        open={activityOpen}
+        onClose={() => setActivityOpen(false)}
+      />
+      <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />
     </div>
   );
 }

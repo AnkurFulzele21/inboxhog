@@ -9,7 +9,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 const BASE_SELECT =
   "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, created_at, updated_at";
-const FULL_SELECT = `${BASE_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+const MID_SELECT = `${BASE_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+const FULL_SELECT = `${MID_SELECT}, flow_config`;
 
 function isMissingColumn(
   err: { code?: string; message?: string } | null | undefined
@@ -37,6 +38,17 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (fullRes.error && isMissingColumn(fullRes.error)) {
+    const midRes = await supabase
+      .from("playbooks")
+      .select(MID_SELECT)
+      .eq("workspace_id", context.workspaceId)
+      .order("created_at", { ascending: false });
+    if (!midRes.error) {
+      return NextResponse.json(
+        { playbooks: midRes.data ?? [], migrationRequired: true },
+        { status: 200, headers: NO_STORE }
+      );
+    }
     const baseRes = await supabase
       .from("playbooks")
       .select(BASE_SELECT)
@@ -148,23 +160,51 @@ export async function POST(request: NextRequest) {
     is_active: true,
   };
 
+  const midInsertPayload = {
+    ...baseInsert,
+    folder_id: parsed.data.folderId ?? null,
+    target_scope: parsed.data.targetScope ?? "any_post",
+    target_media_id:
+      parsed.data.targetScope === "specific_post"
+        ? parsed.data.targetMediaId?.trim() || null
+        : null,
+    follow_gate_enabled: Boolean(parsed.data.followGateEnabled),
+    follow_gate_message: parsed.data.followGateMessage?.trim() || null,
+  };
+
   let inserted = await supabase
     .from("playbooks")
     .insert({
-      ...baseInsert,
-      folder_id: parsed.data.folderId ?? null,
-      target_scope: parsed.data.targetScope ?? "any_post",
-      target_media_id:
-        parsed.data.targetScope === "specific_post"
-          ? parsed.data.targetMediaId?.trim() || null
-          : null,
-      follow_gate_enabled: Boolean(parsed.data.followGateEnabled),
-      follow_gate_message: parsed.data.followGateMessage?.trim() || null,
+      ...midInsertPayload,
+      flow_config: parsed.data.flowConfig ?? {},
     })
     .select(FULL_SELECT)
     .single();
 
   if (inserted.error && isMissingColumn(inserted.error)) {
+    const midInsert = await supabase
+      .from("playbooks")
+      .insert(midInsertPayload)
+      .select(MID_SELECT)
+      .single();
+    if (!midInsert.error && midInsert.data) {
+      await supabase.from("audit_logs").insert({
+        workspace_id: context.workspaceId,
+        actor_user_id: context.userId,
+        action: "playbook.created",
+        resource_type: "playbook",
+        resource_id: midInsert.data.id,
+        metadata: {
+          trigger_type: midInsert.data.trigger_type,
+          safety_mode: midInsert.data.safety_mode,
+          target_scope: midInsert.data.target_scope ?? "any_post",
+        },
+      });
+      return NextResponse.json(
+        { playbook: midInsert.data, migrationRequired: true },
+        { status: 201, headers: NO_STORE }
+      );
+    }
     const fallbackInsert = await supabase
       .from("playbooks")
       .insert(baseInsert)

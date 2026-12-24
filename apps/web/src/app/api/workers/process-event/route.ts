@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  AutomationFlowConfigSchema,
   CONTACT_PLAYBOOK_COOLDOWN_SECONDS,
   decryptSecret,
   detectConsentKeyword,
@@ -12,6 +13,7 @@ import {
   validateOutboundDmCompliance,
   verifyQstashSignature,
   type ApprovedLink,
+  type AutomationFlowConfig,
   type MatchablePlaybook,
   type NormalizedMetaEvent,
 } from "@inboxhog/shared";
@@ -46,10 +48,12 @@ import {
 } from "@/lib/usage-quotas";
 import { upsertLeadFromInteraction } from "@/lib/leads";
 import {
+  checkInstagramUserFollowsBusiness,
   MetaApiError,
   replyToInstagramComment,
   sendInstagramDirectMessage,
-  sendInstagramPrivateReply,
+  sendInstagramInteractiveMessage,
+  type InstagramTemplateButton,
 } from "@/lib/meta";
 
 const MAX_WORKER_BYTES = 1_048_576;
@@ -76,6 +80,77 @@ interface FullPlaybookRow extends MatchablePlaybook {
   approvedLinks: ApprovedLink[];
   followGateEnabled?: boolean;
   followGateMessage?: string | null;
+  flowConfig: AutomationFlowConfig;
+}
+
+const DEFAULT_FLOW_CONFIG = AutomationFlowConfigSchema.parse({});
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TEXT_FOLLOW_CONFIRM_RE = /^(?:i'?m\s+)?(?:following|followed|done|yes|check|unlocked?)$/i;
+
+function buildRewardButtons(pb: FullPlaybookRow): InstagramTemplateButton[] {
+  const configured = pb.flowConfig.ctaButtons ?? [];
+  if (configured.length > 0) {
+    return configured.slice(0, 3).map((b) => ({
+      type: "web_url" as const,
+      title: b.label.slice(0, 20),
+      url: b.url,
+    }));
+  }
+  return pb.approvedLinks.slice(0, 3).map((l) => ({
+    type: "web_url" as const,
+    title: l.label.slice(0, 20),
+    url: l.url,
+  }));
+}
+
+function buildFollowGateButtons(
+  pb: FullPlaybookRow,
+  accountHandle: string
+): InstagramTemplateButton[] {
+  const cleanHandle = stripLeadingAt(accountHandle);
+  return [
+    {
+      type: "web_url",
+      title: (pb.flowConfig.followGateVisitLabel || "Visit Profile").slice(0, 20),
+      url: `https://instagram.com/${encodeURIComponent(cleanHandle)}`,
+    },
+    {
+      type: "postback",
+      title: (pb.flowConfig.followGateConfirmLabel || "I'm following").slice(0, 20),
+      payload: `IH_VERIFY_FOLLOW:${pb.id}`,
+    },
+  ];
+}
+
+function buildRewardFallbackText(
+  message: string,
+  buttons: ReadonlyArray<InstagramTemplateButton>
+): string {
+  const missing = buttons
+    .filter((b): b is { type: "web_url"; title: string; url: string } => b.type === "web_url")
+    .filter((b) => {
+      const escaped = b.url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return !new RegExp(`(?:^|\\s)${escaped}(?:$|\\s|[.,!?)])`).test(message);
+    })
+    .map((b) => `${b.title}: ${b.url}`);
+  if (missing.length === 0) return message;
+  return `${message}\n\n${missing.join("\n")}`;
+}
+
+function parseInteractivePostbackAction(
+  event: NormalizedMetaEvent
+): { kind: "verify_follow" | "send_reward"; playbookId: string } | null {
+  const payload = (event.postbackPayload ?? "").trim();
+  if (!payload) return null;
+  if (payload.startsWith("IH_VERIFY_FOLLOW:")) {
+    const id = payload.slice("IH_VERIFY_FOLLOW:".length).trim();
+    if (UUID_RE.test(id)) return { kind: "verify_follow", playbookId: id };
+  }
+  if (payload.startsWith("IH_SEND_REWARD:")) {
+    const id = payload.slice("IH_SEND_REWARD:".length).trim();
+    if (UUID_RE.test(id)) return { kind: "send_reward", playbookId: id };
+  }
+  return null;
 }
 
 function isMissingColumnError(
@@ -436,7 +511,7 @@ export async function POST(request: NextRequest) {
       admin
         .from("playbooks")
         .select(
-          "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, target_scope, target_media_id, follow_gate_enabled, follow_gate_message"
+          "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, target_scope, target_media_id, follow_gate_enabled, follow_gate_message, flow_config"
         )
         .eq("workspace_id", account.workspace_id)
         .eq("social_account_id", account.id)
@@ -463,25 +538,39 @@ export async function POST(request: NextRequest) {
       target_media_id?: string | null;
       follow_gate_enabled?: boolean;
       follow_gate_message?: string | null;
+      flow_config?: unknown;
     }> = [];
 
     if (pbFullRes.error && isMissingColumnError(pbFullRes.error)) {
-      const pbBaseRes = await admin
+      const pbMidRes = await admin
         .from("playbooks")
         .select(
-          "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active"
+          "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active, target_scope, target_media_id, follow_gate_enabled, follow_gate_message"
         )
         .eq("workspace_id", account.workspace_id)
         .eq("social_account_id", account.id)
         .eq("is_active", true)
         .order("created_at", { ascending: true });
-      if (pbBaseRes.error) {
-        return NextResponse.json(
-          { error: "Failed to load playbooks." },
-          { status: 500 }
-        );
+      if (!pbMidRes.error) {
+        rawPlaybooks = pbMidRes.data ?? [];
+      } else {
+        const pbBaseRes = await admin
+          .from("playbooks")
+          .select(
+            "id, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active"
+          )
+          .eq("workspace_id", account.workspace_id)
+          .eq("social_account_id", account.id)
+          .eq("is_active", true)
+          .order("created_at", { ascending: true });
+        if (pbBaseRes.error) {
+          return NextResponse.json(
+            { error: "Failed to load playbooks." },
+            { status: 500 }
+          );
+        }
+        rawPlaybooks = pbBaseRes.data ?? [];
       }
-      rawPlaybooks = pbBaseRes.data ?? [];
     } else if (pbFullRes.error) {
       return NextResponse.json(
         { error: "Failed to load playbooks." },
@@ -491,23 +580,27 @@ export async function POST(request: NextRequest) {
       rawPlaybooks = pbFullRes.data ?? [];
     }
 
-    const playbooks: FullPlaybookRow[] = rawPlaybooks.map((p) => ({
-      id: p.id,
-      triggerType: p.trigger_type,
-      triggerKeywords: p.trigger_keywords ?? [],
-      publicReplyTemplates: p.public_reply_templates ?? [],
-      openingDmTemplate: p.opening_dm_template,
-      aiCloserGoal: p.ai_closer_goal ?? "",
-      approvedLinks: Array.isArray(p.approved_links)
-        ? (p.approved_links as ApprovedLink[])
-        : [],
-      safetyMode: p.safety_mode,
-      isActive: p.is_active,
-      targetScope: p.target_scope ?? "any_post",
-      targetMediaId: p.target_media_id ?? null,
-      followGateEnabled: Boolean(p.follow_gate_enabled),
-      followGateMessage: p.follow_gate_message ?? null,
-    }));
+    const playbooks: FullPlaybookRow[] = rawPlaybooks.map((p) => {
+      const parsedFlow = AutomationFlowConfigSchema.safeParse(p.flow_config ?? {});
+      return {
+        id: p.id,
+        triggerType: p.trigger_type,
+        triggerKeywords: p.trigger_keywords ?? [],
+        publicReplyTemplates: p.public_reply_templates ?? [],
+        openingDmTemplate: p.opening_dm_template,
+        aiCloserGoal: p.ai_closer_goal ?? "",
+        approvedLinks: Array.isArray(p.approved_links)
+          ? (p.approved_links as ApprovedLink[])
+          : [],
+        safetyMode: p.safety_mode,
+        isActive: p.is_active,
+        targetScope: p.target_scope ?? "any_post",
+        targetMediaId: p.target_media_id ?? null,
+        followGateEnabled: Boolean(p.follow_gate_enabled),
+        followGateMessage: p.follow_gate_message ?? null,
+        flowConfig: parsedFlow.success ? parsedFlow.data : DEFAULT_FLOW_CONFIG,
+      };
+    });
 
     const matched = matchPlaybook(
       event,
@@ -596,7 +689,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (event.eventType === "dm_inbound" || event.eventType === "story_reply") {
+    const isInteractivePostback = Boolean(parseInteractivePostbackAction(event));
+    if (
+      !isInteractivePostback &&
+      (event.eventType === "dm_inbound" || event.eventType === "story_reply")
+    ) {
       const consent = detectConsentKeyword(event.text);
       if (consent) {
         const isOptOut = consent === "opt_out";
@@ -799,6 +896,348 @@ export async function POST(request: NextRequest) {
       .filter((m) => !currentExtId || m.external_message_id !== currentExtId)
       .slice(0, 10)
       .reverse();
+
+    // ── Interactive Button Postback & Follow-Gate Verification Branch ─────────
+    const postbackAction = parseInteractivePostbackAction(event);
+    const lastOutbound = [...priorTurns]
+      .reverse()
+      .find((m) => m.direction === "outbound");
+    const lastOutboundBody = (lastOutbound?.body ?? "").toLowerCase();
+    const looksLikeFollowPrompt =
+      lastOutboundBody.includes("follow") &&
+      (lastOutboundBody.includes("unlock") ||
+        lastOutboundBody.includes("visit profile") ||
+        lastOutboundBody.includes("i'm following") ||
+        lastOutboundBody.includes("reply followed"));
+    const isTextFollowConfirm =
+      !postbackAction &&
+      event.eventType === "dm_inbound" &&
+      Boolean(activePlaybook?.followGateEnabled) &&
+      looksLikeFollowPrompt &&
+      TEXT_FOLLOW_CONFIRM_RE.test(event.text.trim());
+    const looksLikeConfirmPrompt = lastOutboundBody.includes("reply yes to receive");
+    const isTextRewardConfirm =
+      !postbackAction &&
+      !isTextFollowConfirm &&
+      event.eventType === "dm_inbound" &&
+      Boolean(activePlaybook?.flowConfig.confirmBeforeLink) &&
+      looksLikeConfirmPrompt &&
+      /^yes$/i.test(event.text.trim());
+
+    const interactiveTarget = postbackAction
+      ? {
+          kind: postbackAction.kind,
+          pb: playbooks.find((p) => p.id === postbackAction.playbookId) ?? null,
+        }
+      : isTextFollowConfirm && activePlaybook
+        ? { kind: "verify_follow" as const, pb: activePlaybook }
+        : isTextRewardConfirm && activePlaybook
+          ? { kind: "send_reward" as const, pb: activePlaybook }
+          : null;
+
+    // Never let stale/deactivated button taps fall through to AI Closer or catch-all DM playbooks.
+    if (postbackAction && (!interactiveTarget?.pb || conv.aiPaused)) {
+      await markProcessed(admin, webhookEventId, progress);
+      return NextResponse.json({
+        ok: true,
+        action: conv.aiPaused ? "paused" : "interactive_playbook_inactive",
+      });
+    }
+
+    if (interactiveTarget?.pb && !conv.aiPaused) {
+      const targetPb = interactiveTarget.pb;
+      const eventMs = new Date(eventInboundIso).getTime();
+      if (!Number.isFinite(eventMs) || Date.now() - eventMs >= META_REPLY_WINDOW_MS) {
+        await markProcessed(admin, webhookEventId, progress);
+        return NextResponse.json({ ok: true, action: "window_expired" });
+      }
+
+      // Per-contact anti-spam cooldown (15s) prevents spam-tapping "I'm following" from DoSing DM budget.
+      const interactiveCooldownOk = await claimContactPlaybookCooldown(admin, {
+        workspaceId: account.workspace_id,
+        socialAccountId: account.id,
+        participantExternalId: event.participantId,
+        scopeKey: `interactive:${targetPb.id}:${interactiveTarget.kind}`,
+        cooldownSeconds: 15,
+      });
+      if (!interactiveCooldownOk) {
+        await markProcessed(admin, webhookEventId, progress);
+        return NextResponse.json({ ok: true, action: "interactive_cooldown_skipped" });
+      }
+
+      let accessToken: string;
+      try {
+        accessToken = decryptSecret(account.access_token_enc, encryptionKey);
+      } catch {
+        await markProcessed(admin, webhookEventId, progress);
+        return NextResponse.json({ ok: true, action: "token_decrypt_failed" });
+      }
+
+      const maxHourlyDms = getMaxHourlyDms();
+      const maxDailyDms = getMaxDailyDms();
+      if (!progress.dm_sent && !progress.daily_slot_claimed) {
+        const slot = await claimAccountDmBudget(admin, account.id, {
+          maxHourlyDms,
+          maxDailyDms,
+        });
+        if (!slot.claimed) {
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: `dm.blocked_${slot.reason}`,
+            resource_type: "social_account",
+            resource_id: account.id,
+            metadata: { context: "interactive_postback", playbook_id: targetPb.id },
+          });
+          await markProcessed(admin, webhookEventId, progress);
+          return NextResponse.json({ ok: true, action: `dm_blocked_${slot.reason}` });
+        }
+        const monthlyDm = await reserveMonthlyQuota(admin, {
+          workspaceId: account.workspace_id,
+          metric: "dms_sent",
+        });
+        if (!monthlyDm.allowed) {
+          await releaseAccountDmBudget(admin, account.id, {
+            hourlyResetAt: slot.hourlyResetAt,
+            dailyResetAt: slot.dailyResetAt,
+          });
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: "dm.quota_exceeded",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: { context: "interactive_postback", playbook_id: targetPb.id },
+          });
+          await markProcessed(admin, webhookEventId, progress);
+          return NextResponse.json({ ok: true, action: "dm_quota_exceeded" });
+        }
+        progress.daily_slot_claimed = true;
+        progress.hourly_reset_at = slot.hourlyResetAt;
+        progress.daily_reset_at = slot.dailyResetAt;
+        await saveEventProgress(admin, webhookEventId, progress);
+      }
+
+      const renderHandle = hasRealHandle(event)
+        ? event.participantHandle
+        : hasRealHandle({
+              participantId: event.participantId,
+              participantHandle: conv.participantHandle,
+            } as NormalizedMetaEvent)
+          ? conv.participantHandle
+          : undefined;
+      const cleanHandle = stripLeadingAt(account.handle);
+      const rewardBtns = buildRewardButtons(targetPb);
+      const followBtns = buildFollowGateButtons(targetPb, account.handle);
+
+      let outText = "";
+      let outButtons: InstagramTemplateButton[] = [];
+      let outFallback = "";
+      let actionLabel = "interactive_replied";
+
+      if (
+        interactiveTarget.kind === "verify_follow" ||
+        (interactiveTarget.kind === "send_reward" && targetPb.followGateEnabled)
+      ) {
+        const followCheck = await checkInstagramUserFollowsBusiness({
+          igScopedUserId: event.participantId,
+          accessToken,
+        });
+        await recordMetaUsageTelemetry(admin, {
+          accountId: account.id,
+          workspaceId: account.workspace_id,
+          usage: followCheck.usage,
+        });
+
+        if (followCheck.metaError) {
+          await handleMetaComplianceError(admin, {
+            workspaceId: account.workspace_id,
+            accountId: account.id,
+            handle: account.handle,
+            error: followCheck.metaError,
+          });
+          if (
+            followCheck.metaError.classification.needsReconnect ||
+            followCheck.metaError.classification.tripCircuitBreaker
+          ) {
+            if (progress.daily_slot_claimed && !progress.dm_sent) {
+              await releaseAccountDmBudget(admin, account.id, {
+                hourlyResetAt: progress.hourly_reset_at,
+                dailyResetAt: progress.daily_reset_at,
+              });
+            }
+            await markProcessed(admin, webhookEventId, progress);
+            return NextResponse.json({
+              ok: true,
+              action: "follow_check_blocked_by_meta",
+            });
+          }
+        }
+
+        if (followCheck.isFollowing === false) {
+          const msgTemplate =
+            interactiveTarget.kind === "send_reward"
+              ? targetPb.followGateMessage ||
+                "Tap Follow on our profile so we can unlock your link, then tap I'm following below."
+              : targetPb.flowConfig.followGateNotFollowingMessage;
+          outText = validateOutboundDmCompliance(
+            renderPlaybookTemplate(msgTemplate, { handle: renderHandle })
+          ).sanitizedText;
+          outButtons = followBtns;
+          outFallback = validateOutboundDmCompliance(
+            `${outText}\n\nFollow @${cleanHandle} at https://instagram.com/${encodeURIComponent(cleanHandle)} and reply FOLLOWED once done.`
+          ).sanitizedText;
+          actionLabel = "follow_gate_not_following";
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: "follow_gate.not_following",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: { playbook_id: targetPb.id },
+          });
+        } else if (followCheck.metaError?.isRetryable) {
+          // Transient 429/5xx on follow check — retry cleanly instead of leaking reward link to non-followers.
+          if (progress.daily_slot_claimed && !progress.dm_sent) {
+            await releaseAccountDmBudget(admin, account.id, {
+              hourlyResetAt: progress.hourly_reset_at,
+              dailyResetAt: progress.daily_reset_at,
+            });
+          }
+          return NextResponse.json(
+            { error: "Retryable Meta follow-check failure." },
+            { status: 500, headers: timingHeader() }
+          );
+        } else {
+          const rewardTemplate =
+            targetPb.flowConfig.rewardDmMessage?.trim() || targetPb.openingDmTemplate;
+          outText = validateOutboundDmCompliance(
+            renderPlaybookTemplate(rewardTemplate, { handle: renderHandle })
+          ).sanitizedText;
+          outButtons = rewardBtns;
+          outFallback = validateOutboundDmCompliance(
+            buildRewardFallbackText(outText, rewardBtns)
+          ).sanitizedText;
+          actionLabel =
+            followCheck.isFollowing === true
+              ? "follow_gate_verified_reward_sent"
+              : "follow_gate_unverifiable_reward_sent";
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action:
+              followCheck.isFollowing === true
+                ? "follow_gate.verified"
+                : "follow_gate.unverifiable_fallback",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: {
+              playbook_id: targetPb.id,
+              ...(followCheck.error ? { reason: followCheck.error } : {}),
+            },
+          });
+        }
+      } else {
+        const rewardTemplate =
+          targetPb.flowConfig.rewardDmMessage?.trim() || targetPb.openingDmTemplate;
+        outText = validateOutboundDmCompliance(
+          renderPlaybookTemplate(rewardTemplate, { handle: renderHandle })
+        ).sanitizedText;
+        outButtons = rewardBtns;
+        outFallback = validateOutboundDmCompliance(
+          buildRewardFallbackText(outText, rewardBtns)
+        ).sanitizedText;
+        actionLabel = "interactive_reward_sent";
+      }
+
+      const pbPlaceholderExtId = `pb:${event.externalEventId}`;
+      try {
+        if (!progress.dm_sent) {
+          const placeholderRes = await insertMessageIdempotent(admin, {
+            workspace_id: account.workspace_id,
+            conversation_id: conv.id,
+            direction: "outbound",
+            delivery_state: "queued",
+            body: outText,
+            external_message_id: pbPlaceholderExtId,
+            is_ai_generated: false,
+          });
+          const dmRes = await sendInstagramInteractiveMessage({
+            igAccountId: account.external_account_id,
+            recipient: { id: event.participantId },
+            text: outText,
+            buttons: outButtons,
+            fallbackText: outFallback,
+            accessToken,
+          });
+          progress.dm_sent = true;
+          progress.dm_message_id = dmRes.messageId;
+          await Promise.allSettled([
+            recordMetaUsageTelemetry(admin, {
+              accountId: account.id,
+              workspaceId: account.workspace_id,
+              usage: dmRes.usage,
+            }),
+            saveEventProgress(admin, webhookEventId, progress),
+            placeholderRes.id
+              ? admin
+                  .from("messages")
+                  .update({
+                    delivery_state: "sent",
+                    external_message_id: dmRes.messageId ?? pbPlaceholderExtId,
+                  })
+                  .eq("id", placeholderRes.id)
+                  .eq("workspace_id", account.workspace_id)
+              : admin
+                  .from("messages")
+                  .update({
+                    delivery_state: "sent",
+                    external_message_id: dmRes.messageId ?? pbPlaceholderExtId,
+                  })
+                  .eq("workspace_id", account.workspace_id)
+                  .eq("conversation_id", conv.id)
+                  .eq("external_message_id", pbPlaceholderExtId),
+          ]);
+        }
+        await markProcessed(admin, webhookEventId, progress);
+        return NextResponse.json(
+          { ok: true, action: actionLabel },
+          { headers: timingHeader() }
+        );
+      } catch (err) {
+        await handleMetaComplianceError(admin, {
+          workspaceId: account.workspace_id,
+          accountId: account.id,
+          handle: account.handle,
+          error: err,
+        });
+        if (err instanceof MetaApiError && err.isRetryable) {
+          return NextResponse.json(
+            { error: "Retryable Meta API failure." },
+            { status: 500, headers: timingHeader() }
+          );
+        }
+        if (progress.daily_slot_claimed && !progress.dm_sent) {
+          await releaseAccountDmBudget(admin, account.id, {
+            hourlyResetAt: progress.hourly_reset_at,
+            dailyResetAt: progress.daily_reset_at,
+          });
+        }
+        const errMsg =
+          err instanceof Error ? err.message.slice(0, 240) : "Permanent Meta API failure";
+        await admin
+          .from("messages")
+          .update({ delivery_state: "failed", error_message: errMsg })
+          .eq("workspace_id", account.workspace_id)
+          .eq("conversation_id", conv.id)
+          .eq("external_message_id", pbPlaceholderExtId);
+        await admin.from("audit_logs").insert({
+          workspace_id: account.workspace_id,
+          action: "dm.send_failed",
+          resource_type: "conversation",
+          resource_id: conv.id,
+          metadata: { context: "interactive_postback", error: errMsg },
+        });
+        await markProcessed(admin, webhookEventId, progress);
+        return NextResponse.json({ ok: true, action: "interactive_failed_permanent" });
+      }
+    }
 
     const isAiFollowUp =
       event.eventType === "dm_inbound" &&
@@ -1195,12 +1634,44 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, action: "no_playbook" });
     }
 
+    const renderHandle = hasRealHandle(event) ? event.participantHandle : undefined;
+    const cleanAccountHandle = stripLeadingAt(account.handle);
+
+    let outboundTemplateRaw = matched.openingDmTemplate;
+    let outboundButtons: InstagramTemplateButton[] = [];
+    let outboundFallbackText = "";
+
+    if (matched.followGateEnabled) {
+      outboundTemplateRaw =
+        matched.followGateMessage?.trim() ||
+        "Hey {{handle}}! Follow our profile so we can unlock your link, then tap I'm following below.";
+      outboundButtons = buildFollowGateButtons(matched, account.handle);
+      outboundFallbackText = `${renderPlaybookTemplate(outboundTemplateRaw, { handle: renderHandle })}\n\nFollow @${cleanAccountHandle} at https://instagram.com/${encodeURIComponent(cleanAccountHandle)} and reply FOLLOWED to unlock your link.`;
+    } else if (matched.flowConfig.confirmBeforeLink) {
+      outboundTemplateRaw = matched.openingDmTemplate;
+      outboundButtons = [
+        {
+          type: "postback",
+          title: (matched.flowConfig.confirmButtonLabel || "Send me the guide").slice(0, 20),
+          payload: `IH_SEND_REWARD:${matched.id}`,
+        },
+      ];
+      outboundFallbackText = `${renderPlaybookTemplate(outboundTemplateRaw, { handle: renderHandle })}\n\nReply YES to receive the link.`;
+    } else {
+      outboundTemplateRaw = matched.openingDmTemplate;
+      outboundButtons = buildRewardButtons(matched);
+      outboundFallbackText = buildRewardFallbackText(
+        renderPlaybookTemplate(outboundTemplateRaw, { handle: renderHandle }),
+        outboundButtons
+      );
+    }
+
     const openingCompliance = validateOutboundDmCompliance(
-      renderPlaybookTemplate(matched.openingDmTemplate, {
-        handle: hasRealHandle(event) ? event.participantHandle : undefined,
-      })
+      renderPlaybookTemplate(outboundTemplateRaw, { handle: renderHandle })
     );
     const openingDm = openingCompliance.sanitizedText;
+    const safeFallbackText =
+      validateOutboundDmCompliance(outboundFallbackText).sanitizedText || openingDm;
     if (!openingCompliance.ok) {
       await markProcessed(admin, webhookEventId);
       return NextResponse.json({ ok: true, action: "empty_opening_dm" });
@@ -1433,10 +1904,12 @@ export async function POST(request: NextRequest) {
         let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
         if (event.eventType === "comment" && event.commentId) {
           try {
-            dmRes = await sendInstagramPrivateReply({
+            dmRes = await sendInstagramInteractiveMessage({
               igAccountId: account.external_account_id,
-              commentId: event.commentId,
+              recipient: { comment_id: event.commentId },
               text: openingDm,
+              buttons: outboundButtons,
+              fallbackText: safeFallbackText,
               accessToken,
             });
           } catch (privateReplyErr) {
@@ -1482,10 +1955,12 @@ export async function POST(request: NextRequest) {
                 "[process-event] private reply failed, falling back to direct DM:",
                 privateReplyErr.message
               );
-              dmRes = await sendInstagramDirectMessage({
+              dmRes = await sendInstagramInteractiveMessage({
                 igAccountId: account.external_account_id,
-                recipientId: event.participantId,
+                recipient: { id: event.participantId },
                 text: openingDm,
+                buttons: outboundButtons,
+                fallbackText: safeFallbackText,
                 accessToken,
               });
             } else {
@@ -1493,10 +1968,12 @@ export async function POST(request: NextRequest) {
             }
           }
         } else {
-          dmRes = await sendInstagramDirectMessage({
+          dmRes = await sendInstagramInteractiveMessage({
             igAccountId: account.external_account_id,
-            recipientId: event.participantId,
+            recipient: { id: event.participantId },
             text: openingDm,
+            buttons: outboundButtons,
+            fallbackText: safeFallbackText,
             accessToken,
           });
         }

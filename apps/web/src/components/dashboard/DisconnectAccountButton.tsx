@@ -13,7 +13,7 @@ export function DisconnectAccountButton({
       method="post"
       onSubmit={(e) => {
         const ok = window.confirm(
-          `Disconnect @${handle}? This permanently deletes its encrypted token, linked Playbooks, scheduled posts, and conversation history.`
+          `Disconnect @${handle}? This permanently deletes its encrypted token, linked automations, scheduled posts, and conversation history.`
         );
         if (!ok) {
           e.preventDefault();

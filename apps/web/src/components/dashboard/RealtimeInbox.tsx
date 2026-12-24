@@ -2106,7 +2106,7 @@ export function RealtimeInbox({
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#667085]">Matched Playbook</span>
+                  <span className="text-[#667085]">Matched automation</span>
                   <span className="truncate font-semibold text-[#0B0D12]">
                     {activePlaybook?.name ?? "None"}
                   </span>

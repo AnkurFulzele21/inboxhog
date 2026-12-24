@@ -28,3 +28,7 @@ export function popOverlay(id: symbol): void {
 export function isTopOverlay(id: symbol): boolean {
   return stack.length > 0 && stack[stack.length - 1] === id;
 }
+
+export function hasOpenOverlay(): boolean {
+  return stack.length > 0;
+}

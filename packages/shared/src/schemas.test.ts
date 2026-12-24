@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AiCloserOutputSchema,
+  AutomationFlowConfigSchema,
   PlaybookInputSchema,
   ReelPublishOptionsSchema,
   validateApprovedLinks,
@@ -141,5 +142,29 @@ describe("ReelPublishOptionsSchema", () => {
       collaborators: ["bad handle!"],
     });
     expect(badHandle.success).toBe(false);
+  });
+});
+
+describe("AutomationFlowConfigSchema", () => {
+  it("validates interactive buttons and provides follow-gate defaults", () => {
+    const parsed = AutomationFlowConfigSchema.safeParse({
+      ctaButtons: [{ label: "Free Guide", url: "https://inboxhog.com" }],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.confirmButtonLabel).toBe("Send me the guide");
+      expect(parsed.data.followGateVisitLabel).toBe("Visit Profile");
+      expect(parsed.data.followGateConfirmLabel).toBe("I'm following");
+    }
+
+    const tooLong = AutomationFlowConfigSchema.safeParse({
+      ctaButtons: [{ label: "This label is way too long for Instagram", url: "https://inboxhog.com" }],
+    });
+    expect(tooLong.success).toBe(false);
+
+    const badUrl = AutomationFlowConfigSchema.safeParse({
+      ctaButtons: [{ label: "Click", url: "javascript:alert(1)" }],
+    });
+    expect(badUrl.success).toBe(false);
   });
 });

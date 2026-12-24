@@ -4,13 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CaretLeft,
   CaretRight,
+  Check,
+  ClockCounterClockwise,
+  Copy,
   PaperPlaneTilt,
   PencilSimple,
   Plus,
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { StatusNotice } from "@/components/ui/status-notice";
+import { hasOpenOverlay } from "@/components/ui/overlay-stack";
 import { cn } from "@/lib/utils";
 import type { StudioPlaybook, StudioPost } from "./SchedulePlaybookStudio";
 
@@ -36,34 +41,34 @@ function getLocalTzLabel(): string {
   }
 }
 
-function statusStyle(status: string): {
+function statusMeta(status: string): {
   dot: string;
-  pill: string;
+  chip: string;
   label: string;
 } {
   switch (status) {
     case "published":
       return {
         dot: "bg-[#1D4ED8]",
-        pill: "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]",
+        chip: "bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]",
         label: "Published",
       };
     case "failed":
       return {
         dot: "bg-[#0B0D12]",
-        pill: "border-[#D0D5DD] bg-[#F2F4F7] text-[#0B0D12] hover:bg-[#E4E7EC]",
+        chip: "bg-[#F2F4F7] text-[#0B0D12] hover:bg-[#E4E7EC]",
         label: "Failed",
       };
     case "publishing":
       return {
-        dot: "bg-[#0B0D12]",
-        pill: "border-[#EAECEF] bg-[#F5F6F8] text-[#0B0D12] hover:bg-[#EAECEF]",
+        dot: "bg-[#1D4ED8] animate-pulse",
+        chip: "bg-[#F5F6F8] text-[#0B0D12] hover:bg-[#EAECEF]",
         label: "Publishing",
       };
     default:
       return {
-        dot: "bg-[#1D4ED8]",
-        pill: "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF] hover:bg-[#DBEAFE]",
+        dot: "bg-[#667085]",
+        chip: "bg-[#F5F6F8] text-[#0B0D12] hover:bg-[#EAECEF]",
         label: "Scheduled",
       };
   }
@@ -76,6 +81,7 @@ export function VisualCalendarView({
   onEditPost,
   onPostNow,
   onDeletePost,
+  onOpenActivity,
 }: {
   posts: StudioPost[];
   playbooks: StudioPlaybook[];
@@ -83,9 +89,11 @@ export function VisualCalendarView({
   onEditPost: (post: StudioPost) => void;
   onPostNow: (post: StudioPost) => Promise<void>;
   onDeletePost: (post: StudioPost) => Promise<boolean>;
+  onOpenActivity?: () => void;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(false);
-  const [viewMode, setViewMode] = useState<"month" | "week">("month");
+  const [viewMode, setViewMode] = useState<"month" | "week" | "agenda">("month");
   const [cursor, setCursor] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -93,6 +101,7 @@ export function VisualCalendarView({
   const [tzLabel, setTzLabel] = useState("Local time");
   const [activePostId, setActivePostId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"now" | "delete" | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -109,31 +118,28 @@ export function VisualCalendarView({
   useEffect(() => {
     if (!activePost) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActivePostId(null);
+      if (e.key === "Escape" && !hasOpenOverlay()) setActivePostId(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activePost]);
 
   const timeFmt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      }),
+    () => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }),
     []
   );
   const monthYearFmt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(undefined, {
-        month: "long",
-        year: "numeric",
-      }),
+    () => new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }),
     []
   );
   const shortDateFmt = useMemo(
+    () => new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }),
+    []
+  );
+  const agendaDateFmt = useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
         month: "short",
         day: "numeric",
       }),
@@ -165,6 +171,13 @@ export function VisualCalendarView({
     }
     return map;
   }, [posts, mounted]);
+
+  const agendaPosts = useMemo(() => {
+    return [...posts].sort(
+      (a, b) =>
+        new Date(b.scheduled_for).getTime() - new Date(a.scheduled_for).getTime()
+    );
+  }, [posts]);
 
   const cells = useMemo(() => {
     if (viewMode === "week") {
@@ -198,11 +211,8 @@ export function VisualCalendarView({
 
   const shiftPeriod = (dir: -1 | 1) => {
     const next = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
-    if (viewMode === "week") {
-      next.setDate(next.getDate() + dir * 7);
-    } else {
-      next.setMonth(next.getMonth() + dir);
-    }
+    if (viewMode === "week") next.setDate(next.getDate() + dir * 7);
+    else next.setMonth(next.getMonth() + dir);
     setCursor(next);
   };
 
@@ -211,10 +221,22 @@ export function VisualCalendarView({
     setCursor(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
   };
 
+  const copyMediaId = async (mediaId: string) => {
+    try {
+      await navigator.clipboard.writeText(mediaId);
+      setCopiedId(mediaId);
+      window.setTimeout(() => setCopiedId((prev) => (prev === mediaId ? null : prev)), 1800);
+    } catch {
+      // Clipboard denied — ignore quietly
+    }
+  };
+
   const headerTitle =
-    viewMode === "month"
-      ? monthYearFmt.format(cursor)
-      : `Week of ${shortDateFmt.format(cells[0].date)} – ${shortDateFmt.format(cells[6].date)}`;
+    viewMode === "agenda"
+      ? "Schedule timeline"
+      : viewMode === "month"
+        ? monthYearFmt.format(cursor)
+        : `${shortDateFmt.format(cells[0].date)} – ${shortDateFmt.format(cells[6].date)}`;
 
   const canEdit =
     activePost &&
@@ -227,330 +249,406 @@ export function VisualCalendarView({
       ? activePost.publish_options
       : null;
 
+  const activeDetails = useMemo(() => {
+    if (!activePost) return [];
+    const items: string[] = [];
+    if (activePost.playbook_id && playbookMap.has(activePost.playbook_id)) {
+      items.push(`Automation: ${playbookMap.get(activePost.playbook_id)?.name}`);
+    }
+    items.push(
+      activeOpts?.shareToFeed === false ? "Reels tab only" : "Shared to Feed and Reels"
+    );
+    if (activeOpts?.audioName) {
+      items.push(`Audio: ${activeOpts.audioName}`);
+    }
+    if (Array.isArray(activeOpts?.collaborators) && activeOpts.collaborators.length > 0) {
+      items.push(
+        `With ${activeOpts.collaborators.map((h) => `@${h.replace(/^@+/, "")}`).join(", ")}`
+      );
+    }
+    return items;
+  }, [activePost, activeOpts, playbookMap]);
+
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-[22px] border border-[#E4E7EC] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
-        {/* Calendar Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] px-5 py-4">
-          <div className="flex items-center gap-2.5">
+      <div className="overflow-hidden rounded-[22px] border border-[#EAECEF] bg-white">
+        {/* Minimal Linear-Style Calendar Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECEF] px-5 py-3.5">
+          <div className="flex items-center gap-3">
             <h2
               suppressHydrationWarning
-              className="font-display text-lg font-semibold tracking-[-0.02em] text-[#0B0D12]"
+              className="font-display text-lg font-semibold tracking-[-0.025em] text-[#0B0D12]"
             >
               {headerTitle}
             </h2>
-            <div className="flex items-center gap-1 rounded-full border border-[#E4E7EC] bg-[#F8F9FB] p-0.5">
-              <button
-                type="button"
-                aria-label="Previous period"
-                onClick={() => shiftPeriod(-1)}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-[#475467] transition-colors hover:bg-white hover:text-[#0B0D12]"
-              >
-                <CaretLeft className="h-3.5 w-3.5" weight="bold" />
-              </button>
-              <button
-                type="button"
-                onClick={resetToday}
-                className="rounded-full px-2.5 py-1 text-xs font-medium text-[#344054] transition-colors hover:bg-white hover:text-[#0B0D12]"
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                aria-label="Next period"
-                onClick={() => shiftPeriod(1)}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-[#475467] transition-colors hover:bg-white hover:text-[#0B0D12]"
-              >
-                <CaretRight className="h-3.5 w-3.5" weight="bold" />
-              </button>
-            </div>
+            {viewMode !== "agenda" && (
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  aria-label="Previous period"
+                  onClick={() => shiftPeriod(-1)}
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                >
+                  <CaretLeft className="h-3.5 w-3.5" weight="bold" />
+                </button>
+                <button
+                  type="button"
+                  onClick={resetToday}
+                  className="rounded-full px-2.5 py-1 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next period"
+                  onClick={() => shiftPeriod(1)}
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                >
+                  <CaretRight className="h-3.5 w-3.5" weight="bold" />
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span
               suppressHydrationWarning
-              className="hidden font-mono text-[11px] text-[#667085] sm:inline"
+              className="hidden text-xs text-[#667085] md:inline"
             >
               {tzLabel}
             </span>
-            <div className="inline-flex rounded-full border border-[#E4E7EC] bg-[#F2F4F7] p-0.5 text-xs font-semibold">
+
+            {onOpenActivity && (
               <button
                 type="button"
-                aria-pressed={viewMode === "month"}
-                onClick={() => setViewMode("month")}
-                className={cn(
-                  "rounded-full px-3 py-1 transition-colors",
-                  viewMode === "month"
-                    ? "bg-white text-[#0B0D12] shadow-xs"
-                    : "text-[#525866] hover:text-[#0B0D12]"
-                )}
+                onClick={onOpenActivity}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
               >
-                Month
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "week"}
-                onClick={() => setViewMode("week")}
-                className={cn(
-                  "rounded-full px-3 py-1 transition-colors",
-                  viewMode === "week"
-                    ? "bg-white text-[#0B0D12] shadow-xs"
-                    : "text-[#525866] hover:text-[#0B0D12]"
-                )}
-              >
-                Week
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Weekday Strip */}
-        <div className="grid grid-cols-7 border-b border-[#E4E7EC] bg-[#F8F9FB]">
-          {WEEKDAYS.map((day) => (
-            <div
-              key={day}
-              className="px-2 py-2.5 text-center text-xs font-semibold text-[#525866]"
-            >
-              {day}
-            </div>
-          ))}
-        </div>
-
-        {/* Grid Cells */}
-        <div className="grid grid-cols-7 divide-x divide-y divide-[#F2F4F7]">
-          {cells.map(({ date, inCurrentMonth }) => {
-            const key = dayKeyLocal(date);
-            const dayPosts = postsByDay.get(key) ?? [];
-            const isToday = Boolean(todayKey) && key === todayKey;
-            const isPastDay = Boolean(todayKey) && key < todayKey;
-
-            return (
-              <div
-                key={key}
-                className={cn(
-                  "group relative flex flex-col p-1.5 sm:p-2",
-                  viewMode === "week" ? "min-h-[180px]" : "min-h-[104px] sm:min-h-[118px]",
-                  !inCurrentMonth && "bg-[#F8F9FB]/70 text-[#98A2B3]"
-                )}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    suppressHydrationWarning
-                    className={cn(
-                      "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium tabular-nums",
-                      isToday
-                        ? "bg-[#1D4ED8] font-semibold text-white"
-                        : inCurrentMonth
-                          ? "text-[#344054]"
-                          : "text-[#98A2B3]"
-                    )}
-                  >
-                    {date.getDate()}
-                  </span>
-
-                  {!isPastDay && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectDate(key)}
-                      aria-label={`Schedule Reel on ${key}`}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#667085] opacity-100 transition-all hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                    >
-                      <Plus className="h-3.5 w-3.5" weight="bold" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="mt-1.5 space-y-1">
-                  {dayPosts.slice(0, viewMode === "week" ? 6 : 3).map((post) => {
-                    const st = statusStyle(post.status);
-                    const pb = post.playbook_id
-                      ? playbookMap.get(post.playbook_id)
-                      : undefined;
-                    const tLabel = mounted
-                      ? timeFmt.format(new Date(post.scheduled_for))
-                      : "--:--";
-
-                    return (
-                      <button
-                        key={post.id}
-                        type="button"
-                        onClick={() => setActivePostId(post.id)}
-                        className={cn(
-                          "w-full rounded-lg border px-1.5 py-1 text-left transition-colors",
-                          st.pill
-                        )}
-                      >
-                        <div className="flex items-center gap-1">
-                          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", st.dot)} />
-                          <span
-                            suppressHydrationWarning
-                            className="truncate text-[10px] font-semibold tabular-nums"
-                          >
-                            {tLabel}
-                          </span>
-                        </div>
-                        <p className="truncate text-[10px] font-medium opacity-90">
-                          {post.caption || "Untitled Reel"}
-                        </p>
-                        {pb && (
-                          <p className="mt-0.5 truncate text-[9px] font-semibold opacity-80">
-                            {pb.name}
-                          </p>
-                        )}
-                      </button>
-                    );
-                  })}
-
-                  {viewMode === "month" && dayPosts.length > 3 && (
-                    <p className="px-1 text-[10px] font-medium text-[#525866]">
-                      +{dayPosts.length - 3} more
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Selected Post Detail Card with Edit / Post Now / Delete */}
-      {activePost && (
-        <div
-          role="dialog"
-          aria-label="Scheduled Reel details"
-          className="rounded-2xl border border-[#DBEAFE] bg-white p-5 shadow-[0_12px_32px_rgba(29,78,216,0.08)]"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                  statusStyle(activePost.status).pill
-                )}
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    statusStyle(activePost.status).dot
-                  )}
-                />
-                {statusStyle(activePost.status).label}
-              </span>
-              <h3 className="font-display mt-2 text-base font-semibold text-[#0B0D12]">
-                {activePost.caption || "Untitled Reel"}
-              </h3>
-              <p
-                suppressHydrationWarning
-                className="mt-1 text-xs text-[#525866]"
-              >
-                {activePost.status === "published" ? "Published " : "Scheduled for "}
-                <strong className="font-medium text-[#0B0D12]">
-                  {shortDateFmt.format(new Date(activePost.scheduled_for))},{" "}
-                  {timeFmt.format(new Date(activePost.scheduled_for))}
-                </strong>{" "}
-                <span className="font-mono text-[11px] text-[#667085]">({tzLabel})</span>
-                {activePost.playbook_id && playbookMap.has(activePost.playbook_id)
-                  ? ` · Playbook: ${playbookMap.get(activePost.playbook_id)?.name}`
-                  : ""}
-              </p>
-
-              {/* Instagram Option Pills */}
-              <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
-                <span className="rounded-full border border-[#EAECEF] bg-[#FAFAFB] px-2.5 py-0.5 text-[#344054]">
-                  {activeOpts?.shareToFeed === false ? "Reels tab only" : "Feed + Reels"}
-                </span>
-                {activeOpts?.audioName && (
-                  <span className="rounded-full border border-[#EAECEF] bg-[#FAFAFB] px-2.5 py-0.5 text-[#344054]">
-                    Audio: {activeOpts.audioName}
-                  </span>
-                )}
-                {Array.isArray(activeOpts?.collaborators) &&
-                  activeOpts.collaborators.map((handle) => (
-                    <span
-                      key={handle}
-                      className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 font-medium text-[#1D4ED8]"
-                    >
-                      @{handle.replace(/^@+/, "")}
-                    </span>
-                  ))}
-                {activePost.external_media_id && (
-                  <span className="rounded-full border border-[#EAECEF] bg-[#FAFAFB] px-2.5 py-0.5 font-mono text-[10px] text-[#525866]">
-                    ID: {activePost.external_media_id}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setActivePostId(null)}
-              aria-label="Close Reel details"
-              className="rounded-full p-1.5 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {activePost.error_message && (
-            <StatusNotice tone="error" message={activePost.error_message} className="mt-3" />
-          )}
-
-          {/* Action Bar */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#F2F4F7] pt-3.5">
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => onEditPost(activePost)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F2F4F7]"
-              >
-                <PencilSimple className="h-3.5 w-3.5" />
-                Edit / reschedule
+                <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                Activity
               </button>
             )}
-            {canEdit && (
+
+            <div className="inline-flex rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium">
+              {(
+                [
+                  { id: "month", label: "Month" },
+                  { id: "week", label: "Week" },
+                  { id: "agenda", label: "Agenda" },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  aria-pressed={viewMode === mode.id}
+                  onClick={() => setViewMode(mode.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1 transition-all",
+                    viewMode === mode.id
+                      ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
+                      : "text-[#667085] hover:text-[#0B0D12]"
+                  )}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Calendar Content */}
+        {viewMode === "agenda" ? (
+          agendaPosts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <p className="font-display text-sm font-semibold text-[#0B0D12]">
+                Nothing scheduled yet
+              </p>
+              <p className="mt-1 text-xs text-[#667085]">
+                Pick any date or click Schedule Reel to queue your next post.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-[#F2F4F7]">
+              {agendaPosts.map((post) => {
+                const st = statusMeta(post.status);
+                const pb = post.playbook_id ? playbookMap.get(post.playbook_id) : undefined;
+                const d = new Date(post.scheduled_for);
+                const selected = activePostId === post.id;
+                return (
+                  <li key={post.id}>
+                    <button
+                      type="button"
+                      onClick={() => setActivePostId(post.id)}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors",
+                        selected ? "bg-[#EFF6FF]/60" : "hover:bg-[#FAFAFB]"
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span className={cn("h-2 w-2 shrink-0 rounded-full", st.dot)} />
+                        <div className="min-w-0">
+                          <p className="font-display truncate text-sm font-medium text-[#0B0D12]">
+                            {post.caption || "Untitled Reel"}
+                          </p>
+                          <p
+                            suppressHydrationWarning
+                            className="mt-0.5 text-xs text-[#667085] tabular-nums"
+                          >
+                            {st.label} · {agendaDateFmt.format(d)}, {timeFmt.format(d)}
+                            {pb ? ` · ${pb.name}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs font-medium text-[#1D4ED8]">
+                        Details
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        ) : (
+          <>
+            {/* Weekday Header */}
+            <div className="grid grid-cols-7 border-b border-[#EAECEF] bg-[#FAFAFB]">
+              {WEEKDAYS.map((day) => (
+                <div
+                  key={day}
+                  className="px-2 py-2 text-center text-xs font-medium text-[#667085]"
+                >
+                  {day}
+                </div>
+              ))}
+            </div>
+
+            {/* Grid Cells */}
+            <div className="grid grid-cols-7 divide-x divide-y divide-[#F2F4F7]">
+              {cells.map(({ date, inCurrentMonth }) => {
+                const key = dayKeyLocal(date);
+                const dayPosts = postsByDay.get(key) ?? [];
+                const isToday = Boolean(todayKey) && key === todayKey;
+                const isPastDay = Boolean(todayKey) && key < todayKey;
+
+                return (
+                  <div
+                    key={key}
+                    className={cn(
+                      "group relative flex flex-col p-2 transition-colors",
+                      viewMode === "week"
+                        ? "min-h-[210px]"
+                        : "min-h-[104px] sm:min-h-[118px]",
+                      !inCurrentMonth && "bg-[#FAFAFB] text-[#98A2B3]"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        suppressHydrationWarning
+                        className={cn(
+                          "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums",
+                          isToday
+                            ? "bg-[#1D4ED8] font-semibold text-white"
+                            : inCurrentMonth
+                              ? "font-medium text-[#0B0D12]"
+                              : "text-[#98A2B3]"
+                        )}
+                      >
+                        {date.getDate()}
+                      </span>
+
+                      {!isPastDay && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectDate(key)}
+                          aria-label={`Schedule Reel on ${key}`}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#667085] opacity-100 transition-all hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                        >
+                          <Plus className="h-3.5 w-3.5" weight="bold" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-1.5 space-y-1">
+                      {dayPosts.slice(0, viewMode === "week" ? 6 : 3).map((post) => {
+                        const st = statusMeta(post.status);
+                        const tLabel = mounted
+                          ? timeFmt.format(new Date(post.scheduled_for))
+                          : "--:--";
+                        const isSelected = activePostId === post.id;
+
+                        return (
+                          <button
+                            key={post.id}
+                            type="button"
+                            onClick={() => setActivePostId(post.id)}
+                            className={cn(
+                              "flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-all",
+                              st.chip,
+                              isSelected && "ring-1 ring-[#1D4ED8]"
+                            )}
+                          >
+                            <span
+                              className={cn("h-1.5 w-1.5 shrink-0 rounded-full", st.dot)}
+                            />
+                            <span
+                              suppressHydrationWarning
+                              className="shrink-0 text-[11px] font-medium tabular-nums"
+                            >
+                              {tLabel}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-[11px] opacity-85">
+                              {post.caption || "Untitled Reel"}
+                            </span>
+                          </button>
+                        );
+                      })}
+
+                      {viewMode === "month" && dayPosts.length > 3 && (
+                        <p className="px-1 text-[11px] font-medium text-[#667085] tabular-nums">
+                          +{dayPosts.length - 3} more
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Quiet Editorial Detail Drawer-Card (No slop pills, no monospace labels) */}
+      <AnimatePresence>
+        {activePost && (
+          <motion.div
+            key={activePost.id}
+            role="region"
+            aria-label="Scheduled Reel details"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            transition={prefersReducedMotion ? { duration: 0.1 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="rounded-2xl border border-[#EAECEF] bg-white p-5 shadow-[0_8px_24px_rgba(11,13,18,0.05)]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-xs font-medium text-[#525866]">
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      statusMeta(activePost.status).dot
+                    )}
+                  />
+                  <span className="text-[#0B0D12]">
+                    {statusMeta(activePost.status).label}
+                  </span>
+                  <span aria-hidden="true" className="text-[#CBD5E1]">
+                    ·
+                  </span>
+                  <span suppressHydrationWarning className="tabular-nums">
+                    {shortDateFmt.format(new Date(activePost.scheduled_for))},{" "}
+                    {timeFmt.format(new Date(activePost.scheduled_for))}
+                  </span>
+                  <span className="hidden text-[#8A94A6] sm:inline">({tzLabel})</span>
+                </p>
+
+                <h3 className="font-display mt-2 text-base font-semibold tracking-[-0.015em] text-[#0B0D12]">
+                  {activePost.caption || "Untitled Reel"}
+                </h3>
+
+                <p className="mt-1.5 text-xs text-[#667085]">
+                  {activeDetails.join(" · ")}
+                </p>
+
+                {activePost.external_media_id && (
+                  <button
+                    type="button"
+                    onClick={() => void copyMediaId(activePost.external_media_id!)}
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#1D4ED8] hover:underline tabular-nums"
+                  >
+                    {copiedId === activePost.external_media_id ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" weight="bold" />
+                        Copied Instagram ID
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Instagram ID
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActivePostId(null)}
+                aria-label="Close Reel details"
+                className="rounded-full p-1.5 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {activePost.error_message && activePost.error_message !== "__publishing_meta__" && (
+              <StatusNotice tone="error" message={activePost.error_message} className="mt-3" />
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#F2F4F7] pt-3.5">
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEditPost(activePost)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F2F4F7]"
+                >
+                  <PencilSimple className="h-3.5 w-3.5" />
+                  Edit or reschedule
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={async () => {
+                    setBusyAction("now");
+                    try {
+                      await onPostNow(activePost);
+                    } finally {
+                      setBusyAction(null);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50"
+                >
+                  <PaperPlaneTilt className="h-3.5 w-3.5" weight="fill" />
+                  {busyAction === "now"
+                    ? "Publishing…"
+                    : activePost.status === "failed"
+                      ? "Retry now"
+                      : "Post now"}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busyAction !== null}
                 onClick={async () => {
-                  setBusyAction("now");
+                  setBusyAction("delete");
                   try {
-                    await onPostNow(activePost);
+                    const deleted = await onDeletePost(activePost);
+                    if (deleted) setActivePostId(null);
                   } finally {
                     setBusyAction(null);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#667085] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12] disabled:opacity-50"
               >
-                <PaperPlaneTilt className="h-3.5 w-3.5" weight="fill" />
-                {busyAction === "now"
-                  ? "Publishing…"
-                  : activePost.status === "failed"
-                    ? "Retry now"
-                    : "Post now"}
+                <Trash className="h-3.5 w-3.5" />
+                {busyAction === "delete" ? "Deleting…" : "Delete"}
               </button>
-            )}
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={async () => {
-                setBusyAction("delete");
-                try {
-                  const deleted = await onDeletePost(activePost);
-                  if (deleted) {
-                    setActivePostId(null);
-                  }
-                } finally {
-                  setBusyAction(null);
-                }
-              }}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12] disabled:opacity-50"
-            >
-              <Trash className="h-3.5 w-3.5" />
-              {busyAction === "delete" ? "Deleting…" : "Delete"}
-            </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

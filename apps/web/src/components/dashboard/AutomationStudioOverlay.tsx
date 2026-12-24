@@ -152,6 +152,14 @@ export function AutomationStudioOverlay({
   const [followGateMsg, setFollowGateMsg] = useState(
     "Tap Follow on our profile so we can send your link."
   );
+  const [followGateVisitLabel, setFollowGateVisitLabel] = useState("Visit Profile");
+  const [followGateConfirmLabel, setFollowGateConfirmLabel] = useState("I'm following");
+  const [followGateNotFollowingMsg, setFollowGateNotFollowingMsg] = useState(
+    "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
+  );
+  const [confirmBeforeLink, setConfirmBeforeLink] = useState(false);
+  const [confirmButtonLabel, setConfirmButtonLabel] = useState("Send me the guide");
+  const [rewardDmMsg, setRewardDmMsg] = useState("");
   const [aiGoal, setAiGoal] = useState(
     "Answer quick questions, share approved links only, and ask for their email."
   );
@@ -194,6 +202,16 @@ export function AutomationStudioOverlay({
         editingPlaybook.follow_gate_message ||
           "Tap Follow on our profile so we can send your link."
       );
+      const fc = editingPlaybook.flow_config ?? {};
+      setFollowGateVisitLabel(fc.followGateVisitLabel || "Visit Profile");
+      setFollowGateConfirmLabel(fc.followGateConfirmLabel || "I'm following");
+      setFollowGateNotFollowingMsg(
+        fc.followGateNotFollowingMessage ||
+          "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
+      );
+      setConfirmBeforeLink(Boolean(fc.confirmBeforeLink));
+      setConfirmButtonLabel(fc.confirmButtonLabel || "Send me the guide");
+      setRewardDmMsg(fc.rewardDmMessage || "");
       setAiGoal(editingPlaybook.ai_closer_goal);
       setSafetyMode(editingPlaybook.safety_mode);
       setSimInput(editingPlaybook.trigger_keywords[0] || "GUIDE");
@@ -211,6 +229,14 @@ export function AutomationStudioOverlay({
       setLinks([{ label: "Open Link", url: "https://inboxhog.com" }]);
       setFollowGateOn(false);
       setFollowGateMsg("Tap Follow on our profile so we can send your link.");
+      setFollowGateVisitLabel("Visit Profile");
+      setFollowGateConfirmLabel("I'm following");
+      setFollowGateNotFollowingMsg(
+        "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
+      );
+      setConfirmBeforeLink(false);
+      setConfirmButtonLabel("Send me the guide");
+      setRewardDmMsg("");
       setAiGoal("Share only the approved link and answer quick questions.");
       setSafetyMode("draft_approve");
       setSimInput("LINK");
@@ -228,6 +254,14 @@ export function AutomationStudioOverlay({
       setLinks([{ label: "Free Guide", url: "https://inboxhog.com" }]);
       setFollowGateOn(false);
       setFollowGateMsg("Tap Follow on our profile so we can send your link.");
+      setFollowGateVisitLabel("Visit Profile");
+      setFollowGateConfirmLabel("I'm following");
+      setFollowGateNotFollowingMsg(
+        "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link."
+      );
+      setConfirmBeforeLink(false);
+      setConfirmButtonLabel("Send me the guide");
+      setRewardDmMsg("");
       setAiGoal(
         "Answer quick questions, share approved links only, and ask for their email."
       );
@@ -273,7 +307,7 @@ export function AutomationStudioOverlay({
       setError("Connect an Instagram account in Settings first.");
       return;
     }
-    const cleanName = name.trim() || "Untitled Playbook";
+    const cleanName = name.trim() || "Untitled automation";
     const kwList = keywords
       .split(",")
       .map((k) => k.trim())
@@ -334,6 +368,19 @@ export function AutomationStudioOverlay({
               targetScope === "specific_post" ? targetMediaId.trim() : null,
             followGateEnabled: followGateOn,
             followGateMessage: followGateOn ? followGateMsg.trim() || null : null,
+            flowConfig: {
+              ctaButtons: cleanLinks
+                .slice(0, 3)
+                .map((l) => ({ label: l.label.slice(0, 20), url: l.url })),
+              confirmBeforeLink,
+              confirmButtonLabel: (confirmButtonLabel.trim() || "Send me the guide").slice(0, 20),
+              followGateVisitLabel: (followGateVisitLabel.trim() || "Visit Profile").slice(0, 20),
+              followGateConfirmLabel: (followGateConfirmLabel.trim() || "I'm following").slice(0, 20),
+              followGateNotFollowingMessage:
+                followGateNotFollowingMsg.trim() ||
+                "Looks like you're not following yet! Tap Visit Profile, hit Follow, then tap I'm following to unlock your link.",
+              ...(rewardDmMsg.trim() ? { rewardDmMessage: rewardDmMsg.trim() } : {}),
+            },
           }),
         }
       );
@@ -343,12 +390,12 @@ export function AutomationStudioOverlay({
         error?: string;
       };
       if (!res.ok || !json.playbook) {
-        throw new Error(json.error || "Could not save Playbook.");
+        throw new Error(json.error || "Could not save automation.");
       }
       onSaved(json.playbook, { isEdit, migrationRequired: json.migrationRequired });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save Playbook.");
+      setError(err instanceof Error ? err.message : "Could not save automation.");
     } finally {
       setSaving(false);
     }
@@ -411,10 +458,10 @@ export function AutomationStudioOverlay({
                 </button>
                 <input
                   type="text"
-                  aria-label="Playbook name"
+                  aria-label="Automation name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Untitled Playbook…"
+                  placeholder="Untitled automation…"
                   className="font-display min-w-0 flex-1 bg-transparent text-base font-semibold tracking-[-0.02em] text-[#0B0D12] placeholder:text-[#98A2B3] focus:outline-none sm:text-lg"
                 />
               </div>
@@ -651,12 +698,17 @@ export function AutomationStudioOverlay({
                     />
                   </div>
 
-                  {/* Approved Links */}
+                  {/* Interactive DM Link Buttons */}
                   <div className="space-y-2 border-t border-[#F2F4F7] pt-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#0B0D12]">
-                        Approved links
-                      </span>
+                      <div>
+                        <span className="text-xs font-semibold text-[#0B0D12]">
+                          Interactive DM buttons
+                        </span>
+                        <span className="ml-2 text-[11px] text-[#667085]">
+                          Up to 3 clickable link buttons
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() =>
@@ -672,23 +724,29 @@ export function AutomationStudioOverlay({
                     </div>
                     {links.map((lnk, idx) => (
                       <div key={idx} className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          aria-label={`Link ${idx + 1} label`}
-                          value={lnk.label}
-                          onChange={(e) =>
-                            setLinks((prev) =>
-                              prev.map((row, i) =>
-                                i === idx ? { ...row, label: e.target.value } : row
+                        <div className="relative w-36 shrink-0">
+                          <input
+                            type="text"
+                            maxLength={20}
+                            aria-label={`Button ${idx + 1} label`}
+                            value={lnk.label}
+                            onChange={(e) =>
+                              setLinks((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx ? { ...row, label: e.target.value } : row
+                                )
                               )
-                            )
-                          }
-                          placeholder="Label"
-                          className="w-32 rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3 py-1.5 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
-                        />
+                            }
+                            placeholder="Button label"
+                            className="w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] py-1.5 pl-3 pr-10 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+                          />
+                          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#8A94A6] tabular-nums">
+                            {lnk.label.length}/20
+                          </span>
+                        </div>
                         <input
                           type="url"
-                          aria-label={`Link ${idx + 1} URL`}
+                          aria-label={`Button ${idx + 1} URL`}
                           value={lnk.url}
                           onChange={(e) =>
                             setLinks((prev) =>
@@ -703,7 +761,7 @@ export function AutomationStudioOverlay({
                         {links.length > 1 && (
                           <button
                             type="button"
-                            aria-label={`Remove link ${idx + 1}`}
+                            aria-label={`Remove button ${idx + 1}`}
                             onClick={() =>
                               setLinks((prev) => prev.filter((_, i) => i !== idx))
                             }
@@ -716,31 +774,126 @@ export function AutomationStudioOverlay({
                     ))}
                   </div>
 
-                  {/* Follow-for-Link Toggle */}
+                  {/* Ask Before Sending Link */}
                   <div className="border-t border-[#F2F4F7] pt-4">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold text-[#0B0D12]">
-                          Ask to follow first
+                          Send confirmation button first
                         </p>
                         <p className="text-[11px] text-[#667085]">
-                          Preview only — saved with Playbook
+                          Recipient taps a button to unlock the link
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        checked={confirmBeforeLink}
+                        onChange={setConfirmBeforeLink}
+                        ariaLabel="Toggle confirmation button before sending link"
+                      />
+                    </div>
+                    {confirmBeforeLink && (
+                      <div className="relative mt-2.5">
+                        <input
+                          type="text"
+                          maxLength={20}
+                          aria-label="Confirmation button label"
+                          value={confirmButtonLabel}
+                          onChange={(e) => setConfirmButtonLabel(e.target.value)}
+                          placeholder="Send me the guide"
+                          className="w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] py-2 pl-3.5 pr-12 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
+                        />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8A94A6] tabular-nums">
+                          {confirmButtonLabel.length}/20
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Real Interactive Follow-for-Link Gate */}
+                  <div className="border-t border-[#F2F4F7] pt-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-[#0B0D12]">
+                          Require follow to unlock link
+                        </p>
+                        <p className="text-[11px] text-[#667085]">
+                          Checks follower status live via Instagram API
                         </p>
                       </div>
                       <ToggleSwitch
                         checked={followGateOn}
                         onChange={setFollowGateOn}
-                        ariaLabel="Toggle follow-for-link prompt"
+                        ariaLabel="Toggle follow-for-link verification"
                       />
                     </div>
                     {followGateOn && (
-                      <input
-                        type="text"
-                        aria-label="Follow prompt message"
-                        value={followGateMsg}
-                        onChange={(e) => setFollowGateMsg(e.target.value)}
-                        className="mt-2.5 w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
-                      />
+                      <div className="mt-3 space-y-3 rounded-xl border border-[#EAECEF] bg-[#FAFAFB] p-3.5">
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#344054]">
+                            Follow prompt message
+                          </label>
+                          <textarea
+                            rows={2}
+                            aria-label="Follow prompt message"
+                            value={followGateMsg}
+                            onChange={(e) => setFollowGateMsg(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-white px-3 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                          />
+                        </div>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#344054]">
+                              Profile button
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={20}
+                              aria-label="Visit profile button label"
+                              value={followGateVisitLabel}
+                              onChange={(e) => setFollowGateVisitLabel(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-white px-3 py-1.5 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#344054]">
+                              Verify button
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={20}
+                              aria-label="Verify follow button label"
+                              value={followGateConfirmLabel}
+                              onChange={(e) => setFollowGateConfirmLabel(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-white px-3 py-1.5 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#344054]">
+                            If not following yet
+                          </label>
+                          <textarea
+                            rows={2}
+                            aria-label="Not following message"
+                            value={followGateNotFollowingMsg}
+                            onChange={(e) => setFollowGateNotFollowingMsg(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-white px-3 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#344054]">
+                            Unlocked link message (optional)
+                          </label>
+                          <textarea
+                            rows={2}
+                            aria-label="Reward DM message"
+                            value={rewardDmMsg}
+                            onChange={(e) => setRewardDmMsg(e.target.value)}
+                            placeholder="Defaults to your opening DM above"
+                            className="mt-1 w-full rounded-xl border border-[#EAECEF] bg-white px-3 py-2 text-base text-[#0B0D12] placeholder:text-[#8A94A6] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
                 </section>
@@ -778,6 +931,12 @@ export function AutomationStudioOverlay({
                   targetMediaId={targetMediaId}
                   followGateEnabled={followGateOn}
                   followGateMessage={followGateMsg}
+                  followGateVisitLabel={followGateVisitLabel}
+                  followGateConfirmLabel={followGateConfirmLabel}
+                  followGateNotFollowingMessage={followGateNotFollowingMsg}
+                  confirmBeforeLink={confirmBeforeLink}
+                  confirmButtonLabel={confirmButtonLabel}
+                  rewardDmMessage={rewardDmMsg}
                   safetyMode={safetyMode}
                   simInput={simInput}
                   onSimInputChange={setSimInput}

@@ -21,7 +21,7 @@ import {
 } from "@/lib/meta";
 
 const MAX_WORKER_BYTES = 256_000;
-const POLL_DELAYS_SECONDS = [15, 30, 60, 60, 60, 60];
+const POLL_DELAYS_SECONDS = [15, 25, 35, 45, 60, 60, 60, 60, 60, 60, 60, 60];
 
 interface PublishReelBody {
   postId?: string;
@@ -453,14 +453,15 @@ export async function POST(request: NextRequest) {
           error_message: null,
         })
         .eq("id", post.id);
-      const delRes = await deleteR2Object(post.media_object_key);
-      if (post.cover_object_key && isWorkspaceMediaKey(post.cover_object_key, post.workspace_id)) {
-        await deleteR2Object(post.cover_object_key).catch(() => undefined);
-      }
+      const mediaDeleted = await deleteReelR2Assets({
+        workspaceId: post.workspace_id,
+        mediaObjectKey: post.media_object_key,
+        coverObjectKey: coverKey,
+      });
       return NextResponse.json({
         ok: true,
         action: "already_published",
-        mediaDeleted: delRes.ok,
+        mediaDeleted,
       });
     }
 

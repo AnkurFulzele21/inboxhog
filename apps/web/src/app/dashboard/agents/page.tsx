@@ -104,7 +104,7 @@ export default async function AgentsPage() {
         <CopySnippetCard
           label="Install Agent Skill"
           snippet="npx skills add AnkurFulzele21/inboxhog --skill inboxhog"
-          note="Teaches coding agents Reel scheduling, Playbook creation, Draft & Approve, and Lead export via SKILL.md."
+          note="Teaches coding agents Reel scheduling, automation setup, Draft & Approve, and Lead export via SKILL.md."
         />
         <CopySnippetCard
           label="n8n / Zapier / Make Endpoint"

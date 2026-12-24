@@ -16,6 +16,7 @@ import {
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { cn } from "@/lib/utils";
 import type {
   StudioAccount,
@@ -262,10 +263,23 @@ export function ReelComposerDrawer({
     [caption]
   );
 
-  const minLocalInput = useMemo(() => {
-    if (!open) return "";
-    return toLocalDateTimeInput(new Date(Date.now() + 60_000));
+  const minLocalDate = useMemo(() => {
+    if (!open) return undefined;
+    return new Date();
   }, [open]);
+
+  const parsedScheduledDate = useMemo(() => {
+    if (!scheduledLocal) return null;
+    const d = new Date(scheduledLocal);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }, [scheduledLocal]);
+
+  const durationWarning =
+    videoDurationMs > 0 && videoDurationMs < 3000
+      ? "Instagram Reels must be at least 3 seconds long."
+      : videoDurationMs > 900_000
+        ? "Instagram Reels API recommends videos under 15 minutes."
+        : null;
 
   const applyPreset = (preset: "15m" | "1h" | "today8" | "tomorrow10") => {
     const now = new Date();
@@ -478,7 +492,7 @@ export function ReelComposerDrawer({
       subtitle={`Times in ${tzBadge} · Auto-deletes media from R2 after publish`}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="font-mono text-[11px] text-[#667085]">{tzBadge}</span>
+          <span className="text-[11px] text-[#667085]">{tzBadge}</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -593,7 +607,7 @@ export function ReelComposerDrawer({
             <div className="rounded-xl border border-[#EAECEF] bg-[#FAFAFB] p-3">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-medium text-[#344054]">Cover frame</span>
-                <span className="font-mono text-[#1D4ED8] tabular-nums">
+                <span className="font-medium text-[#1D4ED8] tabular-nums">
                   {formatMs(thumbOffsetMs)}
                 </span>
               </div>
@@ -626,6 +640,10 @@ export function ReelComposerDrawer({
               tone="info"
               message="Add Cloudflare R2 credentials in env to enable MP4 uploads."
             />
+          )}
+
+          {durationWarning && (
+            <StatusNotice tone="info" message={durationWarning} />
           )}
 
           {!isEdit && (
@@ -672,7 +690,7 @@ export function ReelComposerDrawer({
             </div>
             <div>
               <label htmlFor="reel-playbook" className="block text-xs font-medium text-[#344054]">
-                Auto-DM Playbook
+                Auto-DM automation
               </label>
               <select
                 id="reel-playbook"
@@ -694,7 +712,7 @@ export function ReelComposerDrawer({
           <div>
             <div className="flex items-center justify-between text-xs">
               <label htmlFor="reel-caption" className="font-medium text-[#344054]">Caption</label>
-              <span className="font-mono text-[11px] text-[#667085] tabular-nums">
+              <span className="text-[11px] text-[#667085] tabular-nums">
                 {caption.length}/{MAX_CAPTION} · {hashtagCount}/{MAX_HASHTAGS} #
               </span>
             </div>
@@ -752,12 +770,14 @@ export function ReelComposerDrawer({
 
             {mode === "schedule" ? (
               <>
-                <input
-                  type="datetime-local"
-                  min={minLocalInput}
-                  value={scheduledLocal}
-                  onChange={(e) => setScheduledLocal(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+                <DateTimePicker
+                  value={parsedScheduledDate}
+                  minDate={minLocalDate}
+                  ariaLabel="Publish date and time"
+                  onChange={(next) => {
+                    setScheduledLocal(toLocalDateTimeInput(next));
+                    setError(null);
+                  }}
                 />
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-[#667085]" />

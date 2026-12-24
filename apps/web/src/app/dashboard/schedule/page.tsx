@@ -13,7 +13,8 @@ import type { StudioSequence } from "@/components/dashboard/SequencesManagerTab"
 
 const BASE_PB_SELECT =
   "id, social_account_id, name, trigger_type, trigger_keywords, public_reply_templates, opening_dm_template, ai_closer_goal, approved_links, safety_mode, is_active";
-const FULL_PB_SELECT = `${BASE_PB_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+const MID_PB_SELECT = `${BASE_PB_SELECT}, folder_id, target_scope, target_media_id, follow_gate_enabled, follow_gate_message`;
+const FULL_PB_SELECT = `${MID_PB_SELECT}, flow_config`;
 
 export default async function SchedulePage(props: {
   searchParams: Promise<{ tab?: string }>;
@@ -102,12 +103,21 @@ export default async function SchedulePage(props: {
       (pbFullRes.error.code === "42703" || pbFullRes.error.code === "PGRST204")
     ) {
       migrationRequired = true;
-      const pbBaseRes = await supabase
+      const pbMidRes = await supabase
         .from("playbooks")
-        .select(BASE_PB_SELECT)
+        .select(MID_PB_SELECT)
         .eq("workspace_id", context.workspaceId)
         .order("created_at", { ascending: false });
-      playbooks = (pbBaseRes.data ?? []) as StudioPlaybook[];
+      if (!pbMidRes.error) {
+        playbooks = (pbMidRes.data ?? []) as StudioPlaybook[];
+      } else {
+        const pbBaseRes = await supabase
+          .from("playbooks")
+          .select(BASE_PB_SELECT)
+          .eq("workspace_id", context.workspaceId)
+          .order("created_at", { ascending: false });
+        playbooks = (pbBaseRes.data ?? []) as StudioPlaybook[];
+      }
     } else if (!pbFullRes.error) {
       playbooks = (pbFullRes.data ?? []) as StudioPlaybook[];
     }

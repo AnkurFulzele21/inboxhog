@@ -125,7 +125,7 @@ export function DesktopSidebar({
     <motion.aside
       aria-label="Sidebar"
       className={cn(
-        "sticky top-0 hidden h-screen shrink-0 flex-col justify-between overflow-hidden bg-[#F2F4F7] px-3 py-4 lg:flex",
+        "sticky top-0 hidden h-full shrink-0 flex-col justify-between overflow-hidden bg-[#F2F4F7] px-3 py-4 lg:flex",
         className
       )}
       initial={false}

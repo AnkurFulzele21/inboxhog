@@ -288,6 +288,20 @@ export function classifyMetaError(params: {
     };
   }
 
+  if (
+    code === 9007 ||
+    subcode === 2207027 ||
+    /media.*not ready|media id is not available/i.test(message)
+  ) {
+    return {
+      category: "server_error",
+      isRetryable: true,
+      tripCircuitBreaker: false,
+      cooldownMinutes: 0,
+      needsReconnect: false,
+    };
+  }
+
   if (status >= 500) {
     return {
       category: "server_error",

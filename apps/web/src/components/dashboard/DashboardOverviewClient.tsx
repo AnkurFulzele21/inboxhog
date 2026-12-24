@@ -122,7 +122,7 @@ export function DashboardOverviewClient({
             }
           : activePlaybookCount === 0
             ? {
-                title: "Launch your first Comment-to-DM Playbook",
+                title: "Launch your first Comment-to-DM automation",
                 cta: "Open Studio",
                 href: "/dashboard/schedule",
               }

@@ -56,7 +56,7 @@ const GOAL_OPTIONS: GoalOption[] = [
   {
     id: "mcp-agent",
     title: "Claude & ChatGPT MCP",
-    desc: "Operate Playbooks and leads directly from your AI agent.",
+    desc: "Operate automations and leads directly from your AI agent.",
     keyword: "MCP",
     comment: "Connect MCP",
     dmReply: "Your Remote OAuth 2.1 MCP server is live at /api/mcp.",
