@@ -11,7 +11,8 @@ import { authenticateBearerToken, relayToSelfHostedInstance } from "@/lib/oauth"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { readBoundedJson } from "@/lib/http-security";
-import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { enforceRateLimit, rateLimitJsonResponse, withRateLimitHeaders } from "@/lib/rate-limit";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 import {
   approveOrReplyInInboxForWorkspace,
   createOrUpdatePlaybookForWorkspace,
@@ -25,7 +26,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, X-API-Key, Content-Type, Mcp-Session-Id",
-  "Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id",
+  "Access-Control-Expose-Headers":
+    "WWW-Authenticate, Mcp-Session-Id, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After",
   "Cache-Control": "no-store",
 };
 
@@ -244,6 +246,14 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const quota = await enforceWorkspaceApiQuota(
+    admin,
+    auth.agent.workspaceId,
+    CORS_HEADERS
+  );
+  if (!quota.ok) return quota.response;
+
+  const withQuota = (res: NextResponse) => withRateLimitHeaders(res, quota.headers);
 
   // Nevo's Self-Host Cloud MCP Proxy: fail closed whenever targetMode is self_hosted or proxyConnectionId is set.
   if (auth.agent.targetMode === "self_hosted" || auth.agent.proxyConnectionId) {
@@ -322,37 +332,43 @@ export async function POST(request: NextRequest) {
       relay.status === 304 ||
       (relay.status === 202 && !relay.body)
     ) {
-      return new NextResponse(null, {
-        status: relay.status,
-        headers: CORS_HEADERS,
-      });
+      return withQuota(
+        new NextResponse(null, {
+          status: relay.status,
+          headers: CORS_HEADERS,
+        })
+      );
     }
 
-    return new NextResponse(relay.body, {
-      status: relay.status,
-      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-    });
+    return withQuota(
+      new NextResponse(relay.body, {
+        status: relay.status,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      })
+    );
   }
 
   // Native InboxHog Cloud MCP handling
   if (rpc.method === "initialize") {
-    return rpcResult(rpc.id, {
-      protocolVersion: "2025-03-26",
-      capabilities: { tools: {} },
-      serverInfo: { name: "inboxhog", version: "0.1.0" },
-    });
+    return withQuota(
+      rpcResult(rpc.id, {
+        protocolVersion: "2025-03-26",
+        capabilities: { tools: {} },
+        serverInfo: { name: "inboxhog", version: "0.1.0" },
+      })
+    );
   }
 
   if (rpc.method === "notifications/initialized") {
-    return new NextResponse(null, { status: 202, headers: CORS_HEADERS });
+    return withQuota(new NextResponse(null, { status: 202, headers: CORS_HEADERS }));
   }
 
   if (rpc.method === "ping") {
-    return rpcResult(rpc.id, {});
+    return withQuota(rpcResult(rpc.id, {}));
   }
 
   if (rpc.method === "tools/list") {
-    return rpcResult(rpc.id, { tools: MCP_TOOLS });
+    return withQuota(rpcResult(rpc.id, { tools: MCP_TOOLS }));
   }
 
   if (rpc.method === "tools/call") {
@@ -364,14 +380,16 @@ export async function POST(request: NextRequest) {
 
     const requiredToolScopes = TOOL_SCOPES[toolName];
     if (!requiredToolScopes) {
-      return rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`);
+      return withQuota(rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`));
     }
     if (!requiredToolScopes.some((scope) => auth.agent.scopes.includes(scope))) {
-      return rpcError(
-        rpc.id,
-        -32001,
-        `Missing required OAuth scope for ${toolName}: ${requiredToolScopes.join(" or ")}.`,
-        403
+      return withQuota(
+        rpcError(
+          rpc.id,
+          -32001,
+          `Missing required OAuth scope for ${toolName}: ${requiredToolScopes.join(" or ")}.`,
+          403
+        )
       );
     }
 
@@ -386,22 +404,26 @@ export async function POST(request: NextRequest) {
         case "list_playbooks": {
           const parsed = EmptyArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
-            return rpcError(rpc.id, -32602, "list_playbooks accepts no arguments.");
+            return withQuota(
+              rpcError(rpc.id, -32602, "list_playbooks accepts no arguments.")
+            );
           }
           const playbooks = await listPlaybooksForWorkspace(
             admin,
             auth.agent.workspaceId
           );
-          return textContent({ playbooks });
+          return withQuota(textContent({ playbooks }));
         }
 
         case "create_or_update_playbook": {
           const parsed = UpsertPlaybookArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
-            return rpcError(
-              rpc.id,
-              -32602,
-              parsed.error.issues[0]?.message || "Invalid create_or_update_playbook arguments."
+            return withQuota(
+              rpcError(
+                rpc.id,
+                -32602,
+                parsed.error.issues[0]?.message || "Invalid create_or_update_playbook arguments."
+              )
             );
           }
           const res = await createOrUpdatePlaybookForWorkspace(
@@ -409,16 +431,20 @@ export async function POST(request: NextRequest) {
             auth.agent.workspaceId,
             parsed.data
           );
-          return res.ok ? textContent(res.playbook) : textContent({ error: res.error }, true);
+          return withQuota(
+            res.ok ? textContent(res.playbook) : textContent({ error: res.error }, true)
+          );
         }
 
         case "schedule_instagram_reel": {
           const parsed = ScheduleReelArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
-            return rpcError(
-              rpc.id,
-              -32602,
-              parsed.error.issues[0]?.message || "Invalid schedule_instagram_reel arguments."
+            return withQuota(
+              rpcError(
+                rpc.id,
+                -32602,
+                parsed.error.issues[0]?.message || "Invalid schedule_instagram_reel arguments."
+              )
             );
           }
           const res = await scheduleReelForWorkspace(
@@ -427,16 +453,20 @@ export async function POST(request: NextRequest) {
             parsed.data,
             getCanonicalAppUrl(request.nextUrl.origin)
           );
-          return res.ok ? textContent(res.post) : textContent({ error: res.error }, true);
+          return withQuota(
+            res.ok ? textContent(res.post) : textContent({ error: res.error }, true)
+          );
         }
 
         case "list_inbox_conversations": {
           const parsed = ListInboxArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
-            return rpcError(
-              rpc.id,
-              -32602,
-              parsed.error.issues[0]?.message || "Invalid list_inbox_conversations arguments."
+            return withQuota(
+              rpcError(
+                rpc.id,
+                -32602,
+                parsed.error.issues[0]?.message || "Invalid list_inbox_conversations arguments."
+              )
             );
           }
           const data = await listInboxForWorkspace(
@@ -447,16 +477,18 @@ export async function POST(request: NextRequest) {
               conversationId: parsed.data.conversationId,
             }
           );
-          return textContent(data);
+          return withQuota(textContent(data));
         }
 
         case "approve_or_send_dm": {
           const parsed = ApproveOrReplyArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
-            return rpcError(
-              rpc.id,
-              -32602,
-              parsed.error.issues[0]?.message || "Invalid approve_or_send_dm arguments."
+            return withQuota(
+              rpcError(
+                rpc.id,
+                -32602,
+                parsed.error.issues[0]?.message || "Invalid approve_or_send_dm arguments."
+              )
             );
           }
           const res = await approveOrReplyInInboxForWorkspace(
@@ -465,31 +497,39 @@ export async function POST(request: NextRequest) {
             auth.agent.userId,
             parsed.data
           );
-          return res.ok ? textContent(res) : textContent({ error: res.error }, true);
+          return withQuota(
+            res.ok ? textContent(res) : textContent({ error: res.error }, true)
+          );
         }
 
         case "get_daily_lead_report": {
           const parsed = EmptyArgsSchema.safeParse(rawArgs);
           if (!parsed.success) {
-            return rpcError(rpc.id, -32602, "get_daily_lead_report accepts no arguments.");
+            return withQuota(
+              rpcError(rpc.id, -32602, "get_daily_lead_report accepts no arguments.")
+            );
           }
           const stats = await getDailyStatsForWorkspace(
             admin,
             auth.agent.workspaceId
           );
-          return textContent(stats);
+          return withQuota(textContent(stats));
         }
 
         default:
-          return rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`);
+          return withQuota(
+            rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`)
+          );
       }
     } catch (err) {
-      return textContent(
-        { error: err instanceof Error ? err.message : "Tool execution failed." },
-        true
+      return withQuota(
+        textContent(
+          { error: err instanceof Error ? err.message : "Tool execution failed." },
+          true
+        )
       );
     }
   }
 
-  return rpcError(rpc.id, -32601, `Method not found: ${rpc.method}`);
+  return withQuota(rpcError(rpc.id, -32601, `Method not found: ${rpc.method}`));
 }

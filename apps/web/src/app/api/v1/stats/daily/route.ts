@@ -3,6 +3,7 @@ import { authenticateBearerToken } from "@/lib/oauth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getDailyStatsForWorkspace } from "@/lib/inbox-actions";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -11,7 +12,12 @@ export async function GET(request: NextRequest) {
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, "stats:read");
   if (!auth.ok) {
@@ -26,8 +32,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdminClient();
+    const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+    if (!quota.ok) return quota.response;
     const stats = await getDailyStatsForWorkspace(admin, auth.agent.workspaceId);
-    return NextResponse.json(stats, { headers: NO_STORE });
+    return NextResponse.json(stats, { headers: { ...NO_STORE, ...quota.headers } });
   } catch {
     return NextResponse.json(
       { error: "Failed to compute daily stats." },

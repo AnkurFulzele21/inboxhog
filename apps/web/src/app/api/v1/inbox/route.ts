@@ -4,6 +4,7 @@ import { authenticateBearerToken } from "@/lib/oauth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { listInboxForWorkspace } from "@/lib/inbox-actions";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 
 const UuidSchema = z.string().uuid();
 
@@ -14,7 +15,12 @@ export async function GET(request: NextRequest) {
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, "inbox:read");
   if (!auth.ok) {
@@ -38,11 +44,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdminClient();
+    const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+    if (!quota.ok) return quota.response;
     const data = await listInboxForWorkspace(admin, auth.agent.workspaceId, {
       status,
       conversationId: conversationId || undefined,
     });
-    return NextResponse.json(data, { headers: NO_STORE });
+    return NextResponse.json(data, { headers: { ...NO_STORE, ...quota.headers } });
   } catch {
     return NextResponse.json(
       { error: "Failed to load inbox." },

@@ -5,6 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson } from "@/lib/http-security";
 import { approveOrReplyInInboxForWorkspace } from "@/lib/inbox-actions";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 
 const UuidSchema = z.string().uuid();
 const ReplySchema = z.object({
@@ -22,7 +23,12 @@ export async function POST(
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, "inbox:write");
   if (!auth.ok) {
@@ -60,6 +66,8 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
+  const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+  if (!quota.ok) return quota.response;
   const res = await approveOrReplyInInboxForWorkspace(
     admin,
     auth.agent.workspaceId,
@@ -73,12 +81,12 @@ export async function POST(
   if (!res.ok) {
     return NextResponse.json(
       { error: res.error },
-      { status: res.status, headers: NO_STORE }
+      { status: res.status, headers: { ...NO_STORE, ...quota.headers } }
     );
   }
 
   return NextResponse.json(
     { mode: res.mode, message: res.message },
-    { headers: NO_STORE }
+    { headers: { ...NO_STORE, ...quota.headers } }
   );
 }

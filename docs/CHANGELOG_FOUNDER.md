@@ -4,6 +4,20 @@ A simple log of every change made to InboxHog so you can track what was built, w
 
 ---
 
+## 2026-12-24 · Stage 2 — API Metering, Usage Quotas & Hard AI Spend Caps (`PASS`)
+- **What changed:**
+  - **Committed & Pushed Stage 1 + Dashboard Redesign to GitHub (`36d9030`):** Backed up all 132 verified files cleanly to `origin/main` (zero secret files staged).
+  - **Shared Quota Policy ([`quotas.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/packages/shared/src/quotas.ts), [`quotas.test.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/packages/shared/src/quotas.test.ts)):** Defined per-plan caps across `free` / `starter` / `pro` / `agency` (AI calls, DMs/mo, Reels/mo, API RPM & monthly API calls, global daily platform AI cap `GLOBAL_DAILY_AI_CALL_CAP`, and micro-USD token cost estimates).
+  - **Database Migration ([`0006_usage_quotas.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0006_usage_quotas.sql)):** Added `workspace_usage_monthly` (RLS SELECT-only for members) and `platform_usage_daily` (service-role only), plus atomic `FOR UPDATE` RPCs (`consume_workspace_quota`, `consume_platform_ai_slot`, `record_workspace_ai_cost`) with metric-specific 80%/100% alert columns.
+  - **AI Token Metering & Fail-Closed Quotas ([`ai-closer.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/ai-closer.ts), [`usage-quotas.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/usage-quotas.ts), [`rate-limit.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/lib/rate-limit.ts)):** Captures real token counts from OpenAI/Anthropic/Gemini, enforces workspace quota BEFORE the global platform cap, tracks BYO calls separately without draining platform pools, emails owners at 80%/100% via Resend, and keeps bounded in-memory safety brakes active until `0006` runs.
+  - **Enforced Everywhere:** Wired into `process-event` (saves `draft_pending` instead of dropping leads when DM quota hits), `ai/playground`, `reels/schedule`, `inbox-actions` (approved drafts + manual replies + Reel validation-before-reserve), all 7 `/api/v1/*` routes, and `/api/mcp` (including proxy branch) with standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` headers.
+  - **Live Billing Usage Card ([`/api/billing/usage`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/billing/usage/route.ts), [`billing/page.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/dashboard/billing/page.tsx), [`BillingClient.tsx`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/components/dashboard/BillingClient.tsx)):** Minimalist monochrome + cobalt meters for AI Closer calls, Monthly DMs, Scheduled Reels, and API & MCP requests (with accessible `role="progressbar"` and `BYO AI key active` badge).
+  - **Security & QA Audit #17 (`PASS`):** Resolved `1` HIGH, `6` MEDIUM, and `5` LOW findings; verified `0` uppercase/rainbow classes, `security:scan` (`186` files, `0` violations), `next build` (`65/65` pages), Vitest (`14/14` files, `76/76` tests), Docker Tunnel rebuild, and live `https://inboxhog.com` checks.
+- **Important action:** Run [`supabase/migrations/0006_usage_quotas.sql`](file:///Users/ankur/Ankur%20builds/inboxhog/supabase/migrations/0006_usage_quotas.sql) in the Supabase SQL Editor (`labpcqioaisxrlwyyyab`) to persist monthly usage counters across container restarts (in-memory safety brakes are already active).
+- **Next action:** Start **Stage 3 — Meta Anti-Ban & Compliance Engine**.
+
+---
+
 ## 2026-12-24 · Foolproof Auth, Root `.env` Sync, Cloudflare Tunnel & Meta OAuth Update (`PASS`)
 - **What changed:**
   - **Silent `.env` Sync & Live Turnstile Proof:** Synced all 7 R2 + Turnstile keys from `apps/web/.env.local` → root `.env` (`chmod 600`, zero values printed), rebuilt Docker, and verified `POST /api/auth/email` rejects both missing and invalid Turnstile tokens with **`HTTP 403`**.

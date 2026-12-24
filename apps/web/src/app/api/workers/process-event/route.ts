@@ -19,6 +19,11 @@ import {
   releaseDailyDmSlot,
 } from "@/lib/dm-rate-limit";
 import { runAiCloser } from "@/lib/ai-closer";
+import {
+  recordAiSpend,
+  reserveAiCallQuota,
+  reserveMonthlyQuota,
+} from "@/lib/usage-quotas";
 import { upsertLeadFromInteraction } from "@/lib/leads";
 import {
   MetaApiError,
@@ -724,6 +729,39 @@ export async function POST(request: NextRequest) {
         .eq("id", account.workspace_id)
         .maybeSingle();
 
+      if (wsRes.error) {
+        return NextResponse.json(
+          { error: "Failed to verify workspace AI configuration." },
+          { status: 500 }
+        );
+      }
+
+      const isByoAi = Boolean(wsRes.data?.byo_llm_key_enc);
+      const aiQuota = await reserveAiCallQuota(admin, {
+        workspaceId: account.workspace_id,
+        isByo: isByoAi,
+      });
+      if (!aiQuota.allowed) {
+        await admin.from("audit_logs").insert({
+          workspace_id: account.workspace_id,
+          action: "ai_closer.quota_exceeded",
+          resource_type: "conversation",
+          resource_id: conv.id,
+          metadata: {
+            reason: aiQuota.reason ?? "quota_exceeded",
+            used: aiQuota.used,
+            limit: aiQuota.limit,
+            plan: aiQuota.plan,
+          },
+        });
+        await markProcessed(admin, webhookEventId);
+        return NextResponse.json({
+          ok: true,
+          action: "ai_quota_exceeded",
+          reason: aiQuota.reason,
+        });
+      }
+
       // Use the actual event timestamp so delayed/replayed webhooks cannot bypass 24h window.
       const aiResult = await runAiCloser({
         aiCloserGoal: activePlaybook.aiCloserGoal,
@@ -739,6 +777,16 @@ export async function POST(request: NextRequest) {
         byoProvider: wsRes.data?.byo_llm_provider,
         byoKeyEnc: wsRes.data?.byo_llm_key_enc,
       });
+
+      if (aiResult.ok) {
+        await recordAiSpend(admin, {
+          workspaceId: account.workspace_id,
+          provider: aiResult.provider,
+          inputTokens: aiResult.usage.inputTokens,
+          outputTokens: aiResult.usage.outputTokens,
+          isByo: isByoAi,
+        });
+      }
 
       if (!aiResult.ok) {
         await admin.from("audit_logs").insert({
@@ -866,6 +914,34 @@ export async function POST(request: NextRequest) {
           await markProcessed(admin, webhookEventId);
           return NextResponse.json({ ok: true, action: "daily_cap_blocked" });
         }
+
+        const monthlyDm = await reserveMonthlyQuota(admin, {
+          workspaceId: account.workspace_id,
+          metric: "dms_sent",
+        });
+        if (!monthlyDm.allowed) {
+          await releaseDailyDmSlot(admin, account.id);
+          await insertMessageIdempotent(admin, {
+            workspace_id: account.workspace_id,
+            conversation_id: conv.id,
+            direction: "outbound",
+            delivery_state: "draft_pending",
+            body: output.replyText,
+            external_message_id: `ai:${event.externalEventId}`,
+            is_ai_generated: true,
+            error_message: `Monthly workspace DM quota reached (${monthlyDm.limit.toLocaleString()}/mo) — upgrade plan or send manually.`,
+          });
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: "dm.quota_exceeded",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: { used: monthlyDm.used, limit: monthlyDm.limit, plan: monthlyDm.plan },
+          });
+          await markProcessed(admin, webhookEventId);
+          return NextResponse.json({ ok: true, action: "dm_quota_exceeded" });
+        }
+
         progress.daily_slot_claimed = true;
         await saveEventProgress(admin, webhookEventId, progress);
       }
@@ -1001,6 +1077,38 @@ export async function POST(request: NextRequest) {
         await markProcessed(admin, webhookEventId);
         return NextResponse.json({ ok: true, action: "daily_cap_blocked" });
       }
+
+      const monthlyDm = await reserveMonthlyQuota(admin, {
+        workspaceId: account.workspace_id,
+        metric: "dms_sent",
+      });
+      if (!monthlyDm.allowed) {
+        await releaseDailyDmSlot(admin, account.id);
+        const draftExtId =
+          event.eventType === "comment" && event.commentId
+            ? `draft:comment:${event.commentId}`
+            : `draft:${event.externalEventId}`;
+        await insertMessageIdempotent(admin, {
+          workspace_id: account.workspace_id,
+          conversation_id: conv.id,
+          direction: "outbound",
+          delivery_state: "draft_pending",
+          body: openingDm,
+          external_message_id: draftExtId,
+          is_ai_generated: false,
+          error_message: `Monthly workspace DM quota reached (${monthlyDm.limit.toLocaleString()}/mo) — upgrade plan or send manually.`,
+        });
+        await admin.from("audit_logs").insert({
+          workspace_id: account.workspace_id,
+          action: "dm.quota_exceeded",
+          resource_type: "conversation",
+          resource_id: conv.id,
+          metadata: { used: monthlyDm.used, limit: monthlyDm.limit, plan: monthlyDm.plan },
+        });
+        await markProcessed(admin, webhookEventId);
+        return NextResponse.json({ ok: true, action: "dm_quota_exceeded" });
+      }
+
       progress.daily_slot_claimed = true;
       await saveEventProgress(admin, webhookEventId, progress);
     }

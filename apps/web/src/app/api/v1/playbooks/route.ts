@@ -13,6 +13,7 @@ import {
   listPlaybooksForWorkspace,
 } from "@/lib/inbox-actions";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 
 const UpsertPlaybookSchema = z.object({
   id: z.string().uuid().optional(),
@@ -34,7 +35,12 @@ export async function GET(request: NextRequest) {
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, [
     "playbooks:write",
@@ -52,11 +58,16 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdminClient();
+    const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+    if (!quota.ok) return quota.response;
     const playbooks = await listPlaybooksForWorkspace(
       admin,
       auth.agent.workspaceId
     );
-    return NextResponse.json({ playbooks }, { headers: NO_STORE });
+    return NextResponse.json(
+      { playbooks },
+      { headers: { ...NO_STORE, ...quota.headers } }
+    );
   } catch {
     return NextResponse.json(
       { error: "Failed to load playbooks." },
@@ -70,7 +81,12 @@ export async function POST(request: NextRequest) {
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, "playbooks:write");
   if (!auth.ok) {
@@ -100,6 +116,8 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+  if (!quota.ok) return quota.response;
   const res = await createOrUpdatePlaybookForWorkspace(
     admin,
     auth.agent.workspaceId,
@@ -108,12 +126,12 @@ export async function POST(request: NextRequest) {
   if (!res.ok) {
     return NextResponse.json(
       { error: res.error },
-      { status: res.status, headers: NO_STORE }
+      { status: res.status, headers: { ...NO_STORE, ...quota.headers } }
     );
   }
 
   return NextResponse.json(
     { playbook: res.playbook },
-    { status: res.created ? 201 : 200, headers: NO_STORE }
+    { status: res.created ? 201 : 200, headers: { ...NO_STORE, ...quota.headers } }
   );
 }

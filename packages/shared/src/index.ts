@@ -11,3 +11,4 @@ export * from "./dodo.js";
 export * from "./oauth.js";
 export * from "./rate-limit.js";
 export * from "./turnstile.js";
+export * from "./quotas.js";

@@ -1,6 +1,6 @@
 import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
-import { SlidingWindowRateLimiter } from "@inboxhog/shared";
+import { buildRateLimitHeaders, SlidingWindowRateLimiter } from "@inboxhog/shared";
 
 const limiters = new Map<string, SlidingWindowRateLimiter>();
 
@@ -62,28 +62,61 @@ function getLimiter(
   return limiter;
 }
 
+export type EnforcedRateLimit =
+  | { ok: true; limit: number; remaining: number; resetEpochSec: number }
+  | {
+      ok: false;
+      retryAfterSec: number;
+      limit: number;
+      remaining: 0;
+      resetEpochSec: number;
+    };
+
 export function enforceRateLimitByKey(
   key: string,
   bucketName: string,
   config: RateLimitConfig
-): { ok: true } | { ok: false; retryAfterSec: number; limit: number } {
+): EnforcedRateLimit {
   const decision = getLimiter(bucketName, config).check(key);
+  const resetEpochSec =
+    Math.floor(Date.now() / 1000) +
+    (decision.allowed
+      ? Math.max(1, Math.ceil(config.windowMs / 1000))
+      : decision.retryAfterSec);
+
   if (!decision.allowed) {
     return {
       ok: false,
       retryAfterSec: decision.retryAfterSec,
       limit: decision.limit,
+      remaining: 0,
+      resetEpochSec,
     };
   }
-  return { ok: true };
+  return {
+    ok: true,
+    limit: decision.limit,
+    remaining: decision.remaining,
+    resetEpochSec,
+  };
 }
 
 export function enforceRateLimit(
   request: NextRequest,
   bucketName: string,
   config: RateLimitConfig
-): { ok: true } | { ok: false; retryAfterSec: number; limit: number } {
+): EnforcedRateLimit {
   return enforceRateLimitByKey(getClientIp(request), bucketName, config);
+}
+
+export function withRateLimitHeaders(
+  response: NextResponse,
+  headers: Record<string, string>
+): NextResponse {
+  for (const [k, v] of Object.entries(headers)) {
+    response.headers.set(k, v);
+  }
+  return response;
 }
 
 export function rateLimitJsonResponse(
@@ -92,14 +125,24 @@ export function rateLimitJsonResponse(
   body: Record<string, unknown> = {
     error: "rate_limited",
     error_description: "Too many requests. Please retry shortly.",
-  }
+  },
+  meta?: { limit?: number; resetEpochSec?: number }
 ): NextResponse {
+  const rlHeaders =
+    typeof meta?.limit === "number"
+      ? buildRateLimitHeaders({
+          limit: meta.limit,
+          remaining: 0,
+          retryAfterSec,
+          resetEpochSec: meta.resetEpochSec,
+        })
+      : { "Retry-After": String(retryAfterSec) };
   return NextResponse.json(body, {
     status: 429,
     headers: {
       ...extraHeaders,
       "Cache-Control": "no-store",
-      "Retry-After": String(retryAfterSec),
+      ...rlHeaders,
     },
   });
 }

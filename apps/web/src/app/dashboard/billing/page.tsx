@@ -1,6 +1,8 @@
 import { DODO_LAUNCH_COUPON, DODO_PLANS } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getWorkspacePlanAndUsage, type WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
 import { getEnvReadiness } from "@/lib/env";
 import { BillingClient } from "@/components/dashboard/BillingClient";
 
@@ -14,20 +16,26 @@ export default async function BillingPage(props: {
   let currentPlan = context?.plan ?? "free";
   let currentStatus = "active";
   let hasCustomer = false;
+  let usage: WorkspaceUsageSnapshot | null = null;
 
   if (context) {
     const supabase = await createSupabaseServerClient();
-    const { data } = await supabase
-      .from("subscriptions")
-      .select("plan, status, external_customer_id")
-      .eq("workspace_id", context.workspaceId)
-      .maybeSingle();
+    const admin = createSupabaseAdminClient();
+    const [subRes, usageSnapshot] = await Promise.all([
+      supabase
+        .from("subscriptions")
+        .select("plan, status, external_customer_id")
+        .eq("workspace_id", context.workspaceId)
+        .maybeSingle(),
+      getWorkspacePlanAndUsage(admin, context.workspaceId).catch(() => null),
+    ]);
 
-    if (data) {
-      currentPlan = data.plan;
-      currentStatus = data.status;
-      hasCustomer = Boolean(data.external_customer_id);
+    if (subRes.data) {
+      currentPlan = subRes.data.plan;
+      currentStatus = subRes.data.status;
+      hasCustomer = Boolean(subRes.data.external_customer_id);
     }
+    usage = usageSnapshot;
   }
 
   return (
@@ -37,7 +45,7 @@ export default async function BillingPage(props: {
           Billing
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-[#525866]">
-          Flat unlimited-contact plans via Dodo Payments (global cards, India UPI, GST/VAT handled automatically).
+          Flat unlimited-contact plans with hard spend guardrails via Dodo Payments.
         </p>
       </div>
 
@@ -50,6 +58,7 @@ export default async function BillingPage(props: {
         isAdmin={context?.role === "owner" || context?.role === "admin"}
         dodoReady={env.dodoPayments.ready}
         checkoutSuccess={params.checkout === "success"}
+        usage={usage}
       />
     </div>
   );

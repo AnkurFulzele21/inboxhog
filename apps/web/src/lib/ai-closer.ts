@@ -28,12 +28,18 @@ export interface RunAiCloserParams {
   byoKeyEnc?: string | null;
 }
 
+export interface AiTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export type RunAiCloserResult =
   | {
       ok: true;
       provider: AiProviderName;
       output: AiCloserOutput;
       guardrail: GuardrailDecision;
+      usage: AiTokenUsage;
     }
   | { ok: false; reason: string };
 
@@ -153,7 +159,7 @@ async function callOpenAi(
   apiKey: string,
   systemPrompt: string,
   turns: ReadonlyArray<{ role: "user" | "assistant"; content: string }>
-): Promise<string> {
+): Promise<{ text: string; usage: AiTokenUsage }> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -172,17 +178,31 @@ async function callOpenAi(
   if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("OpenAI returned empty content.");
-  return content;
+  const approxIn = Math.ceil((systemPrompt.length + JSON.stringify(turns).length) / 4);
+  return {
+    text: content,
+    usage: {
+      inputTokens:
+        typeof data.usage?.prompt_tokens === "number" && data.usage.prompt_tokens >= 0
+          ? Math.floor(data.usage.prompt_tokens)
+          : approxIn,
+      outputTokens:
+        typeof data.usage?.completion_tokens === "number" && data.usage.completion_tokens >= 0
+          ? Math.floor(data.usage.completion_tokens)
+          : Math.ceil(content.length / 4),
+    },
+  };
 }
 
 async function callAnthropic(
   apiKey: string,
   systemPrompt: string,
   turns: ReadonlyArray<{ role: "user" | "assistant"; content: string }>
-): Promise<string> {
+): Promise<{ text: string; usage: AiTokenUsage }> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -202,17 +222,31 @@ async function callAnthropic(
   if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
   const data = (await res.json()) as {
     content?: Array<{ type?: string; text?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number };
   };
   const textBlock = data.content?.find((c) => c.type === "text")?.text;
   if (!textBlock) throw new Error("Anthropic returned empty content.");
-  return textBlock;
+  const approxIn = Math.ceil((systemPrompt.length + JSON.stringify(turns).length) / 4);
+  return {
+    text: textBlock,
+    usage: {
+      inputTokens:
+        typeof data.usage?.input_tokens === "number" && data.usage.input_tokens >= 0
+          ? Math.floor(data.usage.input_tokens)
+          : approxIn,
+      outputTokens:
+        typeof data.usage?.output_tokens === "number" && data.usage.output_tokens >= 0
+          ? Math.floor(data.usage.output_tokens)
+          : Math.ceil(textBlock.length / 4),
+    },
+  };
 }
 
 async function callGemini(
   apiKey: string,
   systemPrompt: string,
   turns: ReadonlyArray<{ role: "user" | "assistant"; content: string }>
-): Promise<string> {
+): Promise<{ text: string; usage: AiTokenUsage }> {
   const primaryModel =
     process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const modelsToTry =
@@ -238,6 +272,10 @@ async function callGemini(
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+    };
   } | null = null;
 
   for (let i = 0; i < modelsToTry.length; i++) {
@@ -258,6 +296,10 @@ async function callGemini(
         candidates?: Array<{
           content?: { parts?: Array<{ text?: string; thought?: boolean }> };
         }>;
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+        };
       };
       break;
     }
@@ -272,7 +314,22 @@ async function callGemini(
     .map((p) => p.text)
     .join("");
   if (!text) throw new Error("Gemini returned empty content.");
-  return text;
+  const approxIn = Math.ceil((systemPrompt.length + JSON.stringify(turns).length) / 4);
+  return {
+    text,
+    usage: {
+      inputTokens:
+        typeof data.usageMetadata?.promptTokenCount === "number" &&
+        data.usageMetadata.promptTokenCount >= 0
+          ? Math.floor(data.usageMetadata.promptTokenCount)
+          : approxIn,
+      outputTokens:
+        typeof data.usageMetadata?.candidatesTokenCount === "number" &&
+        data.usageMetadata.candidatesTokenCount >= 0
+          ? Math.floor(data.usageMetadata.candidatesTokenCount)
+          : Math.ceil(text.length / 4),
+    },
+  };
 }
 
 /**
@@ -297,14 +354,14 @@ export async function runAiCloser(
   );
   const turns = buildRoleMessages(params.history, params.latestInboundText);
 
-  let rawResponse: string;
+  let callResult: { text: string; usage: AiTokenUsage };
   try {
     if (resolved.provider === "openai") {
-      rawResponse = await callOpenAi(resolved.apiKey, systemPrompt, turns);
+      callResult = await callOpenAi(resolved.apiKey, systemPrompt, turns);
     } else if (resolved.provider === "anthropic") {
-      rawResponse = await callAnthropic(resolved.apiKey, systemPrompt, turns);
+      callResult = await callAnthropic(resolved.apiKey, systemPrompt, turns);
     } else {
-      rawResponse = await callGemini(resolved.apiKey, systemPrompt, turns);
+      callResult = await callGemini(resolved.apiKey, systemPrompt, turns);
     }
   } catch (err) {
     return {
@@ -315,7 +372,7 @@ export async function runAiCloser(
 
   let parsedJson: unknown;
   try {
-    parsedJson = extractJsonObject(rawResponse);
+    parsedJson = extractJsonObject(callResult.text);
   } catch {
     return { ok: false, reason: "invalid_ai_json" };
   }
@@ -338,5 +395,6 @@ export async function runAiCloser(
     provider: resolved.provider,
     output: validated.data,
     guardrail,
+    usage: callResult.usage,
   };
 }

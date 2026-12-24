@@ -3,8 +3,51 @@
 import { useState } from "react";
 import { Check, CheckCircle, WarningCircle } from "@phosphor-icons/react";
 import type { DodoPlanDefinition } from "@inboxhog/shared";
+import type { WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 import { cn } from "@/lib/utils";
+
+function MeterRow({
+  label,
+  used,
+  limit,
+  sublabel,
+}: {
+  label: string;
+  used: number;
+  limit: number;
+  sublabel?: string;
+}) {
+  const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const atLimit = limit > 0 && used >= limit;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="font-medium text-[#0B0D12]">{label}</span>
+        <span className="font-mono text-[#525866] tabular-nums">
+          {used.toLocaleString()} / {limit.toLocaleString()}
+          {sublabel ? ` · ${sublabel}` : ""}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[#F2F4F7]"
+      >
+        <div
+          className={cn(
+            "h-full rounded-full transition-all",
+            atLimit ? "bg-[#0B0D12]" : "bg-[#1D4ED8]"
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 export function BillingClient({
   plans,
@@ -15,6 +58,7 @@ export function BillingClient({
   isAdmin,
   dodoReady,
   checkoutSuccess,
+  usage = null,
 }: {
   plans: ReadonlyArray<DodoPlanDefinition>;
   launchCoupon: string;
@@ -24,6 +68,7 @@ export function BillingClient({
   isAdmin: boolean;
   dodoReady: boolean;
   checkoutSuccess: boolean;
+  usage?: WorkspaceUsageSnapshot | null;
 }) {
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
@@ -138,6 +183,60 @@ export function BillingClient({
           </button>
         ) : null}
       </div>
+
+      {/* Live Monthly Usage & Hard Spend Caps */}
+      {usage ? (
+        <section className="space-y-4 rounded-2xl border border-[#EAECEF] bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-semibold tracking-[-0.02em] text-[#0B0D12]">
+                Monthly usage &amp; spend guardrails
+              </h2>
+              <p className="mt-0.5 text-xs text-[#667085]">
+                Period {usage.monthKey} (UTC) · {usage.limits.apiRequestsPerMinute} API req/min cap
+                {usage.used.aiEstimatedCostUsd > 0
+                  ? ` · Est. AI $${usage.used.aiEstimatedCostUsd.toFixed(4)}`
+                  : ""}
+              </p>
+            </div>
+            {usage.hasByoKey ? (
+              <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
+                BYO AI key active ({usage.used.byoAiCalls.toLocaleString()} calls)
+              </span>
+            ) : null}
+          </div>
+
+          {usage.migrationRequired ? (
+            <p className="rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2.5 text-xs text-[#525866]">
+              Apply <code className="font-mono font-semibold">supabase/migrations/0006_usage_quotas.sql</code> in Supabase SQL Editor to persist monthly usage across restarts (in-memory safety caps remain active).
+            </p>
+          ) : null}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <MeterRow
+              label="AI Closer calls"
+              used={usage.used.aiCalls}
+              limit={usage.limits.aiCallsPerMonth}
+              sublabel={usage.hasByoKey ? "platform pool" : undefined}
+            />
+            <MeterRow
+              label="Monthly DMs sent"
+              used={usage.used.dmsSent}
+              limit={usage.limits.dmsPerMonth}
+            />
+            <MeterRow
+              label="Scheduled Reels"
+              used={usage.used.reelsScheduled}
+              limit={usage.limits.reelsPerMonth}
+            />
+            <MeterRow
+              label="API & MCP requests"
+              used={usage.used.apiRequests}
+              limit={usage.limits.apiRequestsPerMonth}
+            />
+          </div>
+        </section>
+      ) : null}
 
       {/* 3 Tiers (Plain pattern: 1 highlighted Pro tier) */}
       <div className="grid gap-5 md:grid-cols-3">

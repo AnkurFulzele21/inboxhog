@@ -6,6 +6,7 @@ import { getCanonicalAppUrl } from "@/lib/qstash";
 import { readBoundedJson } from "@/lib/http-security";
 import { scheduleReelForWorkspace } from "@/lib/inbox-actions";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 
 const ScheduleSchema = z.object({
   socialAccountId: z.string().uuid().optional(),
@@ -22,7 +23,12 @@ export async function POST(request: NextRequest) {
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, "reels:write");
   if (!auth.ok) {
@@ -52,6 +58,8 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+  if (!quota.ok) return quota.response;
   const res = await scheduleReelForWorkspace(
     admin,
     auth.agent.workspaceId,
@@ -61,9 +69,12 @@ export async function POST(request: NextRequest) {
   if (!res.ok) {
     return NextResponse.json(
       { error: res.error },
-      { status: res.status, headers: NO_STORE }
+      { status: res.status, headers: { ...NO_STORE, ...quota.headers } }
     );
   }
 
-  return NextResponse.json({ post: res.post }, { status: 201, headers: NO_STORE });
+  return NextResponse.json(
+    { post: res.post },
+    { status: 201, headers: { ...NO_STORE, ...quota.headers } }
+  );
 }

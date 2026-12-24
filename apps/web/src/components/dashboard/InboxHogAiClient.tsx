@@ -45,7 +45,7 @@ interface PlaygroundTurn {
   text: string;
   citedSource?: string;
   liveModel?: boolean;
-  fallbackReason?: "byo_key_error" | "no_key" | "provider_error";
+  fallbackReason?: "byo_key_error" | "no_key" | "provider_error" | "quota_exceeded";
   feedback?: "up" | "down";
 }
 
@@ -202,7 +202,7 @@ export function InboxHogAiClient({
         reply?: string;
         citedSource?: string;
         liveModel?: boolean;
-        fallbackReason?: "byo_key_error" | "no_key" | "provider_error";
+        fallbackReason?: "byo_key_error" | "no_key" | "provider_error" | "quota_exceeded";
         error?: string;
       };
       if (!res.ok) throw new Error(json.error || "Request failed.");
@@ -612,11 +612,13 @@ export function InboxHogAiClient({
                   <div className="mt-1 flex flex-wrap items-center gap-2 px-1 text-[10.5px] text-[#667085]">
                     {turn.liveModel === false && (
                       <span className="rounded-full border border-[#EAECEF] bg-[#F8F9FA] px-2 py-0.5 font-medium text-[#525866]">
-                        {turn.fallbackReason === "byo_key_error"
-                          ? "Preview excerpt · check BYO key"
-                          : turn.fallbackReason === "provider_error"
-                            ? "Preview excerpt · provider unavailable"
-                            : "Preview excerpt · add AI key"}
+                        {turn.fallbackReason === "quota_exceeded"
+                          ? "Monthly AI quota reached · Preview"
+                          : turn.fallbackReason === "byo_key_error"
+                            ? "Preview excerpt · check BYO key"
+                            : turn.fallbackReason === "provider_error"
+                              ? "Preview excerpt · provider unavailable"
+                              : "Preview excerpt · add AI key"}
                       </span>
                     )}
                     {turn.citedSource && <span>{turn.citedSource}</span>}

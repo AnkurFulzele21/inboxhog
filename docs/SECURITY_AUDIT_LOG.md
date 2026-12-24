@@ -2,7 +2,28 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Audit #16 — `0` CRITICAL, `0` HIGH, all `4` MEDIUM, and key LOW findings resolved; Foolproof Auth System — Sign in, Create account, 6–8 digit OTP + Magic Link, Forgot/Reset Password, cross-device `token_hash` callback, and live Turnstile `403` enforcement in Docker verified)
+**Latest Verdict:** `PASS` (Audit #17 — `0` CRITICAL, `1` HIGH, `6` MEDIUM, and key LOW findings resolved; Stage 2 API Metering, Plan Quotas, Token Cost Tracking, Hard AI Spend Caps, and Billing Usage UI verified)
+
+---
+
+## Audit #17 · 2026-12-24 · Stage 2 API Metering, Usage Quotas & Hard AI Spend Caps (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `1` (resolved) · **MEDIUM:** `6` (resolved) · **LOW:** `5` (key items resolved)
+
+### Baseline Verified
+- `supabase/migrations/0006_usage_quotas.sql`: RLS enabled on both tables (`workspace_usage_monthly` SELECT-only for members, `platform_usage_daily` service-role only), `security definer` + `set search_path = public`, `REVOKE ALL FROM public, anon, authenticated; GRANT EXECUTE TO service_role;`, strict column allowlist before `format('%I', v_col)`, `FOR UPDATE` row lock, non-negative CHECKs, date-key regexes.
+- Zero `byo_llm_key_enc` ciphertext leaves the server; client `BillingClient.tsx` uses `import type` only; zero `uppercase` or rainbow `(bg|text)-(emerald|green|amber|yellow)-` classes in Billing/AI UI.
+
+### Fixed Immediately in This Turn
+1. **`HIGH` Global daily AI cap drain by exhausted workspace (`apps/web/src/lib/usage-quotas.ts`):** Reordered `reserveAiCallQuota()` to consume per-workspace monthly quota **first**, calling `consume_platform_ai_slot` only after the workspace slot is allowed.
+2. **`MEDIUM` Manual/approved DM quota bypass (`apps/web/src/lib/inbox-actions.ts`):** Added `reserveMonthlyQuota(..., "dms_sent")` after `claimDailyDmSlot()` in both draft-approval and manual-reply branches (refunding daily slot + returning `429` if exceeded).
+3. **`MEDIUM` Fail-open BYO lookup on DB error (`process-event/route.ts`, `ai/playground/route.ts`):** Checked `wsRes.error` and failed closed so transient Supabase errors never silently bill platform AI keys.
+4. **`MEDIUM` Monthly DM slot burned on daily-cap block (`process-event/route.ts`):** Reordered to claim daily anti-ban slot **before** monthly DM quota (refunding daily slot if monthly quota reached).
+5. **`MEDIUM` Premature Reel quota consumption (`inbox-actions.ts`, `v1/reels/schedule/route.ts`, `mcp/route.ts`):** Moved `reserveMonthlyQuota(..., "reels_scheduled")` inside `scheduleReelForWorkspace` right before `scheduled_posts` insert (after all validation passes), and widened return status union to include `429`.
+6. **`MEDIUM` Shared alert columns & `p_limit = 0` guard (`0006_usage_quotas.sql`):** Split into `ai_alert_80_sent_at`, `ai_alert_100_sent_at`, `dm_alert_80_sent_at`, `dm_alert_100_sent_at` (with `alter table ... add column if not exists` upgrade path) and restricted `p_limit = 0` strictly to `byo_ai_calls`.
+7. **`MEDIUM` Playground quota burned with no LLM key (`ai/playground/route.ts`):** Added pre-check for BYO or platform LLM env keys before calling `reserveAiCallQuota()`.
+8. **`LOW` Header & a11y polish:** Wrapped MCP proxy responses in `withQuota()`, aligned `X-RateLimit-Reset` with `Retry-After: 3600` on monthly `429`, used `draft:comment:${commentId}` on comment DM quota drafts, passed `{ limit, resetEpochSec }` to `rateLimitJsonResponse` across `/api/v1/*`, and added `role="progressbar"` + ARIA attributes on Billing meter bars.
 
 ---
 

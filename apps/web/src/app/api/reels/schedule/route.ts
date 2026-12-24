@@ -6,6 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl, publishQstashJob } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { deleteR2Object } from "@/lib/r2";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { reserveMonthlyQuota } from "@/lib/usage-quotas";
 
 const ScheduleReelSchema = z.object({
   socialAccountId: z.string().uuid(),
@@ -120,6 +122,20 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       );
     }
+  }
+
+  const admin = createSupabaseAdminClient();
+  const reelQuota = await reserveMonthlyQuota(admin, {
+    workspaceId: context.workspaceId,
+    metric: "reels_scheduled",
+  });
+  if (!reelQuota.allowed) {
+    return NextResponse.json(
+      {
+        error: `Monthly scheduled Reel limit reached (${reelQuota.limit}/mo on ${reelQuota.plan}). Upgrade in Billing for higher limits.`,
+      },
+      { status: 429 }
+    );
   }
 
   const inserted = await supabase

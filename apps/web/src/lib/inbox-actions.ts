@@ -15,6 +15,7 @@ import {
   getMaxDailyDms,
   releaseDailyDmSlot,
 } from "@/lib/dm-rate-limit";
+import { reserveMonthlyQuota } from "@/lib/usage-quotas";
 import {
   MetaApiError,
   replyToInstagramComment,
@@ -272,7 +273,7 @@ export async function scheduleReelForWorkspace(
   canonicalOrigin: string
 ): Promise<
   | { ok: true; post: Record<string, unknown> }
-  | { ok: false; status: 400 | 404 | 500 | 503; error: string }
+  | { ok: false; status: 400 | 404 | 429 | 500 | 503; error: string }
 > {
   if (
     !isWorkspaceMediaKey(input.mediaObjectKey, workspaceId) ||
@@ -350,6 +351,18 @@ export async function scheduleReelForWorkspace(
         error: "Playbook not found for this Instagram account.",
       };
     }
+  }
+
+  const reelQuota = await reserveMonthlyQuota(admin, {
+    workspaceId,
+    metric: "reels_scheduled",
+  });
+  if (!reelQuota.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      error: `Monthly scheduled Reel limit reached (${reelQuota.limit}/mo on ${reelQuota.plan}).`,
+    };
   }
 
   const ins = await admin
@@ -679,6 +692,24 @@ export async function approveOrReplyInInboxForWorkspace(
       };
     }
 
+    const monthlyApprove = await reserveMonthlyQuota(admin, {
+      workspaceId,
+      metric: "dms_sent",
+    });
+    if (!monthlyApprove.allowed) {
+      await releaseDailyDmSlot(admin, acctRes.data.id);
+      await admin
+        .from("messages")
+        .update({ delivery_state: "draft_pending" })
+        .eq("id", draft.id)
+        .eq("workspace_id", workspaceId);
+      return {
+        ok: false,
+        status: 429,
+        error: `Monthly workspace DM quota reached (${monthlyApprove.limit.toLocaleString()}/mo on ${monthlyApprove.plan}).`,
+      };
+    }
+
     try {
       let dmRes: { messageId: string | null };
       if (commentId) {
@@ -943,6 +974,19 @@ export async function approveOrReplyInInboxForWorkspace(
       ok: false,
       status: 503,
       error: "Temporary rate-limit store error.",
+    };
+  }
+
+  const monthlyManual = await reserveMonthlyQuota(admin, {
+    workspaceId,
+    metric: "dms_sent",
+  });
+  if (!monthlyManual.allowed) {
+    await releaseDailyDmSlot(admin, acctRes.data.id);
+    return {
+      ok: false,
+      status: 429,
+      error: `Monthly workspace DM quota reached (${monthlyManual.limit.toLocaleString()}/mo on ${monthlyManual.plan}).`,
     };
   }
 

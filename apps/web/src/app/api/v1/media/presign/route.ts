@@ -4,6 +4,8 @@ import { authenticateBearerToken } from "@/lib/oauth";
 import { presignWorkspaceUpload } from "@/lib/r2";
 import { readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { enforceWorkspaceApiQuota } from "@/lib/usage-quotas";
 
 const PresignSchema = z.object({
   mimeType: z.string().trim().min(1).max(64),
@@ -17,7 +19,12 @@ export async function POST(request: NextRequest) {
     windowMs: 60_000,
     maxRequests: 120,
   });
-  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec, undefined, undefined, {
+      limit: rl.limit,
+      resetEpochSec: rl.resetEpochSec,
+    });
+  }
 
   const auth = await authenticateBearerToken(request, "reels:write");
   if (!auth.ok) {
@@ -46,6 +53,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const admin = createSupabaseAdminClient();
+  const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+  if (!quota.ok) return quota.response;
+
   const result = presignWorkspaceUpload({
     workspaceId: auth.agent.workspaceId,
     mimeType: parsed.data.mimeType,
@@ -55,9 +66,9 @@ export async function POST(request: NextRequest) {
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error },
-      { status: result.status, headers: NO_STORE }
+      { status: result.status, headers: { ...NO_STORE, ...quota.headers } }
     );
   }
 
-  return NextResponse.json(result, { headers: NO_STORE });
+  return NextResponse.json(result, { headers: { ...NO_STORE, ...quota.headers } });
 }
