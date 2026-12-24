@@ -187,6 +187,10 @@ export function OAuthConsentForm({
             Edit
           </button>
         </div>
+      ) : target === "self_hosted" ? (
+        <p className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 py-2 text-xs text-[#1E40AF]">
+          Authorizing <strong className="font-semibold">{clientName}</strong> for your self-hosted instance below.
+        </p>
       ) : null}
 
       {error ? (

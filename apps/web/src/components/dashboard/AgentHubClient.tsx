@@ -611,6 +611,7 @@ export function AgentHubClient({
                   <tr className="border-b border-[#EAECEF] bg-[#FAFAFB] text-[#667085]">
                     <th className="px-5 py-3 font-medium">Client</th>
                     <th className="px-4 py-3 font-medium">Scopes</th>
+                    <th className="px-4 py-3 font-medium">Connected</th>
                     <th className="px-4 py-3 font-medium">Last active</th>
                     <th className="px-5 py-3 text-right font-medium">Action</th>
                   </tr>
@@ -620,7 +621,11 @@ export function AgentHubClient({
                     <tr key={tok.id} className="transition-colors hover:bg-[#FAFAFB]">
                       <td className="px-5 py-3.5">
                         <span className="font-display font-medium text-[#0B0D12]">
-                          {tok.client_id}
+                          {tok.client_id === "inboxhog-cli"
+                            ? "InboxHog CLI"
+                            : tok.client_id.startsWith("ih_dcr_")
+                              ? "MCP Client"
+                              : tok.client_id}
                         </span>
                         {tok.proxy_connection_id && (
                           <span className="ml-2 text-[11px] font-medium text-[#1D4ED8]">
@@ -631,6 +636,12 @@ export function AgentHubClient({
                       <td className="px-4 py-3.5 text-[#525866]">
                         {tok.scopes.map(formatScopeLabel).slice(0, 4).join(", ")}
                         {tok.scopes.length > 4 ? ` +${tok.scopes.length - 4}` : ""}
+                      </td>
+                      <td
+                        suppressHydrationWarning
+                        className="px-4 py-3.5 text-[#525866] tabular-nums"
+                      >
+                        {formatLocalDateTime(tok.created_at)}
                       </td>
                       <td
                         suppressHydrationWarning

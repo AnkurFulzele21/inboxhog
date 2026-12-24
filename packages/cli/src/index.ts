@@ -352,6 +352,11 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
     (resolve, reject) => {
       const server = http.createServer((req, res) => {
         const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+        if (reqUrl.pathname === "/favicon.ico") {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
         if (reqUrl.pathname !== "/callback") {
           res.writeHead(404);
           res.end("Not found");
