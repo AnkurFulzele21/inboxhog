@@ -4,16 +4,24 @@ import {
   decryptSecret,
   META_PRIVATE_REPLY_WINDOW_MS,
   META_REPLY_WINDOW_MS,
+  validateOutboundDmCompliance,
 } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import {
-  claimDailyDmSlot,
+  claimAccountDmBudget,
+  formatDmBudgetBlockReason,
   getMaxDailyDms,
-  releaseDailyDmSlot,
+  getMaxHourlyDms,
+  releaseAccountDmBudget,
 } from "@/lib/dm-rate-limit";
+import {
+  handleMetaComplianceError,
+  recordMetaUsageTelemetry,
+} from "@/lib/meta-compliance-runtime";
+import { reserveMonthlyQuota } from "@/lib/usage-quotas";
 import {
   MetaApiError,
   sendInstagramDirectMessage,
@@ -173,7 +181,7 @@ export async function POST(
 
   const acctRes = await admin
     .from("social_accounts")
-    .select("id, external_account_id, access_token_enc, is_active")
+    .select("id, external_account_id, handle, access_token_enc, is_active")
     .eq("id", convRes.data.social_account_id)
     .eq("workspace_id", context.workspaceId)
     .maybeSingle();
@@ -195,20 +203,37 @@ export async function POST(
     );
   }
 
+  const replyCompliance = validateOutboundDmCompliance(parsed.data.text);
+  if (!replyCompliance.ok) {
+    return NextResponse.json(
+      { error: "Reply text cannot be empty." },
+      { status: 400 }
+    );
+  }
+  const replyText = replyCompliance.sanitizedText;
+
+  const maxHourly = getMaxHourlyDms();
   const maxDaily = getMaxDailyDms();
   let slotClaimed = false;
+  let slotHourlyResetAt: string | null = null;
+  let slotDailyResetAt: string | null = null;
   try {
-    const slot = await claimDailyDmSlot(admin, acctRes.data.id, maxDaily);
+    const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
+      maxHourlyDms: maxHourly,
+      maxDailyDms: maxDaily,
+    });
     if (!slot.claimed) {
       return NextResponse.json(
-        { error: `Daily anti-ban DM cap reached (${maxDaily}/24h).` },
-        { status: 429 }
+        { error: formatDmBudgetBlockReason(slot, maxHourly, maxDaily) },
+        { status: slot.reason === "circuit_breaker_open" ? 503 : 429 }
       );
     }
     slotClaimed = true;
+    slotHourlyResetAt = slot.hourlyResetAt;
+    slotDailyResetAt = slot.dailyResetAt;
   } catch (slotErr) {
     console.error(
-      "[inbox-reply] daily slot claim failed:",
+      "[inbox-reply] DM budget claim failed:",
       slotErr instanceof Error ? slotErr.message : "unknown"
     );
     return NextResponse.json(
@@ -217,13 +242,30 @@ export async function POST(
     );
   }
 
+  const monthlyManual = await reserveMonthlyQuota(admin, {
+    workspaceId: context.workspaceId,
+    metric: "dms_sent",
+  });
+  if (!monthlyManual.allowed) {
+    await releaseAccountDmBudget(admin, acctRes.data.id, {
+      hourlyResetAt: slotHourlyResetAt,
+      dailyResetAt: slotDailyResetAt,
+    });
+    return NextResponse.json(
+      {
+        error: `Monthly workspace DM quota reached (${monthlyManual.limit.toLocaleString()}/mo on ${monthlyManual.plan}).`,
+      },
+      { status: 429 }
+    );
+  }
+
   try {
-    let dmRes: { messageId: string | null };
+    let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
     if (!directWindowOpen && eligibleCommentId) {
       dmRes = await sendInstagramPrivateReply({
         igAccountId: acctRes.data.external_account_id,
         commentId: eligibleCommentId,
-        text: parsed.data.text,
+        text: replyText,
         accessToken,
       });
     } else {
@@ -231,21 +273,19 @@ export async function POST(
         dmRes = await sendInstagramDirectMessage({
           igAccountId: acctRes.data.external_account_id,
           recipientId: convRes.data.participant_external_id,
-          text: parsed.data.text,
+          text: replyText,
           accessToken,
         });
       } catch (directErr) {
         if (
           directErr instanceof MetaApiError &&
-          !directErr.isRetryable &&
-          directErr.status >= 400 &&
-          directErr.status < 500 &&
+          directErr.classification.category === "window_closed" &&
           eligibleCommentId
         ) {
           dmRes = await sendInstagramPrivateReply({
             igAccountId: acctRes.data.external_account_id,
             commentId: eligibleCommentId,
-            text: parsed.data.text,
+            text: replyText,
             accessToken,
           });
         } else {
@@ -254,6 +294,12 @@ export async function POST(
       }
     }
 
+    await recordMetaUsageTelemetry(admin, {
+      accountId: acctRes.data.id,
+      workspaceId: context.workspaceId,
+      usage: dmRes.usage,
+    });
+
     const msgInsert = await admin
       .from("messages")
       .insert({
@@ -261,7 +307,7 @@ export async function POST(
         conversation_id: convRes.data.id,
         direction: "outbound",
         delivery_state: "sent",
-        body: parsed.data.text,
+        body: replyText,
         external_message_id: dmRes.messageId,
         is_ai_generated: false,
         is_echo: false,
@@ -284,7 +330,7 @@ export async function POST(
       .update({
         ai_paused: true,
         unread_count: 0,
-        last_message_preview: parsed.data.text.slice(0, 200),
+        last_message_preview: replyText.slice(0, 200),
       })
       .eq("id", convRes.data.id)
       .eq("workspace_id", context.workspaceId);
@@ -305,8 +351,17 @@ export async function POST(
       aiPaused: convUpd.error ? undefined : true,
     });
   } catch (err) {
+    await handleMetaComplianceError(admin, {
+      workspaceId: context.workspaceId,
+      accountId: acctRes.data.id,
+      handle: acctRes.data.handle,
+      error: err,
+    });
     if (slotClaimed) {
-      await releaseDailyDmSlot(admin, acctRes.data.id);
+      await releaseAccountDmBudget(admin, acctRes.data.id, {
+        hourlyResetAt: slotHourlyResetAt,
+        dailyResetAt: slotDailyResetAt,
+      });
     }
     const msg =
       err instanceof MetaApiError

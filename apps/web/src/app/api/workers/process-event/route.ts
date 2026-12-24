@@ -1,11 +1,15 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  CONTACT_PLAYBOOK_COOLDOWN_SECONDS,
   decryptSecret,
+  detectConsentKeyword,
   extractEmailFallback,
   matchPlaybook,
+  META_REPLY_WINDOW_MS,
   normalizeMetaMessageId,
   renderPlaybookTemplate,
+  validateOutboundDmCompliance,
   verifyQstashSignature,
   type ApprovedLink,
   type MatchablePlaybook,
@@ -14,10 +18,17 @@ import {
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import {
-  claimDailyDmSlot,
+  claimAccountDmBudget,
+  formatDmBudgetBlockReason,
   getMaxDailyDms,
-  releaseDailyDmSlot,
+  getMaxHourlyDms,
+  releaseAccountDmBudget,
 } from "@/lib/dm-rate-limit";
+import {
+  claimContactPlaybookCooldown,
+  handleMetaComplianceError,
+  recordMetaUsageTelemetry,
+} from "@/lib/meta-compliance-runtime";
 import { runAiCloser } from "@/lib/ai-closer";
 import {
   recordAiSpend,
@@ -41,6 +52,8 @@ interface WorkerBody {
 
 interface WebhookProgressPayload {
   daily_slot_claimed?: boolean;
+  hourly_reset_at?: string | null;
+  daily_reset_at?: string | null;
   public_reply_done?: boolean;
   public_reply_id?: string | null;
   dm_sent?: boolean;
@@ -631,38 +644,209 @@ export async function POST(request: NextRequest) {
       is_echo: false,
     });
 
-    // Respect per-contact pause/unsubscribe state BEFORE mutating leads or firing webhooks
+    // Respect per-contact opt-out / re-opt-in keywords (STOP / START) BEFORE
+    // checking paused state so unsubscribed users can always opt back in.
     const normalizedContactHandle = conv.participantHandle
       .replace(/^@+/, "")
       .trim()
       .toLowerCase();
-    if (normalizedContactHandle) {
-      const leadStateRes = await admin
+
+    // Look up lead by BOTH conversation_id AND ig_handle so a DM-first user
+    // who opted out under a numeric ID stays unsubscribed after commenting.
+    let existingLeadRow: {
+      id: string;
+      status?: string | null;
+      automations_paused?: boolean | null;
+    } | null = null;
+
+    {
+      const leadRes = await admin
         .from("leads")
-        .select("automations_paused, status")
+        .select("id, status, automations_paused")
         .eq("workspace_id", account.workspace_id)
-        .eq("ig_handle", normalizedContactHandle)
+        .eq("conversation_id", conv.id)
+        .limit(1)
         .maybeSingle();
 
-      if (leadStateRes.error && !isMissingColumnError(leadStateRes.error)) {
+      if (leadRes.error && !isMissingColumnError(leadRes.error)) {
         return NextResponse.json(
           { error: "Failed to verify contact automation status." },
           { status: 500 }
         );
       }
 
-      if (
-        !leadStateRes.error &&
-        leadStateRes.data &&
-        (leadStateRes.data.automations_paused === true ||
-          leadStateRes.data.status === "unsubscribed")
-      ) {
-        await markProcessed(admin, webhookEventId);
+      if (!leadRes.error && leadRes.data) {
+        existingLeadRow = leadRes.data;
+      } else if (normalizedContactHandle) {
+        const byHandleRes = await admin
+          .from("leads")
+          .select("id, status, automations_paused")
+          .eq("workspace_id", account.workspace_id)
+          .eq("ig_handle", normalizedContactHandle)
+          .maybeSingle();
+        if (byHandleRes.error && !isMissingColumnError(byHandleRes.error)) {
+          return NextResponse.json(
+            { error: "Failed to verify contact automation status." },
+            { status: 500 }
+          );
+        }
+        if (!byHandleRes.error && byHandleRes.data) {
+          existingLeadRow = byHandleRes.data;
+        }
+      }
+    }
+
+    if (event.eventType === "dm_inbound" || event.eventType === "story_reply") {
+      const consent = detectConsentKeyword(event.text);
+      if (consent) {
+        const isOptOut = consent === "opt_out";
+        const wasOptedOut = Boolean(
+          existingLeadRow &&
+            (existingLeadRow.status === "unsubscribed" ||
+              existingLeadRow.automations_paused === true)
+        );
+        const alreadyInTargetState = isOptOut ? wasOptedOut : !wasOptedOut;
+
+        if (existingLeadRow?.id) {
+          const leadUpd = await admin
+            .from("leads")
+            .update({
+              conversation_id: conv.id,
+              status: isOptOut ? "unsubscribed" : "subscribed",
+              automations_paused: isOptOut,
+            })
+            .eq("id", existingLeadRow.id)
+            .eq("workspace_id", account.workspace_id);
+          if (leadUpd.error && !isMissingColumnError(leadUpd.error)) {
+            console.error("[process-event] consent lead update failed:", leadUpd.error.message);
+          }
+        } else if (normalizedContactHandle) {
+          const leadUpsert = await admin
+            .from("leads")
+            .upsert(
+              {
+                workspace_id: account.workspace_id,
+                ig_handle: normalizedContactHandle,
+                conversation_id: conv.id,
+                source_post_id: conv.sourcePostId,
+                status: isOptOut ? "unsubscribed" : "subscribed",
+                automations_paused: isOptOut,
+              },
+              { onConflict: "workspace_id,ig_handle" }
+            );
+          if (leadUpsert.error && !isMissingColumnError(leadUpsert.error)) {
+            console.error("[process-event] consent lead upsert failed:", leadUpsert.error.message);
+          }
+        }
+
+        // Preserve manual human takeover: START only unpauses threads that were paused by opt-out.
+        if (isOptOut) {
+          const convUpd = await admin
+            .from("conversations")
+            .update({ ai_paused: true })
+            .eq("id", conv.id)
+            .eq("workspace_id", account.workspace_id);
+          if (convUpd.error) {
+            console.error("[process-event] consent pause update failed:", convUpd.error.message);
+          }
+        } else if (wasOptedOut) {
+          const convUpd = await admin
+            .from("conversations")
+            .update({ ai_paused: false })
+            .eq("id", conv.id)
+            .eq("workspace_id", account.workspace_id);
+          if (convUpd.error) {
+            console.error("[process-event] consent resume update failed:", convUpd.error.message);
+          }
+        }
+
+        await admin.from("audit_logs").insert({
+          workspace_id: account.workspace_id,
+          action: isOptOut ? "contact.opted_out" : "contact.opted_in",
+          resource_type: "conversation",
+          resource_id: conv.id,
+          metadata: {
+            participant_id: event.participantId,
+            keyword: event.text.trim().slice(0, 32),
+            already_in_state: alreadyInTargetState,
+          },
+        });
+
+        const confirmText = isOptOut
+          ? "You've been unsubscribed from automated replies. Reply START anytime to re-enable."
+          : "Automated replies are back on. Reply STOP anytime to opt out.";
+
+        const eventMs = new Date(eventInboundIso).getTime();
+        if (
+          !alreadyInTargetState &&
+          !progress.dm_sent &&
+          Number.isFinite(eventMs) &&
+          Date.now() - eventMs < META_REPLY_WINDOW_MS
+        ) {
+          const budget = await claimAccountDmBudget(admin, account.id, {
+            maxHourlyDms: getMaxHourlyDms(),
+            maxDailyDms: getMaxDailyDms(),
+          });
+          if (budget.claimed) {
+            try {
+              const confirmToken = decryptSecret(account.access_token_enc, encryptionKey);
+              const dmRes = await sendInstagramDirectMessage({
+                igAccountId: account.external_account_id,
+                recipientId: event.participantId,
+                text: confirmText,
+                accessToken: confirmToken,
+              });
+              await recordMetaUsageTelemetry(admin, {
+                accountId: account.id,
+                workspaceId: account.workspace_id,
+                usage: dmRes.usage,
+              });
+              progress.dm_sent = true;
+              progress.dm_message_id = dmRes.messageId;
+              await saveEventProgress(admin, webhookEventId, progress);
+              await insertMessageIdempotent(admin, {
+                workspace_id: account.workspace_id,
+                conversation_id: conv.id,
+                direction: "outbound",
+                delivery_state: "sent",
+                body: confirmText,
+                external_message_id: dmRes.messageId ?? `consent:${event.externalEventId}`,
+                is_ai_generated: false,
+              });
+            } catch (confirmErr) {
+              await releaseAccountDmBudget(admin, account.id, {
+                hourlyResetAt: budget.hourlyResetAt,
+                dailyResetAt: budget.dailyResetAt,
+              });
+              await handleMetaComplianceError(admin, {
+                workspaceId: account.workspace_id,
+                accountId: account.id,
+                handle: account.handle,
+                error: confirmErr,
+              });
+            }
+          }
+        }
+
+        await markProcessed(admin, webhookEventId, progress);
         return NextResponse.json({
           ok: true,
-          action: "contact_automations_paused",
+          action: isOptOut ? "opted_out" : "opted_in",
         });
       }
+    }
+
+    // Respect per-contact pause/unsubscribe state BEFORE mutating leads or firing webhooks
+    if (
+      existingLeadRow &&
+      (existingLeadRow.automations_paused === true ||
+        existingLeadRow.status === "unsubscribed")
+    ) {
+      await markProcessed(admin, webhookEventId);
+      return NextResponse.json({
+        ok: true,
+        action: "contact_automations_paused",
+      });
     }
 
     const fallbackEmail = extractEmailFallback(event.text);
@@ -897,22 +1081,54 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, action: "token_decrypt_failed" });
       }
 
+      const aiCompliance = validateOutboundDmCompliance(output.replyText);
+      const safeAiText = aiCompliance.sanitizedText;
+      if (!aiCompliance.ok) {
+        await markProcessed(admin, webhookEventId);
+        return NextResponse.json({ ok: true, action: "ai_empty_reply" });
+      }
+
+      const maxHourlyDms = getMaxHourlyDms();
       const maxDailyDms = getMaxDailyDms();
 
       if (!progress.dm_sent && !progress.daily_slot_claimed) {
-        const slot = await claimDailyDmSlot(admin, account.id, maxDailyDms);
+        const slot = await claimAccountDmBudget(admin, account.id, {
+          maxHourlyDms,
+          maxDailyDms,
+        });
         if (!slot.claimed) {
+          const blockMessage = formatDmBudgetBlockReason(
+            slot,
+            maxHourlyDms,
+            maxDailyDms
+          );
+          const saveAsDraft =
+            slot.reason === "circuit_breaker_open" ||
+            slot.reason === "hourly_cap";
           await insertMessageIdempotent(admin, {
             workspace_id: account.workspace_id,
             conversation_id: conv.id,
             direction: "outbound",
-            delivery_state: "blocked",
-            body: output.replyText,
-            error_message: `Daily anti-ban DM cap reached (${maxDailyDms}/24h).`,
+            delivery_state: saveAsDraft ? "draft_pending" : "blocked",
+            body: safeAiText,
+            external_message_id: saveAsDraft ? `ai:${event.externalEventId}` : null,
+            error_message: blockMessage,
             is_ai_generated: true,
           });
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: `dm.blocked_${slot.reason}`,
+            resource_type: "social_account",
+            resource_id: account.id,
+            metadata: {
+              hourly_dm_count: slot.hourlyCount,
+              daily_dm_count: slot.dailyCount,
+              max_hourly_dms: maxHourlyDms,
+              max_daily_dms: maxDailyDms,
+            },
+          });
           await markProcessed(admin, webhookEventId);
-          return NextResponse.json({ ok: true, action: "daily_cap_blocked" });
+          return NextResponse.json({ ok: true, action: `dm_blocked_${slot.reason}` });
         }
 
         const monthlyDm = await reserveMonthlyQuota(admin, {
@@ -920,13 +1136,16 @@ export async function POST(request: NextRequest) {
           metric: "dms_sent",
         });
         if (!monthlyDm.allowed) {
-          await releaseDailyDmSlot(admin, account.id);
+          await releaseAccountDmBudget(admin, account.id, {
+            hourlyResetAt: slot.hourlyResetAt,
+            dailyResetAt: slot.dailyResetAt,
+          });
           await insertMessageIdempotent(admin, {
             workspace_id: account.workspace_id,
             conversation_id: conv.id,
             direction: "outbound",
             delivery_state: "draft_pending",
-            body: output.replyText,
+            body: safeAiText,
             external_message_id: `ai:${event.externalEventId}`,
             is_ai_generated: true,
             error_message: `Monthly workspace DM quota reached (${monthlyDm.limit.toLocaleString()}/mo) — upgrade plan or send manually.`,
@@ -943,6 +1162,8 @@ export async function POST(request: NextRequest) {
         }
 
         progress.daily_slot_claimed = true;
+        progress.hourly_reset_at = slot.hourlyResetAt;
+        progress.daily_reset_at = slot.dailyResetAt;
         await saveEventProgress(admin, webhookEventId, progress);
       }
 
@@ -951,8 +1172,13 @@ export async function POST(request: NextRequest) {
           const dmRes = await sendInstagramDirectMessage({
             igAccountId: account.external_account_id,
             recipientId: event.participantId,
-            text: output.replyText,
+            text: safeAiText,
             accessToken,
+          });
+          await recordMetaUsageTelemetry(admin, {
+            accountId: account.id,
+            workspaceId: account.workspace_id,
+            usage: dmRes.usage,
           });
           progress.dm_sent = true;
           progress.dm_message_id = dmRes.messageId;
@@ -964,7 +1190,7 @@ export async function POST(request: NextRequest) {
           conversation_id: conv.id,
           direction: "outbound",
           delivery_state: "sent",
-          body: output.replyText,
+          body: safeAiText,
           external_message_id: progress.dm_message_id ?? `ai:${event.externalEventId}`,
           is_ai_generated: true,
         });
@@ -972,6 +1198,12 @@ export async function POST(request: NextRequest) {
         await markProcessed(admin, webhookEventId, progress);
         return NextResponse.json({ ok: true, action: "ai_replied" });
       } catch (err) {
+        await handleMetaComplianceError(admin, {
+          workspaceId: account.workspace_id,
+          accountId: account.id,
+          handle: account.handle,
+          error: err,
+        });
         if (err instanceof MetaApiError && err.isRetryable) {
           return NextResponse.json(
             { error: "Retryable Meta API failure." },
@@ -979,7 +1211,10 @@ export async function POST(request: NextRequest) {
           );
         }
         if (progress.daily_slot_claimed && !progress.dm_sent) {
-          await releaseDailyDmSlot(admin, account.id);
+          await releaseAccountDmBudget(admin, account.id, {
+            hourlyResetAt: progress.hourly_reset_at,
+            dailyResetAt: progress.daily_reset_at,
+          });
         }
         const errMsg =
           err instanceof Error ? err.message.slice(0, 240) : "Permanent Meta API failure";
@@ -988,7 +1223,7 @@ export async function POST(request: NextRequest) {
           conversation_id: conv.id,
           direction: "outbound",
           delivery_state: "failed",
-          body: output.replyText,
+          body: safeAiText,
           is_ai_generated: true,
           error_message: errMsg,
         });
@@ -1010,9 +1245,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, action: "no_playbook" });
     }
 
-    const openingDm = renderPlaybookTemplate(matched.openingDmTemplate, {
-      handle: hasRealHandle(event) ? event.participantHandle : undefined,
-    });
+    const openingCompliance = validateOutboundDmCompliance(
+      renderPlaybookTemplate(matched.openingDmTemplate, {
+        handle: hasRealHandle(event) ? event.participantHandle : undefined,
+      })
+    );
+    const openingDm = openingCompliance.sanitizedText;
+    if (!openingCompliance.ok) {
+      await markProcessed(admin, webhookEventId);
+      return NextResponse.json({ ok: true, action: "empty_opening_dm" });
+    }
 
     if (matched.safetyMode !== "auto_send") {
       await insertMessageIdempotent(admin, {
@@ -1050,32 +1292,79 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, action: "token_decrypt_failed" });
     }
 
-    const parsedMaxDaily = Number(process.env.MAX_DAILY_DMS_PER_ACCOUNT || 200);
-    const maxDailyDms =
-      Number.isFinite(parsedMaxDaily) && parsedMaxDaily > 0
-        ? Math.floor(parsedMaxDaily)
-        : 200;
+    const maxHourlyDms = getMaxHourlyDms();
+    const maxDailyDms = getMaxDailyDms();
 
     if (!progress.dm_sent && !progress.daily_slot_claimed) {
-      const slot = await claimDailyDmSlot(admin, account.id, maxDailyDms);
+      const slot = await claimAccountDmBudget(admin, account.id, {
+        maxHourlyDms,
+        maxDailyDms,
+      });
       if (!slot.claimed) {
+        const blockMessage = formatDmBudgetBlockReason(
+          slot,
+          maxHourlyDms,
+          maxDailyDms
+        );
+        const saveAsDraft =
+          slot.reason === "circuit_breaker_open" || slot.reason === "hourly_cap";
+        const draftExtId =
+          event.eventType === "comment" && event.commentId
+            ? `draft:comment:${event.commentId}`
+            : `draft:${event.externalEventId}`;
         await insertMessageIdempotent(admin, {
           workspace_id: account.workspace_id,
           conversation_id: conv.id,
           direction: "outbound",
-          delivery_state: "blocked",
+          delivery_state: saveAsDraft ? "draft_pending" : "blocked",
           body: openingDm,
-          error_message: `Daily anti-ban DM cap reached (${maxDailyDms}/24h).`,
+          external_message_id: saveAsDraft ? draftExtId : null,
+          error_message: blockMessage,
         });
         await admin.from("audit_logs").insert({
           workspace_id: account.workspace_id,
-          action: "dm.blocked_daily_cap",
+          action: `dm.blocked_${slot.reason}`,
           resource_type: "social_account",
           resource_id: account.id,
-          metadata: { daily_dm_count: slot.count, max_daily_dms: maxDailyDms },
+          metadata: {
+            hourly_dm_count: slot.hourlyCount,
+            daily_dm_count: slot.dailyCount,
+            max_hourly_dms: maxHourlyDms,
+            max_daily_dms: maxDailyDms,
+          },
         });
         await markProcessed(admin, webhookEventId);
-        return NextResponse.json({ ok: true, action: "daily_cap_blocked" });
+        return NextResponse.json({ ok: true, action: `dm_blocked_${slot.reason}` });
+      }
+
+      // Check per-contact 10-min cooldown AFTER budget passes so throttled events don't burn it.
+      if (event.eventType === "comment" || event.eventType === "story_reply") {
+        const cooldownAllowed = await claimContactPlaybookCooldown(admin, {
+          workspaceId: account.workspace_id,
+          socialAccountId: account.id,
+          participantExternalId: event.participantId,
+          scopeKey: `playbook:${matched.id}:${event.mediaId ?? "any"}`,
+          cooldownSeconds: CONTACT_PLAYBOOK_COOLDOWN_SECONDS,
+        });
+        if (!cooldownAllowed) {
+          await releaseAccountDmBudget(admin, account.id, {
+            hourlyResetAt: slot.hourlyResetAt,
+            dailyResetAt: slot.dailyResetAt,
+          });
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: "dm.cooldown_skipped",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: {
+              playbook_id: matched.id,
+              media_id: event.mediaId ?? null,
+              cooldown_seconds: CONTACT_PLAYBOOK_COOLDOWN_SECONDS,
+            },
+          });
+          await markProcessed(admin, webhookEventId);
+          return NextResponse.json({ ok: true, action: "contact_cooldown_skipped" });
+        }
       }
 
       const monthlyDm = await reserveMonthlyQuota(admin, {
@@ -1083,7 +1372,10 @@ export async function POST(request: NextRequest) {
         metric: "dms_sent",
       });
       if (!monthlyDm.allowed) {
-        await releaseDailyDmSlot(admin, account.id);
+        await releaseAccountDmBudget(admin, account.id, {
+          hourlyResetAt: slot.hourlyResetAt,
+          dailyResetAt: slot.dailyResetAt,
+        });
         const draftExtId =
           event.eventType === "comment" && event.commentId
             ? `draft:comment:${event.commentId}`
@@ -1110,6 +1402,8 @@ export async function POST(request: NextRequest) {
       }
 
       progress.daily_slot_claimed = true;
+      progress.hourly_reset_at = slot.hourlyResetAt;
+      progress.daily_reset_at = slot.dailyResetAt;
       await saveEventProgress(admin, webhookEventId, progress);
     }
 
@@ -1131,13 +1425,29 @@ export async function POST(request: NextRequest) {
             message: publicReplyText,
             accessToken,
           });
+          await recordMetaUsageTelemetry(admin, {
+            accountId: account.id,
+            workspaceId: account.workspace_id,
+            usage: replyRes.usage,
+          });
           progress.public_reply_done = true;
           progress.public_reply_id = replyRes.id;
           await saveEventProgress(admin, webhookEventId, progress);
         } catch (commentErr) {
-          if (commentErr instanceof MetaApiError && commentErr.isRetryable) {
+          if (
+            commentErr instanceof MetaApiError &&
+            (commentErr.isRetryable ||
+              commentErr.classification.tripCircuitBreaker ||
+              commentErr.classification.needsReconnect)
+          ) {
             throw commentErr;
           }
+          await handleMetaComplianceError(admin, {
+            workspaceId: account.workspace_id,
+            accountId: account.id,
+            handle: account.handle,
+            error: commentErr,
+          });
           progress.public_reply_done = true;
           await saveEventProgress(admin, webhookEventId, progress);
           await admin.from("audit_logs").insert({
@@ -1157,7 +1467,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (!progress.dm_sent) {
-        let dmRes: { messageId: string | null };
+        let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
         if (event.eventType === "comment" && event.commentId) {
           try {
             dmRes = await sendInstagramPrivateReply({
@@ -1167,7 +1477,29 @@ export async function POST(request: NextRequest) {
               accessToken,
             });
           } catch (privateReplyErr) {
+            if (privateReplyErr instanceof MetaApiError) {
+              if (privateReplyErr.classification.category === "already_replied") {
+                await releaseAccountDmBudget(admin, account.id, {
+                  hourlyResetAt: progress.hourly_reset_at,
+                  dailyResetAt: progress.daily_reset_at,
+                });
+                await markProcessed(admin, webhookEventId, progress);
+                return NextResponse.json({ ok: true, action: "already_private_replied" });
+              }
+              if (
+                privateReplyErr.classification.tripCircuitBreaker ||
+                privateReplyErr.classification.needsReconnect ||
+                privateReplyErr.classification.category === "window_closed"
+              ) {
+                throw privateReplyErr;
+              }
+            }
+            const priorDmWindowOpen =
+              event.eventType !== "comment" &&
+              Number.isFinite(new Date(conv.lastInboundAt).getTime()) &&
+              Date.now() - new Date(conv.lastInboundAt).getTime() < META_REPLY_WINDOW_MS;
             if (
+              priorDmWindowOpen &&
               privateReplyErr instanceof MetaApiError &&
               !privateReplyErr.isRetryable &&
               privateReplyErr.status >= 400 &&
@@ -1196,6 +1528,11 @@ export async function POST(request: NextRequest) {
           });
         }
 
+        await recordMetaUsageTelemetry(admin, {
+          accountId: account.id,
+          workspaceId: account.workspace_id,
+          usage: dmRes.usage,
+        });
         progress.dm_sent = true;
         progress.dm_message_id = dmRes.messageId;
         await saveEventProgress(admin, webhookEventId, progress);
@@ -1214,6 +1551,12 @@ export async function POST(request: NextRequest) {
       await markProcessed(admin, webhookEventId, progress);
       return NextResponse.json({ ok: true, action: "replied" });
     } catch (err) {
+      await handleMetaComplianceError(admin, {
+        workspaceId: account.workspace_id,
+        accountId: account.id,
+        handle: account.handle,
+        error: err,
+      });
       if (err instanceof MetaApiError && err.isRetryable) {
         return NextResponse.json(
           { error: "Retryable Meta API failure." },
@@ -1221,7 +1564,10 @@ export async function POST(request: NextRequest) {
         );
       }
       if (progress.daily_slot_claimed && !progress.dm_sent) {
-        await releaseDailyDmSlot(admin, account.id);
+        await releaseAccountDmBudget(admin, account.id, {
+          hourlyResetAt: progress.hourly_reset_at,
+          dailyResetAt: progress.daily_reset_at,
+        });
       }
 
       const errMsg =

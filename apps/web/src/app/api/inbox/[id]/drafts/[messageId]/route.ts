@@ -6,16 +6,24 @@ import {
   META_PRIVATE_REPLY_WINDOW_MS,
   META_REPLY_WINDOW_MS,
   renderPlaybookTemplate,
+  validateOutboundDmCompliance,
 } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import {
-  claimDailyDmSlot,
+  claimAccountDmBudget,
+  formatDmBudgetBlockReason,
   getMaxDailyDms,
-  releaseDailyDmSlot,
+  getMaxHourlyDms,
+  releaseAccountDmBudget,
 } from "@/lib/dm-rate-limit";
+import {
+  handleMetaComplianceError,
+  recordMetaUsageTelemetry,
+} from "@/lib/meta-compliance-runtime";
+import { reserveMonthlyQuota } from "@/lib/usage-quotas";
 import {
   MetaApiError,
   replyToInstagramComment,
@@ -180,7 +188,7 @@ export async function POST(
 
   const acctRes = await admin
     .from("social_accounts")
-    .select("id, external_account_id, access_token_enc, is_active")
+    .select("id, external_account_id, handle, access_token_enc, is_active")
     .eq("id", convRes.data.social_account_id)
     .eq("workspace_id", context.workspaceId)
     .maybeSingle();
@@ -202,10 +210,19 @@ export async function POST(
     );
   }
 
+  const compliance = validateOutboundDmCompliance(finalText);
+  if (!compliance.ok) {
+    return NextResponse.json(
+      { error: "Draft text cannot be empty." },
+      { status: 400 }
+    );
+  }
+  const safeFinalText = compliance.sanitizedText;
+
   // Atomically claim the draft row BEFORE sending to Meta (prevents duplicate sends).
   const claim = await admin
     .from("messages")
-    .update({ delivery_state: "queued", body: finalText })
+    .update({ delivery_state: "queued", body: safeFinalText })
     .eq("id", messageId)
     .eq("conversation_id", id)
     .eq("workspace_id", context.workspaceId)
@@ -220,10 +237,16 @@ export async function POST(
     );
   }
 
+  const maxHourly = getMaxHourlyDms();
   const maxDaily = getMaxDailyDms();
   let slotClaimed = false;
+  let slotHourlyResetAt: string | null = null;
+  let slotDailyResetAt: string | null = null;
   try {
-    const slot = await claimDailyDmSlot(admin, acctRes.data.id, maxDaily);
+    const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
+      maxHourlyDms: maxHourly,
+      maxDailyDms: maxDaily,
+    });
     if (!slot.claimed) {
       await admin
         .from("messages")
@@ -231,11 +254,13 @@ export async function POST(
         .eq("id", messageId)
         .eq("workspace_id", context.workspaceId);
       return NextResponse.json(
-        { error: `Daily anti-ban DM cap reached (${maxDaily}/24h).` },
-        { status: 429 }
+        { error: formatDmBudgetBlockReason(slot, maxHourly, maxDaily) },
+        { status: slot.reason === "circuit_breaker_open" ? 503 : 429 }
       );
     }
     slotClaimed = true;
+    slotHourlyResetAt = slot.hourlyResetAt;
+    slotDailyResetAt = slot.dailyResetAt;
   } catch (slotErr) {
     await admin
       .from("messages")
@@ -243,7 +268,7 @@ export async function POST(
       .eq("id", messageId)
       .eq("workspace_id", context.workspaceId);
     console.error(
-      "[draft-approve] daily slot claim failed:",
+      "[draft-approve] DM budget claim failed:",
       slotErr instanceof Error ? slotErr.message : "unknown"
     );
     return NextResponse.json(
@@ -252,8 +277,30 @@ export async function POST(
     );
   }
 
+  const monthlyApprove = await reserveMonthlyQuota(admin, {
+    workspaceId: context.workspaceId,
+    metric: "dms_sent",
+  });
+  if (!monthlyApprove.allowed) {
+    await releaseAccountDmBudget(admin, acctRes.data.id, {
+      hourlyResetAt: slotHourlyResetAt,
+      dailyResetAt: slotDailyResetAt,
+    });
+    await admin
+      .from("messages")
+      .update({ delivery_state: "draft_pending" })
+      .eq("id", messageId)
+      .eq("workspace_id", context.workspaceId);
+    return NextResponse.json(
+      {
+        error: `Monthly workspace DM quota reached (${monthlyApprove.limit.toLocaleString()}/mo on ${monthlyApprove.plan}).`,
+      },
+      { status: 429 }
+    );
+  }
+
   try {
-    let dmRes: { messageId: string | null };
+    let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
     if (commentId) {
       // Best-effort public reply to the comment (deduped across retries via audit_logs).
       if (convRes.data.playbook_id) {
@@ -316,13 +363,34 @@ export async function POST(
         dmRes = await sendInstagramPrivateReply({
           igAccountId: acctRes.data.external_account_id,
           commentId,
-          text: finalText,
+          text: safeFinalText,
           accessToken,
         });
       } catch (privateReplyErr) {
         if (
           privateReplyErr instanceof MetaApiError &&
+          privateReplyErr.classification.category === "already_replied"
+        ) {
+          await releaseAccountDmBudget(admin, acctRes.data.id, {
+            hourlyResetAt: slotHourlyResetAt,
+            dailyResetAt: slotDailyResetAt,
+          });
+          await admin
+            .from("messages")
+            .update({ delivery_state: "sent", error_message: "Already replied on Instagram." })
+            .eq("id", messageId)
+            .eq("workspace_id", context.workspaceId);
+          return NextResponse.json(
+            { error: "This comment already received a private reply on Instagram." },
+            { status: 409 }
+          );
+        }
+        if (
+          privateReplyErr instanceof MetaApiError &&
           !privateReplyErr.isRetryable &&
+          !privateReplyErr.classification.tripCircuitBreaker &&
+          !privateReplyErr.classification.needsReconnect &&
+          privateReplyErr.classification.category !== "window_closed" &&
           privateReplyErr.status >= 400 &&
           privateReplyErr.status < 500 &&
           Number.isFinite(lastInboundMs) &&
@@ -335,7 +403,7 @@ export async function POST(
           dmRes = await sendInstagramDirectMessage({
             igAccountId: acctRes.data.external_account_id,
             recipientId: convRes.data.participant_external_id,
-            text: finalText,
+            text: safeFinalText,
             accessToken,
           });
         } else {
@@ -346,15 +414,21 @@ export async function POST(
       dmRes = await sendInstagramDirectMessage({
         igAccountId: acctRes.data.external_account_id,
         recipientId: convRes.data.participant_external_id,
-        text: finalText,
+        text: safeFinalText,
         accessToken,
       });
     }
 
+    await recordMetaUsageTelemetry(admin, {
+      accountId: acctRes.data.id,
+      workspaceId: context.workspaceId,
+      usage: dmRes.usage,
+    });
+
     const upd = await admin
       .from("messages")
       .update({
-        body: finalText,
+        body: safeFinalText,
         delivery_state: "sent",
         external_message_id: dmRes.messageId,
         error_message: null,
@@ -377,7 +451,7 @@ export async function POST(
       .from("conversations")
       .update({
         unread_count: 0,
-        last_message_preview: finalText.slice(0, 200),
+        last_message_preview: safeFinalText.slice(0, 200),
       })
       .eq("id", id)
       .eq("workspace_id", context.workspaceId);
@@ -397,8 +471,17 @@ export async function POST(
 
     return NextResponse.json({ message: upd.data });
   } catch (err) {
+    await handleMetaComplianceError(admin, {
+      workspaceId: context.workspaceId,
+      accountId: acctRes.data.id,
+      handle: acctRes.data.handle,
+      error: err,
+    });
     if (slotClaimed) {
-      await releaseDailyDmSlot(admin, acctRes.data.id);
+      await releaseAccountDmBudget(admin, acctRes.data.id, {
+        hourlyResetAt: slotHourlyResetAt,
+        dailyResetAt: slotDailyResetAt,
+      });
     }
     // Revert back to draft_pending on Meta delivery error so operator can retry.
     await admin

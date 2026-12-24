@@ -144,6 +144,12 @@ export async function GET(request: NextRequest) {
         return redirectWithError("save_failed");
       }
       accountId = updated.data.id;
+      // Clear Stage 3 needs_reconnect flag only after saving a newly issued token.
+      await admin
+        .from("social_accounts")
+        .update({ needs_reconnect: false, last_meta_error_code: null })
+        .eq("id", accountId)
+        .eq("workspace_id", context.workspaceId);
     } else {
       const inserted = await admin
         .from("social_accounts")

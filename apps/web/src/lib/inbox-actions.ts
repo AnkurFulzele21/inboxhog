@@ -6,15 +6,22 @@ import {
   META_REPLY_WINDOW_MS,
   PlaybookInputSchema,
   renderPlaybookTemplate,
+  validateOutboundDmCompliance,
   type LeadIntent,
 } from "@inboxhog/shared";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publishQstashJob } from "@/lib/qstash";
 import {
-  claimDailyDmSlot,
+  claimAccountDmBudget,
+  formatDmBudgetBlockReason,
   getMaxDailyDms,
-  releaseDailyDmSlot,
+  getMaxHourlyDms,
+  releaseAccountDmBudget,
 } from "@/lib/dm-rate-limit";
+import {
+  handleMetaComplianceError,
+  recordMetaUsageTelemetry,
+} from "@/lib/meta-compliance-runtime";
 import { reserveMonthlyQuota } from "@/lib/usage-quotas";
 import {
   MetaApiError,
@@ -575,7 +582,7 @@ export async function approveOrReplyInInboxForWorkspace(
 
   const acctRes = await admin
     .from("social_accounts")
-    .select("id, external_account_id, access_token_enc, is_active")
+    .select("id, external_account_id, handle, access_token_enc, is_active")
     .eq("id", convRes.data.social_account_id)
     .eq("workspace_id", workspaceId)
     .maybeSingle();
@@ -624,7 +631,11 @@ export async function approveOrReplyInInboxForWorkspace(
     }
 
     const draft = draftRes.data;
-    const finalText = input.text?.trim() || draft.body;
+    const compliance = validateOutboundDmCompliance(input.text?.trim() || draft.body);
+    if (!compliance.ok) {
+      return { ok: false, status: 400, error: "Draft text cannot be empty." };
+    }
+    const finalText = compliance.sanitizedText;
     const commentId = draft.external_message_id?.startsWith("draft:comment:")
       ? draft.external_message_id.slice("draft:comment:".length).trim() || null
       : null;
@@ -662,10 +673,14 @@ export async function approveOrReplyInInboxForWorkspace(
       };
     }
 
+    const maxHourly = getMaxHourlyDms();
     const maxDaily = getMaxDailyDms();
     let slotClaimed = false;
     try {
-      const slot = await claimDailyDmSlot(admin, acctRes.data.id, maxDaily);
+      const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
+        maxHourlyDms: maxHourly,
+        maxDailyDms: maxDaily,
+      });
       if (!slot.claimed) {
         await admin
           .from("messages")
@@ -674,8 +689,8 @@ export async function approveOrReplyInInboxForWorkspace(
           .eq("workspace_id", workspaceId);
         return {
           ok: false,
-          status: 429,
-          error: `Daily anti-ban DM cap reached (${maxDaily}/24h).`,
+          status: slot.reason === "circuit_breaker_open" ? 503 : 429,
+          error: formatDmBudgetBlockReason(slot, maxHourly, maxDaily),
         };
       }
       slotClaimed = true;
@@ -697,7 +712,7 @@ export async function approveOrReplyInInboxForWorkspace(
       metric: "dms_sent",
     });
     if (!monthlyApprove.allowed) {
-      await releaseDailyDmSlot(admin, acctRes.data.id);
+      await releaseAccountDmBudget(admin, acctRes.data.id);
       await admin
         .from("messages")
         .update({ delivery_state: "draft_pending" })
@@ -711,7 +726,7 @@ export async function approveOrReplyInInboxForWorkspace(
     }
 
     try {
-      let dmRes: { messageId: string | null };
+      let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
       if (commentId) {
         if (convRes.data.playbook_id) {
           try {
@@ -774,6 +789,9 @@ export async function approveOrReplyInInboxForWorkspace(
           if (
             err instanceof MetaApiError &&
             !err.isRetryable &&
+            !err.classification.tripCircuitBreaker &&
+            !err.classification.needsReconnect &&
+            err.classification.category !== "already_replied" &&
             err.status >= 400 &&
             err.status < 500 &&
             directWindowOpen
@@ -796,6 +814,12 @@ export async function approveOrReplyInInboxForWorkspace(
           accessToken,
         });
       }
+
+      await recordMetaUsageTelemetry(admin, {
+        accountId: acctRes.data.id,
+        workspaceId,
+        usage: dmRes.usage,
+      });
 
       const upd = await admin
         .from("messages")
@@ -847,7 +871,13 @@ export async function approveOrReplyInInboxForWorkspace(
 
       return { ok: true, message: upd.data, mode: "draft_approved" };
     } catch (err) {
-      if (slotClaimed) await releaseDailyDmSlot(admin, acctRes.data.id);
+      await handleMetaComplianceError(admin, {
+        workspaceId,
+        accountId: acctRes.data.id,
+        handle: acctRes.data.handle,
+        error: err,
+      });
+      if (slotClaimed) await releaseAccountDmBudget(admin, acctRes.data.id);
       const revertRes = await admin
         .from("messages")
         .update({ delivery_state: "draft_pending" })
@@ -872,14 +902,15 @@ export async function approveOrReplyInInboxForWorkspace(
   }
 
   // Manual text reply (supports both 24h Direct DM and <7d comment Private Reply fallback).
-  const text = input.text?.trim() ?? "";
-  if (!text) {
+  const manualCompliance = validateOutboundDmCompliance(input.text ?? "");
+  if (!manualCompliance.ok) {
     return {
       ok: false,
       status: 400,
       error: "Provide either approve=true or non-empty text.",
     };
   }
+  const text = manualCompliance.sanitizedText;
 
   let eligibleCommentId: string | null = null;
   const [sentRes, draftCommentRes, inboundCommentRes] = await Promise.all([
@@ -957,15 +988,19 @@ export async function approveOrReplyInInboxForWorkspace(
     };
   }
 
+  const maxHourly = getMaxHourlyDms();
   const maxDaily = getMaxDailyDms();
   let slotClaimed = false;
   try {
-    const slot = await claimDailyDmSlot(admin, acctRes.data.id, maxDaily);
+    const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
+      maxHourlyDms: maxHourly,
+      maxDailyDms: maxDaily,
+    });
     if (!slot.claimed) {
       return {
         ok: false,
-        status: 429,
-        error: `Daily anti-ban DM cap reached (${maxDaily}/24h).`,
+        status: slot.reason === "circuit_breaker_open" ? 503 : 429,
+        error: formatDmBudgetBlockReason(slot, maxHourly, maxDaily),
       };
     }
     slotClaimed = true;
@@ -982,7 +1017,7 @@ export async function approveOrReplyInInboxForWorkspace(
     metric: "dms_sent",
   });
   if (!monthlyManual.allowed) {
-    await releaseDailyDmSlot(admin, acctRes.data.id);
+    await releaseAccountDmBudget(admin, acctRes.data.id);
     return {
       ok: false,
       status: 429,
@@ -991,7 +1026,7 @@ export async function approveOrReplyInInboxForWorkspace(
   }
 
   try {
-    let dmRes: { messageId: string | null };
+    let dmRes: { messageId: string | null; usage?: Parameters<typeof recordMetaUsageTelemetry>[1]["usage"] };
     if (!directWindowOpen && eligibleCommentId) {
       dmRes = await sendInstagramPrivateReply({
         igAccountId: acctRes.data.external_account_id,
@@ -1009,12 +1044,10 @@ export async function approveOrReplyInInboxForWorkspace(
         });
       } catch (directErr) {
         if (
-          directErr instanceof MetaApiError &&
-          !directErr.isRetryable &&
-          directErr.status >= 400 &&
-          directErr.status < 500 &&
-          eligibleCommentId
-        ) {
+      directErr instanceof MetaApiError &&
+      directErr.classification.category === "window_closed" &&
+      eligibleCommentId
+    ) {
           dmRes = await sendInstagramPrivateReply({
             igAccountId: acctRes.data.external_account_id,
             commentId: eligibleCommentId,
@@ -1026,6 +1059,12 @@ export async function approveOrReplyInInboxForWorkspace(
         }
       }
     }
+
+    await recordMetaUsageTelemetry(admin, {
+      accountId: acctRes.data.id,
+      workspaceId,
+      usage: dmRes.usage,
+    });
 
     const ins = await admin
       .from("messages")
@@ -1080,7 +1119,13 @@ export async function approveOrReplyInInboxForWorkspace(
 
     return { ok: true, message: ins.data, mode: "manual_reply" };
   } catch (err) {
-    if (slotClaimed) await releaseDailyDmSlot(admin, acctRes.data.id);
+    await handleMetaComplianceError(admin, {
+      workspaceId,
+      accountId: acctRes.data.id,
+      handle: acctRes.data.handle,
+      error: err,
+    });
+    if (slotClaimed) await releaseAccountDmBudget(admin, acctRes.data.id);
     const msg =
       err instanceof MetaApiError
         ? err.message

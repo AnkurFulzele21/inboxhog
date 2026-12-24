@@ -26,6 +26,11 @@ export interface SettingsAccountRow {
   handle: string;
   token_expires_at: string | null;
   daily_dm_count: number;
+  hourly_dm_count?: number;
+  meta_usage_pct?: number;
+  circuit_breaker_until?: string | null;
+  circuit_breaker_reason?: string | null;
+  needs_reconnect?: boolean;
   is_active: boolean;
 }
 
@@ -71,6 +76,7 @@ export function CompanySettingsClient({
   isAdmin,
   role,
   plan,
+  maxHourlyDms,
   maxDailyDms,
   accounts,
   customization,
@@ -78,10 +84,12 @@ export function CompanySettingsClient({
   initialMembers,
   initialInvitations,
   migrationRequired,
+  complianceMigrationRequired = false,
 }: {
   isAdmin: boolean;
   role: string;
   plan: string;
+  maxHourlyDms: number;
   maxDailyDms: number;
   accounts: SettingsAccountRow[];
   customization: {
@@ -95,8 +103,11 @@ export function CompanySettingsClient({
   initialMembers: SettingsTeamMember[];
   initialInvitations: SettingsInvitation[];
   migrationRequired: boolean;
+  complianceMigrationRequired?: boolean;
 }) {
   const [section, setSection] = useState<SettingsSection>("channels");
+  const [accountRows, setAccountRows] = useState<SettingsAccountRow[]>(accounts);
+  const [clearingAccountId, setClearingAccountId] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<CompanyPrefsState>(initialPrefs);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [invitations, setInvitations] =
@@ -185,6 +196,38 @@ export function CompanySettingsClient({
     }
   };
 
+  const handleClearCircuitBreaker = async (accountId: string) => {
+    if (!isAdmin) return;
+    setError(null);
+    setNotice(null);
+    setClearingAccountId(accountId);
+    try {
+      const res = await fetch("/api/accounts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId, clearCircuitBreaker: true }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not resume sending.");
+      setAccountRows((prev) =>
+        prev.map((a) =>
+          a.id === accountId
+            ? {
+                ...a,
+                circuit_breaker_until: null,
+                circuit_breaker_reason: null,
+              }
+            : a
+        )
+      );
+      setNotice("Sending cooldown cleared for this Instagram account.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resume sending.");
+    } finally {
+      setClearingAccountId(null);
+    }
+  };
+
   const navItems: Array<{ id: SettingsSection; label: string; icon: typeof GearSix }> = [
     { id: "channels", label: "Channels", icon: InstagramLogo },
     { id: "general", label: "General", icon: GearSix },
@@ -201,6 +244,15 @@ export function CompanySettingsClient({
           <WarningCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525866]" weight="fill" />
           <span>
             Apply <code className="font-mono font-semibold">supabase/migrations/0005_company_saas_os.sql</code> in Supabase SQL Editor to persist General, Notifications, Invoice Details, and Team Invites.
+          </span>
+        </div>
+      )}
+
+      {complianceMigrationRequired && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 text-xs text-[#525866]">
+          <WarningCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525866]" weight="fill" />
+          <span>
+            Apply <code className="font-mono font-semibold">supabase/migrations/0007_meta_compliance.sql</code> in Supabase SQL Editor to persist hourly DM budgets, Meta API usage %, and circuit-breaker status.
           </span>
         </div>
       )}
@@ -273,37 +325,93 @@ export function CompanySettingsClient({
                 </div>
               </div>
 
-              {accounts.length === 0 ? (
+              {accountRows.length === 0 ? (
                 <div className="mt-5 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8F9FB] px-5 py-6 text-center text-sm text-[#525866]">
                   No Instagram accounts connected yet.
                 </div>
               ) : (
                 <ul className="mt-5 space-y-3">
-                  {accounts.map((acct) => (
-                    <li
-                      key={acct.id}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] px-4 py-3.5"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-[#0B0D12]">
-                          @{acct.handle.replace(/^@+/, "")}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#525866] tabular-nums">
-                          Daily DMs: {acct.daily_dm_count}/{maxDailyDms} ·{" "}
-                          {acct.token_expires_at &&
-                          !Number.isNaN(new Date(acct.token_expires_at).getTime())
-                            ? `Expires ${new Date(acct.token_expires_at).toISOString().slice(0, 10)}`
-                            : "Never expires (System User token)"}
-                        </p>
-                      </div>
-                      {isAdmin && (
-                        <DisconnectAccountButton
-                          accountId={acct.id}
-                          handle={acct.handle}
-                        />
-                      )}
-                    </li>
-                  ))}
+                  {accountRows.map((acct) => {
+                    const breakerUntilMs = acct.circuit_breaker_until
+                      ? new Date(acct.circuit_breaker_until).getTime()
+                      : 0;
+                    const breakerOpen =
+                      Number.isFinite(breakerUntilMs) && breakerUntilMs > Date.now();
+                    const hourlyCount = acct.hourly_dm_count ?? 0;
+                    const usagePct = acct.meta_usage_pct ?? 0;
+
+                    return (
+                      <li
+                        key={acct.id}
+                        className="space-y-2.5 rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] px-4 py-3.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#0B0D12]">
+                              @{acct.handle.replace(/^@+/, "")}
+                            </p>
+                            <p className="mt-0.5 text-xs text-[#525866] tabular-nums">
+                              Hourly DMs: {hourlyCount}/{maxHourlyDms} · Daily DMs:{" "}
+                              {acct.daily_dm_count}/{maxDailyDms} · Meta API usage:{" "}
+                              {usagePct}% · Stop opt-out active
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
+                              {acct.token_expires_at &&
+                              !Number.isNaN(new Date(acct.token_expires_at).getTime())
+                                ? `Token expires ${new Date(acct.token_expires_at).toISOString().slice(0, 10)}`
+                                : "Token does not expire (System User token)"}
+                            </p>
+                          </div>
+                          {isAdmin && (
+                            <DisconnectAccountButton
+                              accountId={acct.id}
+                              handle={acct.handle}
+                            />
+                          )}
+                        </div>
+
+                        {acct.needs_reconnect && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EAECEF] bg-white px-3 py-2 text-xs text-[#B42318]">
+                            <span>
+                              Meta access token expired or was revoked. Reconnect Instagram to resume sending.
+                            </span>
+                            {isAdmin && (
+                              <a
+                                href="/api/auth/meta/connect"
+                                className="shrink-0 font-semibold text-[#1D4ED8] hover:underline"
+                              >
+                                Reconnect
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                        {breakerOpen && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EAECEF] bg-white px-3 py-2 text-xs text-[#B42318]">
+                            <span>
+                              {acct.circuit_breaker_reason ||
+                                "Meta safety shield paused automated sending temporarily."}{" "}
+                              (until{" "}
+                              {new Date(breakerUntilMs).toISOString().slice(11, 16)}{" "}
+                              UTC)
+                            </span>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                disabled={clearingAccountId === acct.id}
+                                onClick={() => handleClearCircuitBreaker(acct.id)}
+                                className="shrink-0 rounded-full border border-[#D0D5DD] bg-[#F8F9FB] px-3 py-1 text-[11px] font-semibold text-[#0B0D12] hover:border-[#1D4ED8] hover:text-[#1D4ED8] disabled:opacity-50"
+                              >
+                                {clearingAccountId === acct.id
+                                  ? "Resuming…"
+                                  : "Resume sending"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

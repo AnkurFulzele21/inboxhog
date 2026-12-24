@@ -2,6 +2,7 @@ import { CheckCircle, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getWorkspaceCustomization } from "@/lib/workspace-settings";
+import { getMaxDailyDms, getMaxHourlyDms } from "@/lib/dm-rate-limit";
 import {
   CompanySettingsClient,
   type CompanyPrefsState,
@@ -36,6 +37,7 @@ export default async function SettingsPage(props: {
   let members: SettingsTeamMember[] = [];
   let invitations: SettingsInvitation[] = [];
   let migrationRequired = false;
+  let complianceMigrationRequired = false;
   let customization = {
     workspaceName: context?.workspaceName ?? "My Studio",
     byoLlmProvider: null as "gemini" | "openai" | "anthropic" | null,
@@ -63,7 +65,9 @@ export default async function SettingsPage(props: {
     const [acctRes, wsCustom, memRes, invRes, wsPrefsRes] = await Promise.all([
       supabase
         .from("social_accounts")
-        .select("id, channel, handle, token_expires_at, daily_dm_count, is_active")
+        .select(
+          "id, channel, handle, token_expires_at, daily_dm_count, hourly_dm_count, meta_usage_pct, circuit_breaker_until, circuit_breaker_reason, needs_reconnect, is_active"
+        )
         .eq("workspace_id", context.workspaceId)
         .order("created_at", { ascending: false }),
       getWorkspaceCustomization(context.workspaceId, context.workspaceName),
@@ -86,7 +90,27 @@ export default async function SettingsPage(props: {
         .maybeSingle(),
     ]);
 
-    accounts = (acctRes.data ?? []) as SettingsAccountRow[];
+    if (
+      acctRes.error &&
+      (acctRes.error.code === "42703" || acctRes.error.code === "PGRST204")
+    ) {
+      complianceMigrationRequired = true;
+      const baseAcctRes = await supabase
+        .from("social_accounts")
+        .select("id, channel, handle, token_expires_at, daily_dm_count, is_active")
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false });
+      accounts = (baseAcctRes.data ?? []).map((row) => ({
+        ...row,
+        hourly_dm_count: 0,
+        meta_usage_pct: 0,
+        circuit_breaker_until: null,
+        circuit_breaker_reason: null,
+        needs_reconnect: false,
+      }));
+    } else {
+      accounts = (acctRes.data ?? []) as SettingsAccountRow[];
+    }
     customization = wsCustom;
     members = (memRes.data ?? []) as SettingsTeamMember[];
 
@@ -156,9 +180,8 @@ export default async function SettingsPage(props: {
     typeof searchParams.meta_error === "string"
       ? META_ERROR_MESSAGES[searchParams.meta_error] ?? null
       : null;
-  const rawCap = Number(process.env.MAX_DAILY_DMS_PER_ACCOUNT || 200);
-  const maxDailyDms =
-    Number.isFinite(rawCap) && rawCap > 0 ? Math.floor(rawCap) : 200;
+  const maxHourlyDms = getMaxHourlyDms();
+  const maxDailyDms = getMaxDailyDms();
 
   return (
     <div className="space-y-6">
@@ -197,6 +220,7 @@ export default async function SettingsPage(props: {
         isAdmin={Boolean(isAdmin)}
         role={context?.role ?? "member"}
         plan={context?.plan ?? "free"}
+        maxHourlyDms={maxHourlyDms}
         maxDailyDms={maxDailyDms}
         accounts={accounts}
         customization={customization}
@@ -204,6 +228,7 @@ export default async function SettingsPage(props: {
         initialMembers={members}
         initialInvitations={invitations}
         migrationRequired={migrationRequired}
+        complianceMigrationRequired={complianceMigrationRequired}
       />
     </div>
   );

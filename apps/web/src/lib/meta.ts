@@ -1,3 +1,10 @@
+import {
+  classifyMetaError,
+  parseMetaUsageHeaders,
+  type MetaErrorClassification,
+  type MetaUsageTelemetry,
+} from "@inboxhog/shared";
+
 export const META_IG_SCOPES = [
   "instagram_business_basic",
   "instagram_business_manage_comments",
@@ -7,7 +14,6 @@ export const META_IG_SCOPES = [
 
 const GRAPH_VERSION = "v21.0";
 const UNIFIED_GRAPH_VERSION = "v27.0";
-const RETRYABLE_META_CODES = new Set([4, 17, 32, 613]);
 
 export function isUnifiedLoginMode(): boolean {
   return Boolean(process.env.META_LOGIN_CONFIG_ID?.trim());
@@ -22,19 +28,35 @@ function getGraphApiBase(): string {
 export class MetaApiError extends Error {
   public readonly status: number;
   public readonly code?: number;
+  public readonly subcode?: number;
   public readonly isRetryable: boolean;
+  public readonly classification: MetaErrorClassification;
+  public readonly usage?: MetaUsageTelemetry;
 
   constructor(params: {
     message: string;
     status: number;
     code?: number;
+    subcode?: number;
     isRetryable: boolean;
+    classification?: MetaErrorClassification;
+    usage?: MetaUsageTelemetry;
   }) {
     super(params.message);
     this.name = "MetaApiError";
     this.status = params.status;
     this.code = params.code;
+    this.subcode = params.subcode;
+    this.classification =
+      params.classification ??
+      classifyMetaError({
+        status: params.status,
+        code: params.code,
+        subcode: params.subcode,
+        message: params.message,
+      });
     this.isRetryable = params.isRetryable;
+    this.usage = params.usage;
   }
 }
 
@@ -83,17 +105,25 @@ function parseMetaJson<T>(text: string, status: number): T {
   }
 }
 
-function buildMetaApiError(status: number, bodyText: string): MetaApiError {
+function buildMetaApiError(
+  status: number,
+  bodyText: string,
+  headers?: Headers
+): MetaApiError {
   let message = `Meta API error (${status})`;
   let code: number | undefined;
+  let subcode: number | undefined;
 
   try {
     const parsed = JSON.parse(bodyText) as {
-      error?: { message?: string; code?: number };
+      error?: { message?: string; code?: number; error_subcode?: number };
       error_message?: string;
     };
     if (typeof parsed?.error?.code === "number") {
       code = parsed.error.code;
+    }
+    if (typeof parsed?.error?.error_subcode === "number") {
+      subcode = parsed.error.error_subcode;
     }
     if (parsed?.error?.message) {
       message = parsed.error.message;
@@ -106,16 +136,23 @@ function buildMetaApiError(status: number, bodyText: string): MetaApiError {
     }
   }
 
-  const isRetryable =
-    status === 429 ||
-    status >= 500 ||
-    (code !== undefined && RETRYABLE_META_CODES.has(code));
-
-  return new MetaApiError({
-    message: message.slice(0, 300),
+  const trimmedMessage = message.slice(0, 300);
+  const classification = classifyMetaError({
     status,
     code,
-    isRetryable,
+    subcode,
+    message: trimmedMessage,
+  });
+  const usage = headers ? parseMetaUsageHeaders(headers) : undefined;
+
+  return new MetaApiError({
+    message: trimmedMessage,
+    status,
+    code,
+    subcode,
+    isRetryable: classification.isRetryable,
+    classification,
+    usage,
   });
 }
 
@@ -428,7 +465,7 @@ export async function subscribeInstagramAccountWebhooks(params: {
   );
   if (!res.ok) {
     const text = await res.text();
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
 }
 
@@ -436,7 +473,7 @@ export async function replyToInstagramComment(params: {
   commentId: string;
   message: string;
   accessToken: string;
-}): Promise<{ id: string | null }> {
+}): Promise<{ id: string | null; usage: MetaUsageTelemetry }> {
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.commentId)}/replies`,
     {
@@ -450,11 +487,12 @@ export async function replyToInstagramComment(params: {
     }
   );
   const text = await res.text();
+  const usage = parseMetaUsageHeaders(res.headers);
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
   const json = parseMetaJson<{ id?: string }>(text, res.status);
-  return { id: json.id ?? null };
+  return { id: json.id ?? null, usage };
 }
 
 export async function sendInstagramPrivateReply(params: {
@@ -462,7 +500,7 @@ export async function sendInstagramPrivateReply(params: {
   commentId: string;
   text: string;
   accessToken: string;
-}): Promise<{ messageId: string | null }> {
+}): Promise<{ messageId: string | null; usage: MetaUsageTelemetry }> {
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/messages`,
     {
@@ -479,14 +517,15 @@ export async function sendInstagramPrivateReply(params: {
     }
   );
   const text = await res.text();
+  const usage = parseMetaUsageHeaders(res.headers);
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
   const json = parseMetaJson<{ message_id?: string; id?: string }>(
     text,
     res.status
   );
-  return { messageId: json.message_id ?? json.id ?? null };
+  return { messageId: json.message_id ?? json.id ?? null, usage };
 }
 
 export async function sendInstagramDirectMessage(params: {
@@ -494,7 +533,7 @@ export async function sendInstagramDirectMessage(params: {
   recipientId: string;
   text: string;
   accessToken: string;
-}): Promise<{ messageId: string | null }> {
+}): Promise<{ messageId: string | null; usage: MetaUsageTelemetry }> {
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/messages`,
     {
@@ -511,14 +550,15 @@ export async function sendInstagramDirectMessage(params: {
     }
   );
   const text = await res.text();
+  const usage = parseMetaUsageHeaders(res.headers);
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
   const json = parseMetaJson<{ message_id?: string; id?: string }>(
     text,
     res.status
   );
-  return { messageId: json.message_id ?? json.id ?? null };
+  return { messageId: json.message_id ?? json.id ?? null, usage };
 }
 
 /**
@@ -529,7 +569,7 @@ export async function createInstagramReelContainer(params: {
   videoUrl: string;
   caption: string;
   accessToken: string;
-}): Promise<{ containerId: string }> {
+}): Promise<{ containerId: string; usage: MetaUsageTelemetry }> {
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/media`,
     {
@@ -548,8 +588,9 @@ export async function createInstagramReelContainer(params: {
     }
   );
   const text = await res.text();
+  const usage = parseMetaUsageHeaders(res.headers);
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
   const json = parseMetaJson<{ id?: string }>(text, res.status);
   if (!json.id) {
@@ -557,9 +598,10 @@ export async function createInstagramReelContainer(params: {
       message: "Instagram media container response did not include an id.",
       status: res.status,
       isRetryable: true,
+      usage,
     });
   }
-  return { containerId: String(json.id) };
+  return { containerId: String(json.id), usage };
 }
 
 /**
@@ -568,7 +610,7 @@ export async function createInstagramReelContainer(params: {
 export async function getInstagramContainerStatus(params: {
   containerId: string;
   accessToken: string;
-}): Promise<{ statusCode: string; status?: string }> {
+}): Promise<{ statusCode: string; status?: string; usage: MetaUsageTelemetry }> {
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.containerId)}?fields=status_code,status`,
     {
@@ -578,8 +620,9 @@ export async function getInstagramContainerStatus(params: {
     }
   );
   const text = await res.text();
+  const usage = parseMetaUsageHeaders(res.headers);
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
   const json = parseMetaJson<{ status_code?: string; status?: string }>(
     text,
@@ -588,6 +631,7 @@ export async function getInstagramContainerStatus(params: {
   return {
     statusCode: String(json.status_code || "IN_PROGRESS").toUpperCase(),
     status: json.status,
+    usage,
   };
 }
 
@@ -598,7 +642,7 @@ export async function publishInstagramContainer(params: {
   igAccountId: string;
   containerId: string;
   accessToken: string;
-}): Promise<{ mediaId: string }> {
+}): Promise<{ mediaId: string; usage: MetaUsageTelemetry }> {
   const res = await fetch(
     `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/media_publish`,
     {
@@ -612,8 +656,9 @@ export async function publishInstagramContainer(params: {
     }
   );
   const text = await res.text();
+  const usage = parseMetaUsageHeaders(res.headers);
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
   const json = parseMetaJson<{ id?: string }>(text, res.status);
   if (!json.id) {
@@ -621,9 +666,10 @@ export async function publishInstagramContainer(params: {
       message: "Instagram media_publish response did not include an id.",
       status: res.status,
       isRetryable: true,
+      usage,
     });
   }
-  return { mediaId: String(json.id) };
+  return { mediaId: String(json.id), usage };
 }
 
 export interface InstagramMediaItem {
@@ -687,7 +733,7 @@ export async function fetchInstagramMedia(params: {
   });
   const text = await res.text();
   if (!res.ok) {
-    throw buildMetaApiError(res.status, text);
+    throw buildMetaApiError(res.status, text, res.headers);
   }
 
   const json = parseMetaJson<{

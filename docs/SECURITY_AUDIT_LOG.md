@@ -2,7 +2,31 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Audit #17 — `0` CRITICAL, `1` HIGH, `6` MEDIUM, and key LOW findings resolved; Stage 2 API Metering, Plan Quotas, Token Cost Tracking, Hard AI Spend Caps, and Billing Usage UI verified)
+**Latest Verdict:** `PASS` (Audit #18 — `0` CRITICAL, `6` HIGH, `5` MEDIUM, and key LOW findings resolved; Stage 3 Meta Anti-Ban & Compliance Engine verified)
+
+---
+
+## Audit #18 · 2026-12-24 · Stage 3 Meta Anti-Ban & Compliance Engine (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `0` · **HIGH:** `6` (resolved) · **MEDIUM:** `5` (resolved) · **LOW:** `5` (key items resolved)
+
+### Baseline Verified
+- `supabase/migrations/0007_meta_compliance.sql`: RLS enabled on `contact_automation_cooldowns` (member SELECT-only), `security definer` + `set search_path = public`, `REVOKE ALL FROM public, anon, authenticated; GRANT EXECUTE TO service_role;`, `FOR UPDATE` row locking.
+- `leads.status` CHECK constraint (`IN ('subscribed', 'unsubscribed')` in `0005_company_saas_os.sql`) matches `process-event/route.ts` opt-out/opt-in values.
+- Zero client value-imports of `@inboxhog/shared`, zero `uppercase` classes, zero rainbow colors, zero XSS sinks in `settings/page.tsx` and `CompanySettingsClient.tsx`.
+
+### Fixed Immediately in This Turn
+1. **`HIGH` `STOP`/`START` confirmation DM circuit-breaker bypass, numeric-ID opt-out bypass & manual-pause override (`process-event/route.ts`):** Looked up leads by BOTH `conversation_id` AND `ig_handle`; skipped duplicate confirmation DMs when already in target state; preserved manual human takeover (`START` only unpauses threads previously paused by opt-out); gated confirmation DMs through `claimAccountDmBudget` / `releaseAccountDmBudget` and persisted `progress.dm_sent`.
+2. **`HIGH` `PATCH /api/accounts` `clearCircuitBreaker` clearing `needs_reconnect` (`accounts/route.ts`, `CompanySettingsClient.tsx`, `auth/meta/callback/route.ts`):** Stopped `clearCircuitBreaker` from clearing `needs_reconnect`; now only a fresh OAuth reconnect clears `needs_reconnect`.
+3. **`HIGH` Double-DM & invalid window fallback (`drafts/[messageId]/route.ts`, `process-event/route.ts`, `reply/route.ts`, `inbox-actions.ts`):** Added `already_replied` guard to draft approvals; restricted `process-event` private-reply fallback strictly to non-comment threads with an active `<24h` DM window; restricted direct-DM -> private-reply fallback strictly to `classification.category === "window_closed"`.
+4. **`HIGH` Duplicate `handleMetaComplianceError` calls on comment reply errors (`process-event/route.ts`):** Removed duplicate inner handler before rethrowing to avoid duplicate audit logs and alert emails.
+5. **`HIGH` Cross-window budget refund inflation (`0007_meta_compliance.sql`, `dm-rate-limit.ts`, `process-event/route.ts`, `drafts/[messageId]/route.ts`, `reply/route.ts`):** Returned `hourly_reset_at` / `daily_reset_at` from `claim_account_dm_budget` and matched them in `release_account_dm_budget` so late failures never inflate a new window.
+6. **`HIGH` Telemetry shortening active 60-min policy-block circuit breaker (`meta-compliance-runtime.ts`):** Guarded `circuit_breaker_until` to only extend (never shorten), guarded `meta_usage_pct` to `max(90, existing)` on `rate_limit`, deduplicated owner alert emails on state transition, and sanitized plain-text email subjects separately from HTML-escaped bodies.
+7. **`MEDIUM` PL/pgSQL `NULL` guards, composite FK & pruning index (`0007_meta_compliance.sql`):** Added `is null or` parameter checks, switched `contact_automation_cooldowns` to composite FK `(workspace_id, social_account_id)`, and added `idx_contact_cooldowns_triggered_at`.
+8. **`MEDIUM` `publish-reel` circuit-breaker/reconnect enforcement & header telemetry (`publish-reel/route.ts`):** Added `needs_reconnect` and `circuit_breaker_until` guards (delaying Reels cleanly via QStash during cooldowns), recorded `getInstagramContainerStatus` usage headers, and switched `fallbackOrigin` to `getCanonicalAppUrl`.
+9. **`MEDIUM` Header byte cap, strict numeric parsing, surrogate-pair safety & consent keyword polish (`meta-compliance.ts`, `meta-compliance.test.ts`):** Capped usage headers at `16_384` chars, rejected boolean/empty numeric coercion, prevented splitting UTF-16 surrogate pairs on 1,000-char truncation, stripped smart quotes / zero-width chars, and added unit tests (`15/15` test files, `91/91` tests passing).
+10. **`MEDIUM` Cooldown ordering & transient fallback (`process-event/route.ts`, `meta-compliance-runtime.ts`):** Moved `claimAccountDmBudget` before `claimContactPlaybookCooldown` so capped events don't burn 10-min cooldowns; fell back to bounded in-memory cooldown map on transient RPC errors; passed `res.headers` in `meta.ts` for `subscribeInstagramAccountWebhooks` and `fetchInstagramMedia`.
 
 ---
 

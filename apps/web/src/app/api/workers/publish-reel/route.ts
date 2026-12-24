@@ -5,6 +5,10 @@ import { getCanonicalAppUrl, publishQstashJob } from "@/lib/qstash";
 import { deleteR2Object, getPublicMediaUrl } from "@/lib/r2";
 import { sendOperationalAlertEmail } from "@/lib/email";
 import {
+  handleMetaComplianceError,
+  recordMetaUsageTelemetry,
+} from "@/lib/meta-compliance-runtime";
+import {
   createInstagramReelContainer,
   getInstagramContainerStatus,
   MetaApiError,
@@ -147,15 +151,42 @@ export async function POST(request: NextRequest) {
 
   const acctRes = await admin
     .from("social_accounts")
-    .select("id, external_account_id, access_token_enc, is_active")
+    .select("id, external_account_id, handle, access_token_enc, is_active, needs_reconnect, circuit_breaker_until")
     .eq("id", post.social_account_id)
     .eq("workspace_id", post.workspace_id)
     .maybeSingle();
 
-  if (acctRes.error) {
+  let acctData: {
+    id: string;
+    external_account_id: string;
+    handle: string;
+    access_token_enc: string;
+    is_active: boolean;
+    needs_reconnect?: boolean;
+    circuit_breaker_until?: string | null;
+  } | null = null;
+
+  if (
+    acctRes.error &&
+    (acctRes.error.code === "42703" || acctRes.error.code === "PGRST204")
+  ) {
+    const baseAcct = await admin
+      .from("social_accounts")
+      .select("id, external_account_id, handle, access_token_enc, is_active")
+      .eq("id", post.social_account_id)
+      .eq("workspace_id", post.workspace_id)
+      .maybeSingle();
+    if (baseAcct.error) {
+      return NextResponse.json({ error: "Database error." }, { status: 500 });
+    }
+    acctData = baseAcct.data;
+  } else if (acctRes.error) {
     return NextResponse.json({ error: "Database error." }, { status: 500 });
+  } else {
+    acctData = acctRes.data;
   }
-  if (!acctRes.data || !acctRes.data.is_active) {
+
+  if (!acctData || !acctData.is_active) {
     await markPostFailed(admin, {
       postId: post.id,
       workspaceId: post.workspace_id,
@@ -163,10 +194,35 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true, action: "account_inactive" });
   }
+  if (acctData.needs_reconnect) {
+    await markPostFailed(admin, {
+      postId: post.id,
+      workspaceId: post.workspace_id,
+      message: "Instagram token expired or revoked. Reconnect in Settings → Channels.",
+    });
+    return NextResponse.json({ ok: true, action: "needs_reconnect" });
+  }
+  const breakerUntilMs = acctData.circuit_breaker_until
+    ? new Date(acctData.circuit_breaker_until).getTime()
+    : 0;
+  if (Number.isFinite(breakerUntilMs) && breakerUntilMs > Date.now()) {
+    const retryDelaySec = Math.min(
+      3600,
+      Math.max(60, Math.ceil((breakerUntilMs - Date.now()) / 1000))
+    );
+    await publishQstashJob({
+      path: "/api/workers/publish-reel",
+      body: { postId: post.id, stage, attempt },
+      delaySeconds: retryDelaySec,
+      deduplicationId: `reel-${post.id}-cb-${Math.floor(Date.now() / 60_000)}`,
+      fallbackOrigin: getCanonicalAppUrl(request.nextUrl.origin),
+    });
+    return NextResponse.json({ ok: true, action: "delayed_by_circuit_breaker" });
+  }
 
   let accessToken: string;
   try {
-    accessToken = decryptSecret(acctRes.data.access_token_enc, encryptionKey);
+    accessToken = decryptSecret(acctData.access_token_enc, encryptionKey);
   } catch {
     await markPostFailed(admin, {
       postId: post.id,
@@ -206,10 +262,15 @@ export async function POST(request: NextRequest) {
       let containerId: string;
       try {
         const created = await createInstagramReelContainer({
-          igAccountId: acctRes.data.external_account_id,
+          igAccountId: acctData.external_account_id,
           videoUrl,
           caption: post.caption ?? "",
           accessToken,
+        });
+        await recordMetaUsageTelemetry(admin, {
+          accountId: acctData.id,
+          workspaceId: post.workspace_id,
+          usage: created.usage,
         });
         containerId = created.containerId;
       } catch (createErr) {
@@ -243,7 +304,7 @@ export async function POST(request: NextRequest) {
           body: { postId: post.id, stage: "poll", attempt: 0 },
           delaySeconds: POLL_DELAYS_SECONDS[0],
           deduplicationId: `reel-${post.id}-poll-0`,
-          fallbackOrigin: request.nextUrl.origin,
+          fallbackOrigin: getCanonicalAppUrl(request.nextUrl.origin),
         });
       } catch {
         return NextResponse.json(
@@ -269,6 +330,11 @@ export async function POST(request: NextRequest) {
     const status = await getInstagramContainerStatus({
       containerId,
       accessToken,
+    });
+    await recordMetaUsageTelemetry(admin, {
+      accountId: acctData.id,
+      workspaceId: post.workspace_id,
+      usage: status.usage,
     });
 
     if (status.statusCode === "PUBLISHED") {
@@ -312,11 +378,17 @@ export async function POST(request: NextRequest) {
 
       let published: { mediaId: string };
       try {
-        published = await publishInstagramContainer({
-          igAccountId: acctRes.data.external_account_id,
+        const pubRes = await publishInstagramContainer({
+          igAccountId: acctData.external_account_id,
           containerId,
           accessToken,
         });
+        await recordMetaUsageTelemetry(admin, {
+          accountId: acctData.id,
+          workspaceId: post.workspace_id,
+          usage: pubRes.usage,
+        });
+        published = pubRes;
       } catch (pubErr) {
         if (pubErr instanceof MetaApiError && pubErr.isRetryable) {
           await admin
@@ -393,7 +465,7 @@ export async function POST(request: NextRequest) {
         body: { postId: post.id, stage: "poll", attempt: nextAttempt },
         delaySeconds: POLL_DELAYS_SECONDS[nextAttempt],
         deduplicationId: `reel-${post.id}-poll-${nextAttempt}`,
-        fallbackOrigin: request.nextUrl.origin,
+        fallbackOrigin: getCanonicalAppUrl(request.nextUrl.origin),
       });
     } catch {
       return NextResponse.json(
@@ -404,6 +476,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, action: "re_polled", nextAttempt });
   } catch (err) {
+    await handleMetaComplianceError(admin, {
+      workspaceId: post.workspace_id,
+      accountId: acctData.id,
+      handle: acctData.handle,
+      error: err,
+    });
     if (err instanceof MetaApiError && err.isRetryable) {
       return NextResponse.json(
         { error: "Retryable Meta API error." },

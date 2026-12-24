@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { parseMetaWebhookPayload } from "@inboxhog/shared";
+import {
+  computeComplianceDelaySeconds,
+  parseMetaWebhookPayload,
+} from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publishQstashJob } from "@/lib/qstash";
 import { getMetaSigningSecrets } from "@/lib/meta";
@@ -128,6 +131,28 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const usageByIgId = new Map<string, number>();
+  const igIds = Array.from(new Set(events.map((e) => e.igAccountId).filter(Boolean)));
+  if (igIds.length > 0) {
+    try {
+      const usageRes = await admin
+        .from("social_accounts")
+        .select("external_account_id, meta_usage_pct")
+        .eq("channel", "instagram")
+        .in("external_account_id", igIds);
+      if (!usageRes.error && usageRes.data) {
+        for (const row of usageRes.data) {
+          const pct = Number(row.meta_usage_pct ?? 0);
+          if (Number.isFinite(pct) && pct > 0) {
+            usageByIgId.set(row.external_account_id, pct);
+          }
+        }
+      }
+    } catch {
+      // Pre-0007 compatibility: default to 0% usage.
+    }
+  }
+
   let accepted = 0;
   let deduplicated = 0;
 
@@ -166,8 +191,11 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    const delaySeconds =
-      event.eventType === "dm_echo" ? 3 : crypto.randomInt(3, 16);
+    const delaySeconds = computeComplianceDelaySeconds({
+      eventType: event.eventType,
+      metaUsagePct: usageByIgId.get(event.igAccountId) ?? 0,
+      randomInt: crypto.randomInt,
+    });
     const dedupHash = crypto
       .createHash("sha256")
       .update(event.externalEventId, "utf8")

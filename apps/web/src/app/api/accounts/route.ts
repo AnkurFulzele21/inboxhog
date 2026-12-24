@@ -11,6 +11,7 @@ const AccountPatchSchema = z.object({
   accountId: z.string().uuid(),
   isPinned: z.boolean().optional(),
   isHidden: z.boolean().optional(),
+  clearCircuitBreaker: z.boolean().optional(),
 });
 
 function isMissingColumnError(
@@ -30,6 +31,7 @@ export async function GET() {
 
   const supabase = await createSupabaseServerClient();
   let migrationRequired = false;
+  let complianceMigrationRequired = false;
   let rows: Array<{
     id: string;
     channel: string;
@@ -37,6 +39,12 @@ export async function GET() {
     avatar_url: string | null;
     token_expires_at: string | null;
     daily_dm_count: number;
+    hourly_dm_count: number;
+    meta_usage_pct: number;
+    circuit_breaker_until: string | null;
+    circuit_breaker_reason: string | null;
+    last_meta_error_code: number | null;
+    needs_reconnect: boolean;
     is_active: boolean;
     is_pinned: boolean;
     is_hidden: boolean;
@@ -46,32 +54,65 @@ export async function GET() {
   const fullRes = await supabase
     .from("social_accounts")
     .select(
-      "id, channel, handle, avatar_url, token_expires_at, daily_dm_count, is_active, is_pinned, is_hidden, created_at"
+      "id, channel, handle, avatar_url, token_expires_at, daily_dm_count, hourly_dm_count, meta_usage_pct, circuit_breaker_until, circuit_breaker_reason, last_meta_error_code, needs_reconnect, is_active, is_pinned, is_hidden, created_at"
     )
     .eq("workspace_id", context.workspaceId)
     .order("is_pinned", { ascending: false })
     .order("created_at", { ascending: false });
 
   if (fullRes.error && isMissingColumnError(fullRes.error)) {
-    migrationRequired = true;
-    const baseRes = await supabase
+    complianceMigrationRequired = true;
+    const wave2Res = await supabase
       .from("social_accounts")
       .select(
-        "id, channel, handle, avatar_url, token_expires_at, daily_dm_count, is_active, created_at"
+        "id, channel, handle, avatar_url, token_expires_at, daily_dm_count, is_active, is_pinned, is_hidden, created_at"
       )
       .eq("workspace_id", context.workspaceId)
+      .order("is_pinned", { ascending: false })
       .order("created_at", { ascending: false });
-    if (baseRes.error) {
+
+    if (wave2Res.error && isMissingColumnError(wave2Res.error)) {
+      migrationRequired = true;
+      const baseRes = await supabase
+        .from("social_accounts")
+        .select(
+          "id, channel, handle, avatar_url, token_expires_at, daily_dm_count, is_active, created_at"
+        )
+        .eq("workspace_id", context.workspaceId)
+        .order("created_at", { ascending: false });
+      if (baseRes.error) {
+        return NextResponse.json(
+          { error: "Failed to load accounts." },
+          { status: 500, headers: NO_STORE }
+        );
+      }
+      rows = (baseRes.data ?? []).map((r) => ({
+        ...r,
+        hourly_dm_count: 0,
+        meta_usage_pct: 0,
+        circuit_breaker_until: null,
+        circuit_breaker_reason: null,
+        last_meta_error_code: null,
+        needs_reconnect: false,
+        is_pinned: false,
+        is_hidden: false,
+      }));
+    } else if (wave2Res.error) {
       return NextResponse.json(
         { error: "Failed to load accounts." },
         { status: 500, headers: NO_STORE }
       );
+    } else {
+      rows = (wave2Res.data ?? []).map((r) => ({
+        ...r,
+        hourly_dm_count: 0,
+        meta_usage_pct: 0,
+        circuit_breaker_until: null,
+        circuit_breaker_reason: null,
+        last_meta_error_code: null,
+        needs_reconnect: false,
+      }));
     }
-    rows = (baseRes.data ?? []).map((r) => ({
-      ...r,
-      is_pinned: false,
-      is_hidden: false,
-    }));
   } else if (fullRes.error) {
     return NextResponse.json(
       { error: "Failed to load accounts." },
@@ -110,6 +151,7 @@ export async function GET() {
       role: context.role,
       plan: context.plan,
       migrationRequired,
+      complianceMigrationRequired,
     },
     { status: 200, headers: NO_STORE }
   );
@@ -147,9 +189,13 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const updatePayload: Record<string, boolean> = {};
+  const updatePayload: Record<string, boolean | null> = {};
   if (parsed.data.isPinned !== undefined) updatePayload.is_pinned = parsed.data.isPinned;
   if (parsed.data.isHidden !== undefined) updatePayload.is_hidden = parsed.data.isHidden;
+  if (parsed.data.clearCircuitBreaker === true) {
+    updatePayload.circuit_breaker_until = null;
+    updatePayload.circuit_breaker_reason = null;
+  }
   if (Object.keys(updatePayload).length === 0) {
     return NextResponse.json(
       { error: "No updatable fields provided." },
@@ -158,20 +204,24 @@ export async function PATCH(request: NextRequest) {
   }
 
   const supabase = await createSupabaseServerClient();
+  const selectCols = parsed.data.clearCircuitBreaker
+    ? "id, circuit_breaker_until, circuit_breaker_reason"
+    : "id, is_pinned, is_hidden";
   const updated = await supabase
     .from("social_accounts")
     .update(updatePayload)
     .eq("id", parsed.data.accountId)
     .eq("workspace_id", context.workspaceId)
-    .select("id, is_pinned, is_hidden")
+    .select(selectCols)
     .maybeSingle();
 
   if (updated.error) {
     if (isMissingColumnError(updated.error)) {
       return NextResponse.json(
         {
-          error:
-            "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to enable Pin and Hide.",
+          error: parsed.data.clearCircuitBreaker
+            ? "Apply supabase/migrations/0007_meta_compliance.sql in Supabase SQL Editor to manage circuit breakers."
+            : "Apply supabase/migrations/0005_company_saas_os.sql in Supabase SQL Editor to enable Pin and Hide.",
           migrationRequired: true,
         },
         { status: 409, headers: NO_STORE }
@@ -188,6 +238,19 @@ export async function PATCH(request: NextRequest) {
       { error: "Account not found." },
       { status: 404, headers: NO_STORE }
     );
+  }
+
+  if (parsed.data.clearCircuitBreaker === true) {
+    const auditRes = await supabase.from("audit_logs").insert({
+      workspace_id: context.workspaceId,
+      actor_user_id: context.userId,
+      action: "account.circuit_breaker_cleared",
+      resource_type: "social_account",
+      resource_id: parsed.data.accountId,
+    });
+    if (auditRes.error) {
+      console.error("[accounts] audit log failed:", auditRes.error.message);
+    }
   }
 
   return NextResponse.json({ account: updated.data }, { status: 200, headers: NO_STORE });
