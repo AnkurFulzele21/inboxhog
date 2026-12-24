@@ -76,6 +76,27 @@ export function evaluateAiCloserGuardrails(params: {
   return { action: "auto_send", reason: "approved" };
 }
 
+export const DEFAULT_AI_PROVIDER_ORDER = ["gemini", "openai", "anthropic"] as const;
+export type AiProviderId = (typeof DEFAULT_AI_PROVIDER_ORDER)[number];
+
+/**
+ * Parses a comma-separated `AI_PROVIDER_ORDER` env value into a deduplicated,
+ * allowlisted provider failover sequence (defaults to gemini -> openai -> anthropic).
+ */
+export function parseAiProviderOrder(raw?: string | null): AiProviderId[] {
+  const allowed = new Set<string>(DEFAULT_AI_PROVIDER_ORDER);
+  const parsed: AiProviderId[] = [];
+  if (raw) {
+    for (const part of raw.split(",")) {
+      const cleaned = part.trim().toLowerCase();
+      if (allowed.has(cleaned) && !parsed.includes(cleaned as AiProviderId)) {
+        parsed.push(cleaned as AiProviderId);
+      }
+    }
+  }
+  return parsed.length > 0 ? parsed : [...DEFAULT_AI_PROVIDER_ORDER];
+}
+
 /**
  * Lightweight fallback email extractor so obvious emails in inbound DMs
  * are captured into `leads` even when no AI provider key is configured yet.

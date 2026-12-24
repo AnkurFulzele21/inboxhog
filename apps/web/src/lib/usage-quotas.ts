@@ -82,12 +82,21 @@ async function resolveWorkspacePlan(
   try {
     const { data } = await admin
       .from("subscriptions")
-      .select("plan, status")
+      .select("plan, status, cancel_at_period_end, current_period_end")
       .eq("workspace_id", workspaceId)
       .maybeSingle();
     if (!data) return "free";
-    if (data.status === "canceled" || data.status === "expired") return "free";
-    return normalizePlanId(data.plan);
+    const status = (data.status ?? "").trim().toLowerCase();
+    if (status === "active" || status === "trialing") {
+      if (data.cancel_at_period_end && data.current_period_end) {
+        const endMs = Date.parse(data.current_period_end);
+        if (Number.isFinite(endMs) && endMs <= Date.now()) {
+          return "free";
+        }
+      }
+      return normalizePlanId(data.plan);
+    }
+    return "free";
   } catch {
     return "free";
   }

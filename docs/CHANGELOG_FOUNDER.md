@@ -4,6 +4,16 @@ A simple log of every change made to InboxHog so you can track what was built, w
 
 ---
 
+## 2026-12-24 · Sprint A Complete — Razorpay Subscriptions, KYC Legal Pages, AI Failover & QStash Token-Refresh Cron (`PASS`)
+- **What changed:**
+  - **KYC Legal Pages:** Added `/refund` (Refund, Cancellation & Instant Digital Delivery Policy) and `/contact` (Buildkar Media / Ankur Fulzele, Grievance Officer, support SLA & email); updated `/terms` (both Dodo & Razorpay + `/privacy` + India governing law) and linked all legal pages in `EditorialFooter`.
+  - **Razorpay Subscriptions Alongside Dodo Payments:** Added `packages/shared/src/razorpay.ts` (+ unit tests), `POST /api/billing/razorpay/checkout` (CSRF, RBAC, 24h `expire_by`, active-sub guard), `POST /api/billing/razorpay/cancel` (cancel at cycle end), `POST /api/webhooks/razorpay` (raw-byte HMAC-SHA256, idempotency, anti-hijack cross-provider protection, stale-event guard), and dual-provider toggle in `Dashboard → Billing`.
+  - **AI Multi-Provider Runtime Failover:** Fixed the `gemini-3.5-flash-lite` 404 wasted hop (now `gemini-2.5-flash-lite` → `gemini-2.5-flash`), updated Anthropic default to `claude-haiku-4-5-20251001`, added automatic runtime failover across configured platform providers (`AI_PROVIDER_ORDER`, default `gemini,openai,anthropic`) with `9s` per-attempt timeout / `24s` chain deadline, while preserving strict BYO fail-closed isolation and tracking token spend on every HTTP-200 attempt.
+  - **60-Day Meta Token Refresh Cron:** Scheduled Upstash QStash daily job `scd_5HDDQbx5XsxxwrBKAt3k1S28zjdX` (`0 3 * * *` UTC → `https://inboxhog.com/api/cron/refresh-tokens`, 3 retries).
+  - **Security & QA Audit #21 (`PASS`):** `1` CRITICAL (`workspaces.plan`), `3` HIGH, `5` MEDIUM, and `4` LOW findings fixed and verified (`16/16` test files, `96/96` tests, `200` files SAST `0` violations, `72/72` routes built).
+
+---
+
 ## 2026-12-24 · Step 1 Complete — 8-Tool Remote MCP, Consent Redesign, StatusNotice & Branded Google OIDC (`PASS`)
 - **What changed:**
   - **Remote MCP Complete ([`api/mcp/route.ts`](file:///Users/ankur/Ankur%20builds/inboxhog/apps/web/src/app/api/mcp/route.ts)):** Added `list_leads` (`leads:read`) and `presign_media_upload` (`reels:write`) so AI agents can run all 8 InboxHog tools purely via prompting; added Streamable HTTP `GET /api/mcp` (`405` with `Allow: POST, OPTIONS` and `60 req/min` rate limit); bumped `serverInfo.version` to `0.2.0`.

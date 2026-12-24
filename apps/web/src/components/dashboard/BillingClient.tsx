@@ -6,6 +6,7 @@ import { StatusNotice } from "@/components/ui/status-notice";
 import type { DodoPlanDefinition } from "@inboxhog/shared";
 import type { WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
+import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
 import { cn } from "@/lib/utils";
 
 function MeterRow({
@@ -55,9 +56,12 @@ export function BillingClient({
   launchCoupon,
   currentPlan,
   currentStatus,
+  currentProvider = "dodo_payments",
+  cancelAtPeriodEnd = false,
   hasCustomer,
   isAdmin,
   dodoReady,
+  razorpayReady = false,
   checkoutSuccess,
   usage = null,
 }: {
@@ -65,24 +69,48 @@ export function BillingClient({
   launchCoupon: string;
   currentPlan: string;
   currentStatus: string;
+  currentProvider?: string;
+  cancelAtPeriodEnd?: boolean;
   hasCustomer: boolean;
   isAdmin: boolean;
   dodoReady: boolean;
+  razorpayReady?: boolean;
   checkoutSuccess: boolean;
   usage?: WorkspaceUsageSnapshot | null;
 }) {
+  const defaultGateway: "dodo" | "razorpay" =
+    !dodoReady && razorpayReady ? "razorpay" : "dodo";
+  const [gateway, setGateway] = useState<"dodo" | "razorpay">(defaultGateway);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
+  const [cancellingRazorpay, setCancellingRazorpay] = useState(false);
+  const [cancelScheduled, setCancelScheduled] = useState(cancelAtPeriodEnd);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const activeGateway: "dodo" | "razorpay" =
+    dodoReady && razorpayReady
+      ? gateway
+      : razorpayReady
+        ? "razorpay"
+        : "dodo";
+  const billingReady = dodoReady || razorpayReady;
 
   const startCheckout = async (plan: "starter" | "pro" | "agency") => {
     setError(null);
     setLoadingPlan(plan);
     try {
-      const res = await fetch("/api/billing/checkout", {
+      const endpoint =
+        activeGateway === "razorpay"
+          ? "/api/billing/razorpay/checkout"
+          : "/api/billing/checkout";
+      const payload =
+        activeGateway === "razorpay"
+          ? { plan }
+          : { plan, applyLaunchCoupon: true };
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, applyLaunchCoupon: true }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as {
         checkoutUrl?: string;
@@ -91,7 +119,11 @@ export function BillingClient({
       if (!res.ok || !data.checkoutUrl) {
         throw new Error(data.error || "Could not start checkout.");
       }
-      if (!isAllowedDodoRedirectUrl(data.checkoutUrl)) {
+      const allowed =
+        activeGateway === "razorpay"
+          ? isAllowedRazorpayRedirectUrl(data.checkoutUrl)
+          : isAllowedDodoRedirectUrl(data.checkoutUrl);
+      if (!allowed) {
         throw new Error("Blocked unexpected checkout redirect URL.");
       }
       window.location.assign(data.checkoutUrl);
@@ -125,6 +157,28 @@ export function BillingClient({
     }
   };
 
+  const cancelRazorpay = async () => {
+    setError(null);
+    setNotice(null);
+    setCancellingRazorpay(true);
+    try {
+      const res = await fetch("/api/billing/razorpay/cancel", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Unable to schedule cancellation.");
+      }
+      setCancelScheduled(true);
+      setNotice("Cancellation scheduled at the end of your current Razorpay billing cycle.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cancellation failed.");
+    } finally {
+      setCancellingRazorpay(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Transparent Stage 1 Notice */}
@@ -134,19 +188,30 @@ export function BillingClient({
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[#334155]">
           <strong>Self-Hosted (GNU AGPL-3.0):</strong> Run free today with your own Meta app and keys.{" "}
-          <strong>InboxHog Cloud:</strong> Founding Early Access operates in Meta Tester Mode until Meta App Review completes. Coupon{" "}
-          <code className="rounded border border-[#BFDBFE] bg-white px-1.5 py-0.5 font-mono text-[#1D4ED8]">
-            {launchCoupon}
-          </code>{" "}
-          applies 20% off at Dodo Payments checkout (handles cards, UPI, and GST/VAT).
+          <strong>InboxHog Cloud:</strong> Founding Early Access operates in Meta Tester Mode until Meta App Review completes.{" "}
+          {activeGateway === "razorpay" ? (
+            <>Razorpay handles INR, UPI, and card subscriptions with exact INR totals shown at checkout.</>
+          ) : (
+            <>
+              Coupon{" "}
+              <code className="rounded border border-[#BFDBFE] bg-white px-1.5 py-0.5 font-mono text-[#1D4ED8]">
+                {launchCoupon}
+              </code>{" "}
+              applies 20% off at Dodo Payments checkout (handles cards, UPI, and GST/VAT).
+            </>
+          )}
         </p>
       </div>
 
       {checkoutSuccess ? (
         <div className="flex items-center gap-2 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E40AF]">
           <CheckCircle className="h-4.5 w-4.5 shrink-0 text-[#1D4ED8]" weight="fill" />
-          Checkout received! Your subscription status updates automatically once Dodo Payments delivers the signed webhook.
+          Checkout received! Your subscription status updates automatically once Dodo Payments or Razorpay delivers the signed webhook.
         </div>
+      ) : null}
+
+      {notice ? (
+        <StatusNotice tone="success" message={notice} onDismiss={() => setNotice(null)} />
       ) : null}
 
       {error ? (
@@ -162,21 +227,72 @@ export function BillingClient({
           <p className="mt-0.5 font-display text-lg font-semibold capitalize text-[#0B0D12]">
             {currentPlan}{" "}
             <span className="ml-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
-              {currentStatus}
+              {cancelScheduled ? "cancels at period end" : currentStatus}
             </span>
           </p>
         </div>
 
-        {hasCustomer && isAdmin ? (
-          <button
-            type="button"
-            disabled={openingPortal}
-            onClick={openPortal}
-            className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
-          >
-            {openingPortal ? "Opening…" : "Manage Billing Portal"}
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {dodoReady && razorpayReady ? (
+            <div
+              role="group"
+              aria-label="Select payment provider"
+              className="inline-flex rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={activeGateway === "dodo"}
+                onClick={() => setGateway("dodo")}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  activeGateway === "dodo"
+                    ? "bg-white text-[#0B0D12] shadow-xs"
+                    : "text-[#525866] hover:text-[#0B0D12]"
+                )}
+              >
+                Global · Dodo (USD)
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeGateway === "razorpay"}
+                onClick={() => setGateway("razorpay")}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  activeGateway === "razorpay"
+                    ? "bg-white text-[#0B0D12] shadow-xs"
+                    : "text-[#525866] hover:text-[#0B0D12]"
+                )}
+              >
+                India · Razorpay (INR/UPI)
+              </button>
+            </div>
+          ) : null}
+
+          {currentProvider === "dodo_payments" && hasCustomer && isAdmin ? (
+            <button
+              type="button"
+              disabled={openingPortal}
+              onClick={openPortal}
+              className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
+            >
+              {openingPortal ? "Opening…" : "Manage Billing Portal"}
+            </button>
+          ) : null}
+
+          {currentProvider === "razorpay" &&
+          currentStatus === "active" &&
+          !cancelScheduled &&
+          isAdmin ? (
+            <button
+              type="button"
+              disabled={cancellingRazorpay}
+              onClick={cancelRazorpay}
+              className="rounded-xl border border-[#D0D5DD] bg-white px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] disabled:opacity-50"
+            >
+              {cancellingRazorpay ? "Cancelling…" : "Cancel at Period End"}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Live Monthly Usage & Hard Spend Caps */}
@@ -258,18 +374,34 @@ export function BillingClient({
               </div>
               <p className="mt-1.5 text-xs text-[#525866]">{plan.summary}</p>
 
-              <div className="mt-5 flex items-baseline gap-2">
-                <span className="font-mono text-3xl font-semibold text-[#0B0D12] tabular-nums">
-                  ${plan.discountedLaunchUsd}
-                </span>
-                <span className="font-mono text-xs text-[#667085] line-through tabular-nums">
-                  ${plan.monthlyPriceUsd}
-                </span>
-                <span className="text-xs text-[#525866]">/mo</span>
-              </div>
-              <p className="mt-1 font-mono text-[0.68rem] font-medium text-[#1D4ED8]">
-                {plan.trialDays}-day free trial · {launchCoupon} (20% off)
-              </p>
+              {activeGateway === "razorpay" ? (
+                <>
+                  <div className="mt-5 flex items-baseline gap-2">
+                    <span className="font-mono text-3xl font-semibold text-[#0B0D12] tabular-nums">
+                      ${plan.monthlyPriceUsd}
+                    </span>
+                    <span className="text-xs text-[#525866]">/mo eq. (billed in INR)</span>
+                  </div>
+                  <p className="mt-1 font-mono text-[0.68rem] font-medium text-[#1D4ED8]">
+                    Razorpay INR/UPI/cards · exact INR total shown at checkout
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="mt-5 flex items-baseline gap-2">
+                    <span className="font-mono text-3xl font-semibold text-[#0B0D12] tabular-nums">
+                      ${plan.discountedLaunchUsd}
+                    </span>
+                    <span className="font-mono text-xs text-[#667085] line-through tabular-nums">
+                      ${plan.monthlyPriceUsd}
+                    </span>
+                    <span className="text-xs text-[#525866]">/mo</span>
+                  </div>
+                  <p className="mt-1 font-mono text-[0.68rem] font-medium text-[#1D4ED8]">
+                    {plan.trialDays}-day free trial · {launchCoupon} (20% off)
+                  </p>
+                </>
+              )}
 
               <ul className="mt-5 flex-1 space-y-2.5 text-xs text-[#344054]">
                 {plan.features.map((f) => (
@@ -285,7 +417,7 @@ export function BillingClient({
 
               <button
                 type="button"
-                disabled={isCurrent || !isAdmin || !dodoReady || loadingPlan !== null}
+                disabled={isCurrent || !isAdmin || !billingReady || loadingPlan !== null}
                 onClick={() => startCheckout(plan.id)}
                 className={cn(
                   "mt-6 w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
@@ -298,11 +430,13 @@ export function BillingClient({
                   ? "Current Plan"
                   : !isAdmin
                     ? "Owner / Admin Only"
-                    : !dodoReady
-                      ? "Dodo Keys Needed"
+                    : !billingReady
+                      ? "Billing Keys Needed"
                       : loadingPlan === plan.id
                         ? "Redirecting…"
-                        : `Start ${plan.name} Trial`}
+                        : activeGateway === "razorpay"
+                          ? `Subscribe via Razorpay`
+                          : `Start ${plan.name} Trial`}
               </button>
             </div>
           );

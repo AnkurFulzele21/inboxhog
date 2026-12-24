@@ -58,6 +58,8 @@ export function EditorialFooter() {
         legal={[
           { label: "Privacy Policy", href: "/privacy" },
           { label: "Terms of Service", href: "/terms" },
+          { label: "Refund Policy", href: "/refund" },
+          { label: "Contact", href: "/contact" },
           { label: "Data Deletion", href: "/data-deletion" },
         ]}
         fontFamily="var(--font-display)"

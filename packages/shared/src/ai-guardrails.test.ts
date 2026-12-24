@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   evaluateAiCloserGuardrails,
   extractEmailFallback,
+  parseAiProviderOrder,
 } from "./ai-guardrails.js";
 import type { AiCloserOutput, ApprovedLink } from "./schemas.js";
 
@@ -135,5 +136,18 @@ describe("extractEmailFallback", () => {
       "sarah.smith+ig@gmail.com"
     );
     expect(extractEmailFallback("no email here")).toBeNull();
+  });
+});
+
+describe("parseAiProviderOrder", () => {
+  it("defaults to gemini -> openai -> anthropic and deduplicates valid overrides", () => {
+    expect(parseAiProviderOrder()).toEqual(["gemini", "openai", "anthropic"]);
+    expect(parseAiProviderOrder("   ")).toEqual(["gemini", "openai", "anthropic"]);
+    expect(parseAiProviderOrder("invalid,only")).toEqual(["gemini", "openai", "anthropic"]);
+    expect(parseAiProviderOrder("OPENAI, gemini, openai, bogus, Anthropic")).toEqual([
+      "openai",
+      "gemini",
+      "anthropic",
+    ]);
   });
 });

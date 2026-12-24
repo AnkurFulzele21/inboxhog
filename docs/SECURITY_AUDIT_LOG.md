@@ -2,7 +2,22 @@
 
 Maintained by the read-only **`security-qa-head`** agent. Every phase gets audited for security flaws, real bugs, dead code, and AI hallucinations.
 
-**Latest Verdict:** `PASS` (Audit #20 — `0` CRITICAL, `0` HIGH, `6` MEDIUM, and `10` LOW findings resolved; 8-tool MCP, Branded Google OIDC, OAuth Consent Redesign & `<StatusNotice />` verified)
+**Latest Verdict:** `PASS` (Audit #21 — `1` CRITICAL, `3` HIGH, `5` MEDIUM, and `4` LOW findings resolved; Sprint A Razorpay Subscriptions, KYC Legal Pages, AI Multi-Provider Failover & QStash Token-Refresh Cron verified)
+
+---
+
+## Audit #21 · 2026-12-24 · Sprint A Billing (Razorpay + Dodo), KYC Legal Pages & AI Multi-Provider Failover (`security-qa-head`)
+
+**Initial Verdict:** `ACTION REQUIRED` → **Updated after immediate fixes:** `PASS`  
+**CRITICAL Issues:** `1` (resolved) · **HIGH:** `3` (resolved) · **MEDIUM:** `5` (resolved) · **LOW:** `4` (resolved)
+
+### Fixed Immediately in This Turn
+1. **`CRITICAL` Non-existent `workspaces.plan` update in Razorpay webhook (`api/webhooks/razorpay/route.ts`):** Removed the `workspaces.update` call so `public.subscriptions` remains the single source of truth (matching Dodo webhook and `usage-quotas.ts`).
+2. **`HIGH` Cross-provider / stale checkout overwrite (`api/webhooks/razorpay/route.ts`):** Filtered `existingBySubRes` with `.eq("provider", "razorpay")` and refused to overwrite an existing subscription bound to another ID/provider in `active`/`trialing`/`paused`/`on_hold`/`pending`.
+3. **`HIGH` Out-of-order downgrade & `"cancelled"` vs `"canceled"` quota leak (`api/webhooks/razorpay/route.ts`, `lib/usage-quotas.ts`):** Dropped stale out-of-order webhook events using `created_at` vs `updated_at`; updated `resolveWorkspacePlan` to grant paid quotas strictly on `"active"`/`"trialing"` (respecting `cancel_at_period_end` once `current_period_end <= now()`).
+4. **`HIGH` Missing Razorpay cancel UI & USD/coupon mismatch (`api/billing/razorpay/cancel/route.ts`, `BillingClient.tsx`, `dashboard/billing/page.tsx`):** Added owner/admin CSRF-protected cancel-at-period-end route and UI button; hid Dodo `VIBE20` coupon copy and clarified INR checkout totals when Razorpay is selected.
+5. **`MEDIUM` Checkout guard, unknown `plan_id` / `23503`, Gemini retry & timeout budget, failed-parse token spend, KYC notes (`api/billing/razorpay/checkout/route.ts`, `api/webhooks/razorpay/route.ts`, `lib/ai-closer.ts`, `api/workers/process-event/route.ts`, `app/contact/page.tsx`):** Added `NEXT_PUBLIC_APP_URL` prod guard, per-workspace rate limit, `expire_by` (24h), broader blocked statuses; logged unmapped `plan_id` and handled `23503` FK gracefully; enabled Gemini fallback on `404 | 429 | 503` (max 2 models), `9s` per-attempt timeout with `24s` shared chain deadline, accumulated `attemptedUsages` across every HTTP-200 attempt; added operator & Grievance Officer details on `/contact` (add physical street address + phone when submitting live Razorpay KYC).
+6. **`LOW` Redirect allowlist, raw-byte HMAC, `env.ts`, XML escaping & a11y (`packages/shared/src/razorpay.ts`, `lib/billing-urls.ts`, `lib/env.ts`, `lib/ai-closer.ts`, `BillingClient.tsx`, `app/terms/page.tsx`):** Removed `api.razorpay.com` and rejected explicit ports; verified Razorpay HMAC directly over raw `Buffer` + full 64-char SHA-256 fallback ID + checked DB/audit errors; updated `readyForFullMvp` to `dodoReady || razorpayReady`; XML-escaped `aiCloserGoal` and link labels; added `aria-pressed` on gateway toggle; added `/privacy` link and governing law clause to `/terms`.
 
 ---
 

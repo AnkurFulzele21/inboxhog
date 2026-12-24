@@ -38,6 +38,12 @@ export interface EnvReadiness {
     environment: string;
     ready: boolean;
   };
+  razorpay: {
+    keyId: boolean;
+    keySecret: boolean;
+    webhookSecret: boolean;
+    ready: boolean;
+  };
   resend: {
     apiKey: boolean;
     fromEmail: boolean;
@@ -122,6 +128,16 @@ export function getEnvReadiness(): EnvReadiness {
   const dodoEnv = process.env.DODO_PAYMENTS_ENVIRONMENT?.trim() || "test_mode";
   const dodoReady = dodoApiKey && dodoWebhookKey;
 
+  const razorpayKeyId = has("RAZORPAY_KEY_ID");
+  const razorpayKeySecret = has("RAZORPAY_KEY_SECRET");
+  const razorpayWebhookSecret = has("RAZORPAY_WEBHOOK_SECRET");
+  const razorpayHasPlan =
+    has("RAZORPAY_PLAN_STARTER_ID") ||
+    has("RAZORPAY_PLAN_PRO_ID") ||
+    has("RAZORPAY_PLAN_AGENCY_ID");
+  const razorpayReady =
+    razorpayKeyId && razorpayKeySecret && razorpayWebhookSecret && razorpayHasPlan;
+
   const resendApiKey = has("RESEND_API_KEY");
   const resendFrom = has("RESEND_FROM_EMAIL");
   const resendReady = resendApiKey && resendFrom;
@@ -166,6 +182,12 @@ export function getEnvReadiness(): EnvReadiness {
       environment: dodoEnv,
       ready: dodoReady,
     },
+    razorpay: {
+      keyId: razorpayKeyId,
+      keySecret: razorpayKeySecret,
+      webhookSecret: razorpayWebhookSecret,
+      ready: razorpayReady,
+    },
     resend: {
       apiKey: resendApiKey,
       fromEmail: resendFrom,
@@ -181,7 +203,7 @@ export function getEnvReadiness(): EnvReadiness {
         qstashReady &&
         r2Ready &&
         aiReady &&
-        dodoReady &&
+        (dodoReady || razorpayReady) &&
         resendReady,
     },
   };

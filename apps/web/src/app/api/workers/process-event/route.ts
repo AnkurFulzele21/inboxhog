@@ -867,12 +867,18 @@ export async function POST(request: NextRequest) {
         byoKeyEnc: wsRes.data?.byo_llm_key_enc,
       });
 
-      if (aiResult.ok) {
+      const spendEntries =
+        aiResult.attemptedUsages && aiResult.attemptedUsages.length > 0
+          ? aiResult.attemptedUsages
+          : aiResult.ok
+            ? [{ provider: aiResult.provider, usage: aiResult.usage }]
+            : [];
+      for (const entry of spendEntries) {
         await recordAiSpend(admin, {
           workspaceId: account.workspace_id,
-          provider: aiResult.provider,
-          inputTokens: aiResult.usage.inputTokens,
-          outputTokens: aiResult.usage.outputTokens,
+          provider: entry.provider,
+          inputTokens: entry.usage.inputTokens,
+          outputTokens: entry.usage.outputTokens,
           isByo: isByoAi,
         });
       }

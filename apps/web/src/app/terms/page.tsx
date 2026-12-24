@@ -21,7 +21,7 @@ export default function TermsPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#1E40AF]">
+        <p className="font-mono text-xs tracking-[0.08em] text-[#1D4ED8]">
           Effective: December 2026
         </p>
         <h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.035em]">
@@ -57,23 +57,38 @@ export default function TermsPage() {
 
           <section>
             <h2 className="font-display text-xl font-semibold text-[#0B0D12]">
-              3. Billing &amp; Cancellation
+              3. Billing, Payments &amp; Cancellation
             </h2>
             <p className="mt-2">
-              Paid Cloud subscriptions are billed through our Merchant of Record (Dodo
-              Payments), which handles global tax invoicing. You may cancel before renewal
-              at any time to stop future charges.
+              Paid Cloud subscriptions are billed securely through{" "}
+              <strong className="font-semibold text-[#0B0D12]">Dodo Payments</strong>{" "}
+              (our global Merchant of Record handling international tax invoicing) or{" "}
+              <strong className="font-semibold text-[#0B0D12]">Razorpay</strong>{" "}
+              (for INR, UPI, and card payments in India). You may cancel before renewal
+              at any time to stop future charges. See our{" "}
+              <Link href="/refund" className="font-medium text-[#1D4ED8] hover:underline">
+                Refund, Cancellation &amp; Delivery Policy
+              </Link>{" "}
+              or{" "}
+              <Link href="/contact" className="font-medium text-[#1D4ED8] hover:underline">
+                Contact Us
+              </Link>{" "}
+              for billing assistance.
             </p>
           </section>
 
           <section>
             <h2 className="font-display text-xl font-semibold text-[#0B0D12]">
-              4. Availability &amp; Liability
+              4. Availability, Privacy &amp; Governing Law
             </h2>
             <p className="mt-2">
               InboxHog depends on third-party APIs including Meta Graph API and AI providers.
               The service is provided &ldquo;as is&rdquo; without warranties of uninterrupted
-              delivery.
+              delivery. Personal data handling is governed by our{" "}
+              <Link href="/privacy" className="font-medium text-[#1D4ED8] hover:underline">
+                Privacy Policy
+              </Link>
+              . These terms are governed by the laws of India.
             </p>
           </section>
         </div>
