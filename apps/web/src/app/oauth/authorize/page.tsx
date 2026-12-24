@@ -8,8 +8,7 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
-import { ConsentConciergeArt } from "@/components/oauth/ConsentConciergeArt";
-import { OAuthConsentForm } from "@/components/oauth/OAuthConsentForm";
+import { OAuthAuthorizeExperience } from "@/components/oauth/OAuthAuthorizeExperience";
 
 const META_ERROR_MESSAGES: Record<string, string> = {
   forbidden: "Only workspace owners and admins can connect Instagram accounts.",
@@ -150,95 +149,88 @@ export default async function OAuthAuthorizePage(props: {
       ? scopeSummaryParts[0] ?? "access your workspace"
       : `${scopeSummaryParts.slice(0, -1).join(", ")}, and ${scopeSummaryParts[scopeSummaryParts.length - 1]}`;
 
-  return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0B0D12]">
-      <header className="px-6 py-7 sm:px-10">
-        <Link
-          href="/dashboard/agents"
-          className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
-        >
-          <InboxHogLogo size={26} wordmarkClassName="text-[1.15rem]" />
-        </Link>
-      </header>
+  if (validationError) {
+    return (
+      <div className="grid min-h-screen grid-cols-1 bg-white text-[#0B0D12] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+        <div className="flex min-h-screen flex-col justify-between px-6 py-7 sm:px-12">
+          <header>
+            <Link
+              href="/dashboard/agents"
+              className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
+            >
+              <InboxHogLogo size={28} wordmarkClassName="text-[1.2rem]" />
+            </Link>
+          </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center px-6 pb-16 pt-4 sm:px-10">
-        <div className="grid w-full items-center gap-12 lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)] lg:gap-16">
-          {/* Left Column — Calm editorial consent */}
-          <div className="w-full">
-            <h1 className="font-editorial-serif text-[clamp(2.45rem,4vw,3.15rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
-              {validationError ? (
-                <>
-                  Link{" "}
-                  <span className="italic text-[#1D4ED8]">invalid</span>
-                </>
-              ) : (
-                <>
-                  You&apos;re{" "}
-                  <span className="italic text-[#1D4ED8]">in</span>
-                </>
-              )}
+          <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-10">
+            <h1 className="font-editorial-serif text-[clamp(2.8rem,4.4vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.025em] text-[#0B0D12]">
+              Link <span className="italic text-[#1D4ED8]">invalid</span>
             </h1>
+            <p className="mt-4 text-[16px] leading-[1.6] text-[#475467]">
+              {validationError}
+            </p>
+            <div className="mt-7 flex flex-col gap-3">
+              <Link
+                href="/dashboard/agents"
+                className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_10px_28px_rgba(29,78,216,0.24)] transition-colors hover:bg-[#1E40AF]"
+              >
+                Back to Agent Connect
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex h-[52px] w-full items-center justify-center rounded-full border border-[#E4E7EC] bg-white px-6 text-[15px] font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FB]"
+              >
+                Open dashboard
+              </Link>
+            </div>
+          </main>
 
-            {validationError ? (
-              <div className="mt-5 space-y-6">
-                <p className="text-[15px] leading-relaxed text-[#525866]">
-                  {validationError}
-                </p>
-                <div className="flex flex-col gap-3 pt-1">
-                  <Link
-                    href="/dashboard/agents"
-                    className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(29,78,216,0.2)] transition-colors hover:bg-[#1E40AF]"
-                  >
-                    Back to Agent Connect
-                  </Link>
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex h-12 w-full items-center justify-center rounded-full border border-[#E4E7EC] bg-white px-6 text-sm font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FB]"
-                  >
-                    Open dashboard
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-4">
-                <p className="text-[15px] leading-relaxed text-[#525866]">
-                  <strong className="font-semibold text-[#0B0D12]">
-                    {clientName}
-                  </strong>{" "}
-                  will be able to {scopeSummaryText} for{" "}
-                  <strong className="font-semibold text-[#0B0D12]">
-                    {context.workspaceName}
-                  </strong>
-                  . Revoke access anytime.
-                </p>
+          <footer className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#667085]">
+            <span>Need help reconnecting?</span>
+            <span aria-hidden="true">·</span>
+            <Link href="/dashboard/agents" className="underline hover:text-[#0B0D12]">
+              Agent Connect
+            </Link>
+          </footer>
+        </div>
 
-                <div className="mt-6">
-                  <OAuthConsentForm
-                    clientId={clientId}
-                    clientName={clientName}
-                    redirectUri={redirectUri}
-                    state={state}
-                    codeChallenge={codeChallenge}
-                    scopes={scopes}
-                    workspaceName={context.workspaceName}
-                    canManageProxies={canManageProxies}
-                    isDynamicClient={isDynamicClient}
-                    connectedAccounts={connectedAccounts}
-                    connectMetaHref={connectMetaHref}
-                    metaConnected={metaConnected}
-                    metaError={metaError}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column — Bespoke ink + cobalt concierge illustration */}
-          <div className="hidden items-center justify-center lg:flex">
-            <ConsentConciergeArt />
+        <div className="relative hidden flex-col justify-center overflow-hidden border-l border-[#E4E7EC] bg-gradient-to-b from-[#F4F8FF] via-[#EDF4FF] to-[#E3EEFF] px-12 py-12 lg:flex xl:px-16">
+          <img
+            src="/images/hero-cobalt-meadow.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] w-full object-cover opacity-[0.14] [mask-image:linear-gradient(to_top,rgba(0,0,0,0.85),transparent)]"
+          />
+          <div className="relative max-w-md">
+            <h2 className="font-editorial-serif text-[2.45rem] font-normal leading-[1.08] tracking-[-0.02em] text-[#0B0D12] xl:text-[2.85rem]">
+              Start a fresh{" "}
+              <span className="italic text-[#1D4ED8]">connection.</span>
+            </h2>
+            <p className="mt-3.5 text-[15px] leading-relaxed text-[#475467]">
+              For your security, pairing links expire quickly and require a valid redirect destination. Launch a new login from your CLI or AI client.
+            </p>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    );
+  }
+
+  return (
+    <OAuthAuthorizeExperience
+      clientId={clientId}
+      clientName={clientName}
+      redirectUri={redirectUri}
+      state={state}
+      codeChallenge={codeChallenge}
+      scopes={scopes}
+      scopeSummaryText={scopeSummaryText}
+      workspaceName={context.workspaceName}
+      canManageProxies={canManageProxies}
+      isDynamicClient={isDynamicClient}
+      connectedAccounts={connectedAccounts}
+      connectMetaHref={connectMetaHref}
+      metaConnected={metaConnected}
+      metaError={metaError}
+    />
   );
 }

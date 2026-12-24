@@ -329,6 +329,156 @@ function printHelp(asJson: boolean): void {
   console.log("  --json             Output machine-readable JSON for AI agents");
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderCallbackHtml(options: {
+  ok: boolean;
+  headline: string;
+  italicWord: string;
+  message: string;
+  dashboardUrl: string;
+}): string {
+  const headline = escapeHtml(options.headline);
+  const italicWord = escapeHtml(options.italicWord);
+  const message = escapeHtml(options.message);
+  const dashboardUrl = escapeHtml(options.dashboardUrl);
+  const badgeBg = options.ok ? "#1D4ED8" : "#0B0D12";
+  const statusLabel = options.ok ? "Connected" : "Action needed";
+  const statusBg = options.ok ? "#EFF6FF" : "#F8F9FB";
+  const statusColor = options.ok ? "#1D4ED8" : "#B42318";
+  const statusBorder = options.ok ? "#DBEAFE" : "#E4E7EC";
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>InboxHog — ${headline} ${italicWord}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(180deg, #F4F8FF 0%, #E6EFFF 100%);
+      color: #0B0D12;
+      font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: #FFFFFF;
+      border: 1px solid #E4E7EC;
+      border-radius: 28px;
+      padding: 40px 36px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(29, 78, 216, 0.10);
+    }
+    .badge {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 20px;
+      border-radius: 18px;
+      background: ${badgeBg};
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 24px rgba(29, 78, 216, 0.24);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      border: 1px solid ${statusBorder};
+      background: ${statusBg};
+      color: ${statusColor};
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: currentColor;
+    }
+    h1 {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 44px;
+      line-height: 1.04;
+      font-weight: 400;
+      letter-spacing: -0.025em;
+      color: #0B0D12;
+    }
+    h1 em {
+      font-style: italic;
+      color: ${options.ok ? "#1D4ED8" : "#525866"};
+    }
+    p {
+      margin-top: 14px;
+      font-size: 15px;
+      line-height: 1.6;
+      color: #475467;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 48px;
+      margin-top: 28px;
+      border-radius: 9999px;
+      background: #1D4ED8;
+      color: #FFFFFF;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(29, 78, 216, 0.22);
+      transition: background-color 150ms ease;
+    }
+    .btn:hover { background: #1E40AF; }
+    .hint {
+      margin-top: 16px;
+      font-size: 12.5px;
+      color: #667085;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge" aria-hidden="true">
+      <svg width="32" height="32" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6.5 8.5L4.5 4.8L9.6 6.7C10.9 6.3 12.4 6 14 6C15.6 6 17.1 6.3 18.4 6.7L23.5 4.8L21.5 8.5C23.1 10.1 24 12.2 24 14.6V17.5C24 21.1 21.1 24 17.5 24H10.5C6.9 24 4 21.1 4 17.5V14.6C4 12.2 4.9 10.1 6.5 8.5Z" fill="#FFFFFF"/>
+        <rect x="9.5" y="13.2" width="9" height="5.6" rx="2.8" fill="${badgeBg}"/>
+        <circle cx="12.2" cy="16" r="1.05" fill="#FFFFFF"/>
+        <circle cx="15.8" cy="16" r="1.05" fill="#FFFFFF"/>
+      </svg>
+    </div>
+    <span class="pill"><span class="dot"></span>${statusLabel}</span>
+    <h1>${headline} <em>${italicWord}</em></h1>
+    <p>${message}</p>
+    <a class="btn" href="${dashboardUrl}">Open Agent Connect</a>
+    <p class="hint">Safe to close this window anytime.</p>
+  </main>
+</body>
+</html>`;
+}
+
 async function runLogin(args: string[], asJson: boolean): Promise<void> {
   const rawUrl = (getFlag(args, "--url") ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
   const parsedBase = new URL(rawUrl);
@@ -365,17 +515,38 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
         const errParam = reqUrl.searchParams.get("error");
         const code = reqUrl.searchParams.get("code") ?? "";
         const returnedState = reqUrl.searchParams.get("state") ?? "";
+        const dashboardUrl = `${parsedBase.origin}/dashboard/agents`;
+        const htmlHeaders = {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        };
 
         if (errParam) {
-          res.writeHead(400, { "Content-Type": "text/html" });
-          res.end("<h3>Authorization denied. You can close this tab.</h3>");
+          res.writeHead(400, htmlHeaders);
+          res.end(
+            renderCallbackHtml({
+              ok: false,
+              headline: "Sign-in",
+              italicWord: "cancelled",
+              message: "Authorization was cancelled before completing. Run login again whenever you're ready.",
+              dashboardUrl,
+            })
+          );
           server.close();
           reject(new Error(`OAuth denied: ${errParam}`));
           return;
         }
         if (!code || returnedState !== state) {
-          res.writeHead(400, { "Content-Type": "text/html" });
-          res.end("<h3>Invalid OAuth callback state. You can close this tab.</h3>");
+          res.writeHead(400, htmlHeaders);
+          res.end(
+            renderCallbackHtml({
+              ok: false,
+              headline: "Link",
+              italicWord: "expired",
+              message: "This sign-in callback could not be verified. Run login again in your terminal.",
+              dashboardUrl,
+            })
+          );
           server.close();
           reject(new Error("Invalid OAuth state or missing code."));
           return;
@@ -383,9 +554,15 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
 
         const addr = server.address();
         const port = typeof addr === "object" && addr ? addr.port : 0;
-        res.writeHead(200, { "Content-Type": "text/html" });
+        res.writeHead(200, htmlHeaders);
         res.end(
-          "<h3>InboxHog CLI connected!</h3><p>You can close this browser tab and return to your terminal.</p>"
+          renderCallbackHtml({
+            ok: true,
+            headline: "You're",
+            italicWord: "connected",
+            message: "Your InboxHog CLI is paired and ready. You can close this browser tab and return to your terminal.",
+            dashboardUrl,
+          })
         );
         server.close();
         resolve({ code, redirectUri: `http://127.0.0.1:${port}/callback` });
