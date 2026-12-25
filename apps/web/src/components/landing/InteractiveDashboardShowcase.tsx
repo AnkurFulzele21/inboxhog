@@ -16,13 +16,14 @@ import {
   Clock,
   ClockCounterClockwise,
   DeviceMobile,
+  DownloadSimple,
   FilmSlate,
-  FlowArrow,
   GearSix,
   House,
   Image as ImageIcon,
   Lightning,
   LockKey,
+  MagnifyingGlass,
   Microphone,
   PaperPlaneTilt,
   Pause,
@@ -42,7 +43,7 @@ import { InboxHogLogo } from "./InboxHogLogo";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-type SceneId = "automations" | "schedule" | "inbox" | "analytics" | "flows";
+type SceneId = "automations" | "schedule" | "inbox" | "analytics" | "contacts";
 
 interface SceneMeta {
   id: SceneId;
@@ -58,7 +59,7 @@ const SCENES: SceneMeta[] = [
     id: "automations",
     label: "Automations",
     url: "inboxhog.com/dashboard/schedule",
-    durationMs: 8500,
+    durationMs: 10500,
     icon: Lightning,
     sidebarKey: "Automations",
   },
@@ -87,12 +88,12 @@ const SCENES: SceneMeta[] = [
     sidebarKey: "Analytics",
   },
   {
-    id: "flows",
-    label: "Flows",
-    url: "inboxhog.com/dashboard/schedule?view=flow",
-    durationMs: 7500,
-    icon: FlowArrow,
-    sidebarKey: "Automations",
+    id: "contacts",
+    label: "Contacts",
+    url: "inboxhog.com/dashboard/leads",
+    durationMs: 8500,
+    icon: Users,
+    sidebarKey: "Contacts",
   },
 ];
 
@@ -101,9 +102,9 @@ const SIDEBAR_GROUPS = [
     heading: "Workspace",
     items: [
       { label: "Home", icon: House, scene: null as SceneId | null },
-      { label: "Contacts", icon: Users, scene: null as SceneId | null },
+      { label: "Contacts", icon: Users, scene: "contacts" as SceneId },
       { label: "Automations", icon: FilmSlate, scene: "automations" as SceneId },
-      { label: "InboxHog AI", icon: Robot, scene: "flows" as SceneId },
+      { label: "InboxHog AI", icon: Robot, scene: "inbox" as SceneId },
       { label: "Inbox", icon: ChatCircleDots, scene: "inbox" as SceneId },
       { label: "Analytics", icon: ChartBar, scene: "analytics" as SceneId },
     ],
@@ -160,7 +161,8 @@ function AutomationsScene({
   const [replyLen, setReplyLen] = useState(prefersReducedMotion ? REPLY_TARGET.length : 0);
   const [stepsShown, setStepsShown] = useState(prefersReducedMotion ? 3 : 0);
   const [phoneOverlay, setPhoneOverlay] = useState(false);
-  const [phoneStage, setPhoneStage] = useState(prefersReducedMotion ? 4 : 0);
+  const [phoneStage, setPhoneStage] = useState(prefersReducedMotion ? 5 : 0);
+  const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!active) return;
@@ -168,7 +170,7 @@ function AutomationsScene({
       setKwLen(KEYWORD_TARGET.length);
       setReplyLen(REPLY_TARGET.length);
       setStepsShown(3);
-      setPhoneStage(4);
+      setPhoneStage(5);
       return;
     }
     if (!playing) return;
@@ -182,31 +184,46 @@ function AutomationsScene({
     const timers: number[] = [];
     // Type keyword char-by-char
     for (let i = 1; i <= KEYWORD_TARGET.length; i++) {
-      timers.push(window.setTimeout(() => setKwLen(i), 220 + i * 95));
+      timers.push(window.setTimeout(() => setKwLen(i), 220 + i * 90));
     }
     // Type public reply char-by-char
     for (let i = 1; i <= REPLY_TARGET.length; i++) {
-      timers.push(window.setTimeout(() => setReplyLen(i), 850 + i * 26));
+      timers.push(window.setTimeout(() => setReplyLen(i), 800 + i * 24));
     }
     // Stagger step cards
-    timers.push(window.setTimeout(() => setStepsShown(1), 1750));
-    timers.push(window.setTimeout(() => setStepsShown(2), 2250));
-    timers.push(window.setTimeout(() => setStepsShown(3), 2750));
-    // Slide up iPhone DM overlay
-    timers.push(window.setTimeout(() => setPhoneOverlay(true), 3800));
-    timers.push(window.setTimeout(() => setPhoneStage(1), 4300));
-    timers.push(window.setTimeout(() => setPhoneStage(2), 5100));
-    timers.push(window.setTimeout(() => setPhoneStage(3), 6000));
-    timers.push(window.setTimeout(() => setPhoneStage(4), 6850));
+    timers.push(window.setTimeout(() => setStepsShown(1), 1650));
+    timers.push(window.setTimeout(() => setStepsShown(2), 2100));
+    timers.push(window.setTimeout(() => setStepsShown(3), 2550));
+    // Slide up iPhone DM overlay with real multi-step Instagram flow
+    timers.push(window.setTimeout(() => setPhoneOverlay(true), 3550));
+    timers.push(window.setTimeout(() => setPhoneStage(1), 4050));
+    timers.push(window.setTimeout(() => setPhoneStage(2), 5200));
+    timers.push(window.setTimeout(() => setPhoneStage(3), 6300));
+    timers.push(window.setTimeout(() => setPhoneStage(4), 7500));
+    timers.push(window.setTimeout(() => setPhoneStage(5), 8650));
 
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [active, playing, prefersReducedMotion]);
+
+  // Smoothly auto-scroll DM thread upward as later cards arrive
+  useEffect(() => {
+    if (!phoneOverlay) return;
+    const el = threadRef.current;
+    if (!el) return;
+    const id = window.requestAnimationFrame(() => {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [phoneOverlay, phoneStage, prefersReducedMotion]);
 
   const handleTogglePhone = () => {
     onUserInteract();
     setPhoneOverlay((prev) => {
       const next = !prev;
-      if (next) setPhoneStage(4);
+      if (next) setPhoneStage(5);
       return next;
     });
   };
@@ -403,64 +420,163 @@ function AutomationsScene({
                   </div>
                 </div>
 
-                {/* Full DM Thread */}
-                <div className="flex flex-1 flex-col justify-start space-y-2.5 overflow-hidden px-3 py-3 text-[10.5px]">
-                  <p className="text-center text-[9px] font-medium text-[#94A3B8]">
-                    Today 9:41 AM
-                  </p>
+                {/* Full Multi-Step Real Instagram DM Thread */}
+                <div
+                  ref={threadRef}
+                  className="no-scrollbar flex flex-1 flex-col justify-start space-y-2.5 overflow-y-auto px-3 py-3 text-[10px]"
+                >
+                  {phoneStage >= 1 && (
+                    <motion.p
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
+                      className="px-2 text-center text-[9px] leading-snug text-[#64748B]"
+                    >
+                      <span className="font-semibold text-[#0B0D12]">ankur_mp4</span>{" "}
+                      messaged you about a comment you made on their post.{" "}
+                      <span className="font-semibold text-[#1D4ED8]">See Post</span>
+                    </motion.p>
+                  )}
 
-                  <motion.div
-                    initial={false}
-                    animate={{ opacity: phoneStage >= 1 ? 1 : 0, y: phoneStage >= 1 ? 0 : 8 }}
-                    className="ml-auto w-fit rounded-2xl rounded-br-sm bg-[#1D4ED8] px-3 py-1.5 font-semibold text-white"
-                  >
-                    GUIDE
-                  </motion.div>
+                  {/* Creator Card 1: Send me the access */}
+                  {phoneStage >= 1 && (
+                    <motion.div
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+                      className="flex items-end gap-1.5"
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#E4E7EC]">
+                        <img
+                          src="/logos/instagram.webp"
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full object-cover"
+                        />
+                      </span>
+                      <div className="max-w-[88%] rounded-2xl rounded-bl-sm border border-[#E4ECFA] bg-[#F4F8FF] p-2.5 text-[#0B0D12]">
+                        <p className="leading-snug">
+                          Hey! I&apos;m so glad you&apos;re here — thanks for stopping by. Tap below and I&apos;ll send you the access right away.
+                        </p>
+                        <div
+                          className={cn(
+                            "mt-2 rounded-xl border px-2 py-1.5 text-center text-[9.5px] font-semibold transition-all duration-200",
+                            phoneStage >= 2
+                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                              : "border-[#BFDBFE] bg-white text-[#1D4ED8]"
+                          )}
+                        >
+                          Send me the access
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
 
-                  <motion.div
-                    initial={false}
-                    animate={{ opacity: phoneStage >= 2 ? 1 : 0, y: phoneStage >= 2 ? 0 : 8 }}
-                    className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[#F4F8FF] p-2.5 text-[#0B0D12]"
-                  >
-                    <p className="leading-snug">
-                      Hey! Tap below and I&apos;ll send your guide right over.
-                    </p>
-                    <div
-                      className={cn(
-                        "mt-2 rounded-xl border px-2 py-1.5 text-center text-[10px] font-semibold transition-colors",
-                        phoneStage >= 3
-                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                          : "border-[#BFDBFE] bg-white text-[#1D4ED8]"
-                      )}
+                  {/* Viewer Tap 1 */}
+                  {phoneStage >= 2 && (
+                    <motion.div
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+                      className="ml-auto w-fit rounded-2xl rounded-br-sm bg-[#1D4ED8] px-3 py-1.5 text-[10px] font-semibold text-white"
                     >
                       Send me the access
-                    </div>
-                  </motion.div>
+                    </motion.div>
+                  )}
 
-                  <motion.div
-                    initial={false}
-                    animate={{ opacity: phoneStage >= 3 ? 1 : 0, scale: phoneStage >= 3 ? 1 : 0.94 }}
-                    className="flex w-fit items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[9.5px] font-semibold text-[#1D4ED8]"
-                  >
-                    <UserCheck className="h-3 w-3" weight="fill" />
-                    Following verified
-                  </motion.div>
-
-                  <motion.div
-                    initial={false}
-                    animate={{ opacity: phoneStage >= 4 ? 1 : 0, y: phoneStage >= 4 ? 0 : 8 }}
-                    className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[#F4F8FF] p-2.5 text-[#0B0D12]"
-                  >
-                    <p className="leading-snug">
-                      Here&apos;s your guide!{" "}
-                      <span className="font-semibold text-[#1D4ED8] underline">
-                        yourbrand.com/guide
+                  {/* Creator Card 2: Follow check */}
+                  {phoneStage >= 3 && (
+                    <motion.div
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+                      className="flex items-end gap-1.5"
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#E4E7EC]">
+                        <img
+                          src="/logos/instagram.webp"
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full object-cover"
+                        />
                       </span>
-                    </p>
-                    <p className="mt-1 text-[9px] text-[#64748B]">
-                      Reply with your email for bonus templates.
-                    </p>
-                  </motion.div>
+                      <div className="max-w-[88%] rounded-2xl rounded-bl-sm border border-[#E4ECFA] bg-[#F4F8FF] p-2.5 text-[#0B0D12]">
+                        <p className="leading-snug">
+                          Oops! Looks like you haven&apos;t followed me yet. Visit my profile, hit follow, then tap below!
+                        </p>
+                        <div className="mt-2 space-y-1.5">
+                          <div className="rounded-xl border border-[#BFDBFE] bg-white px-2 py-1.5 text-center text-[9.5px] font-semibold text-[#1D4ED8]">
+                            Visit Profile
+                          </div>
+                          <div
+                            className={cn(
+                              "flex items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-center text-[9.5px] font-semibold transition-all duration-200",
+                              phoneStage >= 4
+                                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                : "border-[#BFDBFE] bg-white text-[#1D4ED8]"
+                            )}
+                          >
+                            <CheckCircle
+                              className="h-3 w-3 shrink-0"
+                              weight="fill"
+                            />
+                            <span>I&apos;m following</span>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* Viewer Tap 2 */}
+                  {phoneStage >= 4 && (
+                    <motion.div
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+                      className="ml-auto inline-flex w-fit items-center gap-1 rounded-2xl rounded-br-sm bg-[#1D4ED8] px-3 py-1.5 text-[10px] font-semibold text-white"
+                    >
+                      <Check className="h-3 w-3 shrink-0" weight="bold" />
+                      <span>I&apos;m following</span>
+                    </motion.div>
+                  )}
+
+                  {/* Creator Card 3: Delivered links */}
+                  {phoneStage >= 5 && (
+                    <motion.div
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+                      className="flex items-end gap-1.5 pb-1"
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#E4E7EC]">
+                        <img
+                          src="/logos/instagram.webp"
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full object-cover"
+                        />
+                      </span>
+                      <div className="max-w-[88%] rounded-2xl rounded-bl-sm border border-[#E4ECFA] bg-[#F4F8FF] p-2.5 text-[#0B0D12]">
+                        <p className="leading-snug">
+                          Appreciate your comment! As promised, here&apos;s your link below:
+                        </p>
+                        <div className="mt-2 space-y-1.5">
+                          {[
+                            "Get the Free Guide",
+                            "Watch Full Tutorial",
+                            "Join Community",
+                          ].map((label) => (
+                            <div
+                              key={label}
+                              className="rounded-xl border border-[#BFDBFE] bg-white px-2 py-1.5 text-center text-[9.5px] font-semibold text-[#1D4ED8]"
+                            >
+                              {label}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
                 </div>
 
                 {/* Instagram DM Bottom Composer */}
@@ -1132,8 +1248,23 @@ function AnalyticsScene({ active }: { active: boolean }) {
   );
 }
 
-/* ─────────────────────────── Scene 5: Flows ─────────────────────────── */
-function FlowsScene({
+/* ─────────────────────────── Scene 5: Contacts ─────────────────────────── */
+const BASE_CONTACTS = [
+  { handle: "@rohan.creates", name: "Rohan Mehta", email: "rohan@creates.in", intent: "hot" as const, tag: "GUIDE" },
+  { handle: "@priya.designs", name: "Priya Nair", email: "priya@nairstudio.co", intent: "hot" as const, tag: "TEMPLATE" },
+  { handle: "@dev.arjun", name: "Arjun Rao", email: "arjun@shipfast.dev", intent: "warm" as const, tag: "REEL" },
+  { handle: "@neha.vlogs", name: "Neha Kapoor", email: "neha@kapoormedia.in", intent: "warm" as const, tag: "GUIDE" },
+];
+
+const NEW_CONTACT = {
+  handle: "@ankur_fulzele",
+  name: "Ankur Fulzele",
+  email: "ankur@buildkar.in",
+  intent: "hot" as const,
+  tag: "GUIDE",
+};
+
+function ContactsScene({
   active,
   playing,
   onUserInteract,
@@ -1143,157 +1274,248 @@ function FlowsScene({
   onUserInteract: () => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const [nodesVisible, setNodesVisible] = useState(prefersReducedMotion ? 4 : 1);
-  const [isOn, setIsOn] = useState<boolean>(Boolean(prefersReducedMotion));
+  // 0: 4 rows, 1: new lead slides in (1285), 2: top 3 selected + bulk bar,
+  // 3: Export CSV depressed, 4: toast confirmed
+  const [stage, setStage] = useState<number>(prefersReducedMotion ? 4 : 0);
 
   useEffect(() => {
     if (!active) return;
     if (prefersReducedMotion) {
-      setNodesVisible(4);
-      setIsOn(true);
+      setStage(4);
       return;
     }
     if (!playing) return;
 
-    setNodesVisible(1);
-    setIsOn(false);
-
+    setStage(0);
     const timers = [
-      window.setTimeout(() => setNodesVisible(2), 750),
-      window.setTimeout(() => setNodesVisible(3), 1600),
-      window.setTimeout(() => setNodesVisible(4), 2450),
-      window.setTimeout(() => setIsOn(true), 3700),
+      window.setTimeout(() => setStage(1), 950),
+      window.setTimeout(() => setStage(2), 2700),
+      window.setTimeout(() => setStage(3), 4400),
+      window.setTimeout(() => setStage(4), 5200),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [active, playing, prefersReducedMotion]);
 
+  const hasNewLead = stage >= 1;
+  const rowsSelected = stage >= 2;
+  const isExporting = stage === 3;
+  const isExported = stage >= 4;
+  const visibleRows = hasNewLead ? [NEW_CONTACT, ...BASE_CONTACTS] : BASE_CONTACTS;
+  const totalCount = hasNewLead ? 1285 : 1284;
+
+  const triggerExport = () => {
+    onUserInteract();
+    setStage(3);
+    window.setTimeout(() => setStage(4), 550);
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
-        <div>
-          <p className="text-xs font-semibold text-[#0B0D12]">Lead magnet drop · Flow view</p>
+    <div className="relative flex h-full min-h-[455px] flex-col sm:min-h-[490px]">
+      {/* Real Contacts Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <div className="flex items-center gap-2.5">
+          <h3 className="font-display text-lg font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-xl">
+            Contacts
+          </h3>
+          <motion.span
+            key={totalCount}
+            initial={prefersReducedMotion ? false : { scale: 1.12, backgroundColor: "#DBEAFE" }}
+            animate={{ scale: 1, backgroundColor: "#EFF6FF" }}
+            transition={{ duration: 0.35, ease: EDITORIAL_EASE }}
+            className="inline-flex items-center rounded-full border border-[#BFDBFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] tabular-nums"
+          >
+            {totalCount.toLocaleString()}
+          </motion.span>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isOn}
-          onClick={() => {
-            onUserInteract();
-            setIsOn((v) => !v);
-          }}
-          className="inline-flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-1 text-[11px] font-semibold text-[#0B0D12]"
-        >
-          <span className={isOn ? "text-[#1D4ED8]" : "text-[#64748B]"}>
-            {isOn ? "Active" : "Off"}
-          </span>
-          <span
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={triggerExport}
             className={cn(
-              "relative inline-flex h-4.5 w-8 items-center rounded-full transition-colors",
-              isOn ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-all",
+              isExporting
+                ? "scale-[0.97] border-[#1D4ED8] bg-[#1D4ED8] text-white ring-4 ring-[#BFDBFE]"
+                : isExported
+                  ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "border-[#E4E7EC] bg-white text-[#344054] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
             )}
           >
-            <span
-              className={cn(
-                "h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform",
-                isOn ? "translate-x-4" : "translate-x-0.5"
-              )}
-            />
+            <DownloadSimple className="h-3.5 w-3.5" weight={isExporting || isExported ? "bold" : "regular"} />
+            <span>{isExporting ? "Exporting…" : isExported ? "Exported CSV" : "Export CSV"}</span>
+          </button>
+          <span className="hidden h-8 shrink-0 items-center gap-1 rounded-full bg-[#1D4ED8] px-3 text-[11px] font-semibold text-white sm:inline-flex">
+            <Plus className="h-3 w-3" weight="bold" />
+            Add contact
           </span>
-        </button>
+        </div>
       </div>
 
-      {/* Cascading Flow Node Graph */}
-      <div className="mx-auto flex max-w-md flex-col items-center">
-        {/* Node 1 */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: nodesVisible >= 1 ? 1 : 0, y: nodesVisible >= 1 ? 0 : 12 }}
-          className="w-full rounded-xl border border-[#DCE6F7] bg-white px-4 py-2.5 shadow-[0_6px_18px_-14px_rgba(11,19,43,0.18)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#0B0D12]">
-              When someone comments <span className="font-mono text-[#1D4ED8]">GUIDE</span>
-            </span>
-            {isOn && (
-              <span className="text-[10px] font-semibold text-[#1D4ED8] tabular-nums">
-                1,284 caught
-              </span>
-            )}
+      {/* Real Search + Intent Filter Toolbar */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="relative min-w-0 flex-1 sm:max-w-[230px]">
+          <MagnifyingGlass className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-[#8A94A6]" />
+          <div className="flex h-8 items-center rounded-full border border-[#E4E7EC] bg-[#F8FAFC] pl-8 pr-3 text-[11px] text-[#8A94A6]">
+            Search contacts…
           </div>
-        </motion.div>
-
-        <div className="h-5 w-px bg-[#BFDBFE]" />
-
-        {/* Node 2 */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: nodesVisible >= 2 ? 1 : 0.15, y: nodesVisible >= 2 ? 0 : 12 }}
-          className="w-full rounded-xl border border-[#DCE6F7] bg-white px-4 py-2.5 shadow-[0_6px_18px_-14px_rgba(11,19,43,0.18)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#0B0D12]">
-              Send action button · &ldquo;Send me the access&rdquo;
-            </span>
-            {isOn && (
-              <span className="text-[10px] font-semibold text-[#1D4ED8] tabular-nums">
-                1,182 sent
-              </span>
-            )}
-          </div>
-        </motion.div>
-
-        <div className="h-5 w-px bg-[#BFDBFE]" />
-
-        {/* Node 3 */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: nodesVisible >= 3 ? 1 : 0.15, y: nodesVisible >= 3 ? 0 : 12 }}
-          className="w-full rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2.5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#1D4ED8]">
-              Check · Following @ankur_mp4?
-            </span>
-            {isOn && (
-              <span className="text-[10px] font-semibold text-[#1D4ED8] tabular-nums">
-                92% verified
-              </span>
-            )}
-          </div>
-        </motion.div>
-
-        {/* Branching connector lines */}
-        <svg viewBox="0 0 320 26" className="h-[26px] w-full max-w-[320px]" fill="none" aria-hidden="true">
-          <path d="M160 0 V12 H80 V26" stroke="#BFDBFE" strokeWidth="1.5" />
-          <path d="M160 0 V12 H240 V26" stroke="#BFDBFE" strokeWidth="1.5" />
-        </svg>
-
-        {/* Branching Cards */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: nodesVisible >= 4 ? 1 : 0.15, y: nodesVisible >= 4 ? 0 : 12 }}
-          className="grid w-full grid-cols-2 gap-2.5"
-        >
-          <div className="rounded-xl border border-[#1D4ED8] bg-[#EFF6FF] p-3">
-            <p className="text-[10.5px] font-semibold text-[#1D4ED8]">Yes · Deliver link</p>
-            <p className="mt-1 text-[10px] text-[#334155]">Link + AI Closer active</p>
-            {isOn && (
-              <p className="mt-1.5 text-[10px] font-semibold text-[#1D4ED8] tabular-nums">
-                1,087 unlocked
-              </p>
-            )}
-          </div>
-          <div className="rounded-xl border border-[#E4ECFA] bg-[#F8FAFC] p-3">
-            <p className="text-[10.5px] font-semibold text-[#0B0D12]">No · Follow nudge</p>
-            <p className="mt-1 text-[10px] text-[#525866]">Ask to follow first</p>
-            {isOn && (
-              <p className="mt-1.5 text-[10px] font-semibold text-[#475569] tabular-nums">
-                95 nudged
-              </p>
-            )}
-          </div>
-        </motion.div>
+        </div>
+        <div className="flex items-center gap-1 text-[10.5px] font-semibold">
+          <span className="rounded-full bg-[#0B0D12] px-2.5 py-1 text-white">All</span>
+          <span className="rounded-full border border-[#E4E7EC] bg-white px-2.5 py-1 text-[#475569]">Hot</span>
+          <span className="hidden rounded-full border border-[#E4E7EC] bg-white px-2.5 py-1 text-[#475569] sm:inline-flex">
+            Has email
+          </span>
+        </div>
       </div>
+
+      {/* Contextual Bulk Action Bar */}
+      <AnimatePresence initial={false}>
+        {rowsSelected && (
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, height: 0, marginBottom: 0 }}
+            animate={{ opacity: 1, height: "auto", marginBottom: 10 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0, marginBottom: 0 }}
+            transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[11px]">
+              <span className="font-semibold text-[#1D4ED8] tabular-nums">
+                3 selected
+              </span>
+              <div className="flex items-center gap-2 text-[10.5px] font-semibold text-[#1E40AF]">
+                <span className="rounded-full border border-[#BFDBFE] bg-white px-2.5 py-0.5">
+                  Tag: Launch List
+                </span>
+                <button
+                  type="button"
+                  onClick={triggerExport}
+                  className="rounded-full bg-[#1D4ED8] px-2.5 py-0.5 text-white hover:bg-[#1E40AF]"
+                >
+                  Export selected
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Real Contacts CRM Table */}
+      <div className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_6px_22px_-12px_rgba(11,13,18,0.08)]">
+        <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-2 border-b border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-[10px] font-semibold text-[#64748B] sm:grid-cols-[24px_minmax(0,1.25fr)_minmax(0,1.25fr)_68px_78px] sm:px-3.5">
+          <span className="hidden sm:inline-flex" aria-hidden="true">
+            <span className="h-3.5 w-3.5 rounded-[4px] border border-[#CBD5E1] bg-white" />
+          </span>
+          <span>Contact</span>
+          <span className="hidden sm:block">Email</span>
+          <span>Intent</span>
+          <span className="text-right sm:text-left">Tag</span>
+        </div>
+
+        <div className="divide-y divide-[#F1F5F9]">
+          <AnimatePresence initial={false}>
+            {visibleRows.map((row, idx) => {
+              const isNew = row.handle === NEW_CONTACT.handle;
+              const checked = rowsSelected && idx < 3;
+              return (
+                <motion.div
+                  key={row.handle}
+                  layout={!prefersReducedMotion}
+                  initial={
+                    prefersReducedMotion
+                      ? false
+                      : { opacity: 0, y: -14, backgroundColor: "#EFF6FF" }
+                  }
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    backgroundColor: checked
+                      ? "#F4F8FF"
+                      : isNew && stage === 1
+                        ? "#EFF6FF"
+                        : "#FFFFFF",
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 340,
+                    damping: 28,
+                    backgroundColor: { duration: 0.4 },
+                  }}
+                  className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-[11px] sm:grid-cols-[24px_minmax(0,1.25fr)_minmax(0,1.25fr)_68px_78px] sm:px-3.5"
+                >
+                  <span className="hidden sm:inline-flex">
+                    <span
+                      className={cn(
+                        "flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border transition-colors",
+                        checked
+                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          : "border-[#CBD5E1] bg-white"
+                      )}
+                    >
+                      {checked && <Check className="h-2.5 w-2.5" weight="bold" />}
+                    </span>
+                  </span>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate font-semibold text-[#0B0D12]">
+                        {row.handle}
+                      </p>
+                      {isNew && (
+                        <span className="shrink-0 rounded-full bg-[#1D4ED8] px-1.5 py-0.5 text-[8.5px] font-bold text-white">
+                          New
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-[10px] text-[#64748B]">{row.name}</p>
+                  </div>
+
+                  <p className="hidden truncate text-[10.5px] text-[#475569] sm:block">
+                    {row.email}
+                  </p>
+
+                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium capitalize text-[#0B0D12]">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-2 w-2 shrink-0 rounded-full",
+                        row.intent === "hot" ? "bg-[#0B0D12]" : "bg-[#1D4ED8]"
+                      )}
+                    />
+                    {row.intent}
+                  </span>
+
+                  <span className="justify-self-end rounded-full border border-[#DCE6F7] bg-[#F4F8FF] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#1D4ED8] sm:justify-self-start">
+                    {row.tag}
+                  </span>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Real Bottom-Right Export Toast */}
+      <AnimatePresence>
+        {isExported && (
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+            className="absolute bottom-2 right-2 z-20 flex max-w-[290px] items-start gap-2.5 rounded-2xl border border-[#E4E7EC] bg-white px-3.5 py-2.5 text-[11px] text-[#0B0D12] shadow-[0_14px_36px_rgba(11,13,18,0.16)] sm:bottom-3 sm:right-3"
+          >
+            <CheckCircle weight="fill" className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
+            <div className="min-w-0 leading-snug">
+              <p className="font-semibold text-[#0B0D12] tabular-nums">
+                Exported 1,285 contacts (contacts.csv)
+              </p>
+              <p className="mt-0.5 text-[10px] font-medium text-[#1D4ED8]">
+                Unlimited contacts · Ready for your CRM
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1514,8 +1736,8 @@ export function InteractiveDashboardShowcase() {
                   {currentScene.id === "analytics" && (
                     <AnalyticsScene active={sceneIdx === 3} />
                   )}
-                  {currentScene.id === "flows" && (
-                    <FlowsScene
+                  {currentScene.id === "contacts" && (
+                    <ContactsScene
                       active={sceneIdx === 4}
                       playing={isPlaying}
                       onUserInteract={handleUserInteract}
@@ -1527,9 +1749,25 @@ export function InteractiveDashboardShowcase() {
 
             {/* Compact footer strip */}
             <div className="flex items-center justify-between border-t border-[#E4E7EC] bg-[#F8FAFC]/70 px-4 py-2.5 text-[11px] text-[#525866] sm:px-6">
-              <span className="tabular-nums">
-                Step {sceneIdx + 1} of {SCENES.length} · Click any tab to explore
-              </span>
+              <div className="flex items-center gap-1.5" role="tablist" aria-label="Dashboard showcase slides">
+                {SCENES.map((scene, idx) => {
+                  const active = sceneIdx === idx;
+                  return (
+                    <button
+                      key={scene.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-label={`View ${scene.label}`}
+                      onClick={() => handleSelectScene(idx)}
+                      className={cn(
+                        "h-1.5 rounded-full transition-all duration-300",
+                        active ? "w-5 bg-[#1D4ED8]" : "w-1.5 bg-[#CBD5E1] hover:bg-[#93C5FD]"
+                      )}
+                    />
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => handleSelectScene((sceneIdx + 1) % SCENES.length)}

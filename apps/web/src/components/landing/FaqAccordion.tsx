@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { CaretDown } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { ThinkingHogMascot } from "./ThinkingHogMascot";
 
 const FAQS = [
   {
@@ -91,13 +92,8 @@ export function FaqAccordion() {
             })}
           </div>
 
-          <div className="hidden justify-center lg:col-span-3 lg:flex">
-            <img
-              src="/images/faq-spot-ink.jpg"
-              alt=""
-              aria-hidden="true"
-              className="w-44 max-w-full mix-blend-multiply opacity-90"
-            />
+          <div className="hidden justify-center lg:sticky lg:top-28 lg:col-span-3 lg:flex lg:self-start">
+            <ThinkingHogMascot activeIndex={openIndex} />
           </div>
         </div>
       </div>
