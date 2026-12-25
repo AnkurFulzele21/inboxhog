@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { StatusNotice } from "@/components/ui/status-notice";
+import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
 import { cn } from "@/lib/utils";
 import { notifyDashboard } from "./DashboardNotifications";
 
@@ -267,6 +268,10 @@ export function AccountsManagerClient({
               </a>
             )}
           </div>
+
+          {isAdmin && (
+            <MetaPermissionsDisclosure compact />
+          )}
 
           {/* Multi-Account Table */}
           <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.03)]">

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { LegalPageShell } from "@/components/legal/LegalPageShell";
+import { getBusinessIdentity } from "@/lib/legal-entity";
+import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: "Refund, Cancellation & Delivery Policy",
   description:
-    "Transparent 7-day refund eligibility, subscription cancellation, and instant digital SaaS delivery policy for InboxHog Cloud.",
-  alternates: {
-    canonical: "/refund",
-  },
+    "Instant digital SaaS delivery, 7-day free trial, easy cancellation, and transparent 7-day refund policy for InboxHog Cloud (Buildkar Media, Razorpay & Dodo Payments).",
+  alternates: { canonical: "/refund" },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -16,160 +16,190 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Refund, Cancellation & Delivery Policy — InboxHog",
     description:
-      "Instant digital provisioning, easy cancellation, and 7-day first-time charge guarantee for InboxHog Cloud subscriptions.",
-    images: [
-      {
-        url: "/brand/inboxhog-og.png",
-        width: 1200,
-        height: 630,
-        alt: "InboxHog Refund & Cancellation Policy",
-      },
-    ],
+      "Instant digital provisioning, easy cancellation, and 7-day first-time refund guarantee for InboxHog Cloud.",
+    images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "InboxHog Refund & Cancellation Policy" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Refund, Cancellation & Delivery Policy — InboxHog",
-    description:
-      "Transparent refund eligibility and subscription cancellation policy for InboxHog Cloud.",
+    description: "Transparent refund eligibility and subscription cancellation policy for InboxHog Cloud.",
     images: ["/brand/inboxhog-og.png"],
   },
 };
 
+const TOC = [
+  { id: "delivery", label: "1. Instant digital delivery" },
+  { id: "trial-cancellation", label: "2. Trial & cancellation" },
+  { id: "refund-eligibility", label: "3. Refund eligibility" },
+  { id: "annual-plans", label: "4. Annual plans & upgrades" },
+  { id: "disputes", label: "5. Disputes & chargebacks" },
+  { id: "how-to-request", label: "6. How to request a refund" },
+] as const;
+
 export default function RefundPolicyPage() {
+  const biz = getBusinessIdentity();
+
   return (
-    <div className="min-h-screen bg-white text-[#0B0D12]">
-      <header className="border-b border-[#E4E7EC] px-5 py-5 md:px-10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <Link href="/">
-            <InboxHogLogo size={26} />
-          </Link>
-          <Link href="/" className="text-sm font-medium text-[#475569] hover:text-[#0B0D12]">
-            Back to home
-          </Link>
-        </div>
-      </header>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            buildLegalPageGraph({
+              name: "Refund, Cancellation & Delivery Policy",
+              description:
+                "Digital delivery, cancellation, and refund terms for InboxHog Cloud subscriptions.",
+              path: "/refund",
+            })
+          ),
+        }}
+      />
+      <LegalPageShell
+        eyebrow="Billing & Payments"
+        title="Refund, Cancellation &"
+        italicTitle="Delivery Policy"
+        effectiveDate={biz.effectiveDate}
+        summary={`This policy governs all paid InboxHog Cloud subscriptions operated by ${biz.legalName} (${biz.udyamId}, ${biz.city}, ${biz.state}, ${biz.country}) and processed via Dodo Payments (global Merchant of Record) or Razorpay (India · INR, UPI, and cards). Self-hosted deployments under ${biz.license} are free forever.`}
+        toc={TOC}
+        activePath="/refund"
+      >
+        <section id="delivery" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            1. Instant Digital Delivery (Shipping Policy)
+          </h2>
+          <p className="mt-2.5">
+            InboxHog Cloud is a 100% digital Software-as-a-Service (SaaS) platform.{" "}
+            <strong className="font-semibold text-[#0B0D12]">
+              No physical goods are shipped.
+            </strong>{" "}
+            Upon payment confirmation (or activation of an eligible 7-day trial), paid
+            plan quotas, AI Closer access, CLI/Remote MCP access, and workspace features
+            are provisioned electronically to your account immediately — typically within
+            seconds via cryptographically signed webhook verification. If access does not
+            appear within 5 minutes, email{" "}
+            <a
+              href={`mailto:${biz.supportEmail}`}
+              className="font-medium text-[#1D4ED8] hover:underline"
+            >
+              {biz.supportEmail}
+            </a>{" "}
+            with your payment reference.
+          </p>
+        </section>
 
-      <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="text-sm font-medium text-[#1D4ED8]">Effective December 25, 2026</p>
-        <h1 className="font-editorial-serif mt-2 text-[clamp(2.5rem,5vw,3.5rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
-          Refund, Cancellation &amp;{" "}
-          <span className="italic text-[#1D4ED8]">Delivery Policy</span>
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-[#475569]">
-          This policy applies to all paid InboxHog Cloud subscriptions operated by
-          Buildkar Media (India) and billed through Dodo Payments (global Merchant of
-          Record) or Razorpay (India · INR, UPI, and cards). Self-hosted deployments under
-          GNU AGPL-3.0-only are free forever.
-        </p>
+        <section id="trial-cancellation" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            2. Free Trial &amp; Subscription Cancellation
+          </h2>
+          <p className="mt-2.5">
+            Eligible new workspaces may activate a 7-day free trial before committing to a
+            recurring subscription. You can cancel anytime from{" "}
+            <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
+            (or by emailing {biz.supportEmail}) before your next renewal date.
+            Cancellation takes effect at the end of your current paid billing period, stops
+            all future recurring charges, and never carries a cancellation penalty.
+          </p>
+        </section>
 
-        <div className="mt-10 space-y-10 text-[0.96875rem] leading-[1.7] text-[#475569]">
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              1. Instant Digital Delivery (Shipping Policy)
-            </h2>
-            <p className="mt-2.5">
-              InboxHog is a digital Software-as-a-Service (SaaS) platform. No physical
-              products are shipped. Paid workspace features, quotas, and API access are
-              provisioned electronically to your InboxHog account immediately upon payment
-              confirmation (typically within seconds via signed webhook verification).
-            </p>
-          </section>
+        <section id="refund-eligibility" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            3. Refund Eligibility &amp; Processing Timeline
+          </h2>
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4E7EC]">
+            <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]">
+                  <th className="px-4 py-3 font-semibold">Scenario</th>
+                  <th className="px-4 py-3 font-semibold">Refund Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] bg-white">
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">First paid charge (within 7 calendar days)</td>
+                  <td className="px-4 py-3">Full 100% refund upon request</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Duplicate or erroneous billing</td>
+                  <td className="px-4 py-3">Full 100% refund once verified</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Subsequent renewal after 7 days</td>
+                  <td className="px-4 py-3">Non-refundable once quotas/period begin (except where required by law)</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Suspension for spam / policy abuse</td>
+                  <td className="px-4 py-3">Non-refundable due to breach of Terms / Acceptable Use</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3">
+            Approved refunds are credited back to your original payment method (card, UPI,
+            or bank account) via Razorpay or Dodo Payments within{" "}
+            <strong className="font-semibold text-[#0B0D12]">5–7 business days</strong>.
+            Actual statement posting depends on your bank or card issuer.
+          </p>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              2. Free Trial &amp; Subscription Cancellation
-            </h2>
-            <p className="mt-2.5">
-              Eligible new workspaces may receive a 7-day free trial before the first
-              recurring charge. You may cancel your subscription at any time from{" "}
-              <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
-              (or by emailing{" "}
-              <a
-                href="mailto:support@inboxhog.com"
-                className="font-medium text-[#1D4ED8] hover:underline"
-              >
-                support@inboxhog.com
-              </a>
-              ) before your next renewal date. Cancellation stops all future renewals; your
-              workspace remains active through the end of the current paid billing period.
-            </p>
-          </section>
+        <section id="annual-plans" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            4. Annual Plans, Upgrades &amp; Invoices
+          </h2>
+          <p className="mt-2.5">
+            Annual subscriptions include a discounted rate (20% off monthly pricing) and
+            qualify for the same 7-day full refund guarantee from the initial annual
+            charge. You may upgrade or change plans anytime from{" "}
+            <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>.
+            Official receipts and tax invoices (showing {biz.legalName} / Merchant of
+            Record details) are issued automatically after each payment.
+          </p>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              3. Refund Eligibility &amp; Processing Time
-            </h2>
-            <ul className="mt-2.5 list-disc space-y-2 pl-5">
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">
-                  7-day first-time charge guarantee:
-                </strong>{" "}
-                If you are unsatisfied with InboxHog Cloud within 7 calendar days of your
-                first paid charge, contact us for a full refund.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">
-                  Duplicate or erroneous charges:
-                </strong>{" "}
-                Accidental duplicate renewals or billing errors are refunded in full once
-                verified.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">
-                  Non-refundable usage:
-                </strong>{" "}
-                Renewal cycles after 7 days are generally non-refundable once monthly quotas
-                have been consumed, except where required by applicable law.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">
-                  Refund timeline:
-                </strong>{" "}
-                Approved refunds are issued back to your original payment method via
-                Razorpay or Dodo Payments within{" "}
-                <strong className="font-semibold text-[#0B0D12]">5–7 business days</strong>{" "}
-                (exact posting time depends on your bank or card issuer).
-              </li>
-            </ul>
-          </section>
+        <section id="disputes" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            5. Chargebacks &amp; Payment Disputes
+          </h2>
+          <p className="mt-2.5">
+            If you notice an unexpected charge, please contact us at {biz.supportEmail} or{" "}
+            <a href={biz.supportPhoneHref} className="font-medium text-[#0B0D12] hover:text-[#1D4ED8]">
+              {biz.supportPhone}
+            </a>{" "}
+            before opening a bank chargeback — we respond within 24 business hours and
+            resolve legitimate billing errors directly and much faster than card-network
+            disputes.
+          </p>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              4. How to Request a Refund
-            </h2>
-            <p className="mt-2.5">
-              Email{" "}
-              <a
-                href="mailto:support@inboxhog.com"
-                className="font-medium text-[#1D4ED8] hover:underline"
-              >
-                support@inboxhog.com
-              </a>{" "}
-              from your workspace email address with your invoice or payment transaction ID
-              and a brief note explaining the request. We review all billing requests within
-              24 business hours.
-            </p>
-          </section>
-
-          <nav
-            aria-label="Legal navigation"
-            className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]"
-          >
+        <section id="how-to-request" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            6. How to Request a Refund
+          </h2>
+          <p className="mt-2.5">
+            Email{" "}
+            <a
+              href={`mailto:${biz.supportEmail}`}
+              className="font-medium text-[#1D4ED8] hover:underline"
+            >
+              {biz.supportEmail}
+            </a>{" "}
+            from your workspace email address with:
+          </p>
+          <ul className="mt-2.5 list-disc space-y-1 pl-5">
+            <li>Your invoice number or Razorpay / Dodo Payments transaction ID</li>
+            <li>The plan name and charge date</li>
+            <li>A brief note on why you are requesting a refund</li>
+          </ul>
+          <p className="mt-3 text-sm">
+            We acknowledge billing inquiries within{" "}
+            <strong className="font-semibold text-[#0B0D12]">{biz.responseSla}</strong>{" "}
+            ({biz.supportHours}). Need help first? Visit our{" "}
             <Link href="/contact" className="font-medium text-[#1D4ED8] hover:underline">
-              Contact support
+              Contact page
             </Link>
-            <Link href="/terms" className="hover:text-[#0B0D12]">
-              Terms of Service
-            </Link>
-            <Link href="/privacy" className="hover:text-[#0B0D12]">
-              Privacy Policy
-            </Link>
-            <Link href="/data-deletion" className="hover:text-[#0B0D12]">
-              Data Deletion
-            </Link>
-          </nav>
-        </div>
-      </main>
-    </div>
+            .
+          </p>
+        </section>
+      </LegalPageShell>
+    </>
   );
 }

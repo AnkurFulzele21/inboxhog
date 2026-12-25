@@ -1,8 +1,12 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
+import { decryptSecret } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
+import { unsubscribeInstagramAccountWebhooks } from "@/lib/meta";
+import { logWarn } from "@/lib/logger";
 
 const MAX_BODY_BYTES = 4_096;
 
@@ -103,6 +107,49 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const admin = createSupabaseAdminClient();
+  const existingRes = await admin
+    .from("social_accounts")
+    .select("id, handle, external_account_id, access_token_enc")
+    .eq("id", parsed.data.accountId)
+    .eq("workspace_id", context.workspaceId)
+    .maybeSingle();
+
+  if (existingRes.error || !existingRes.data) {
+    if (expectsJson) {
+      return NextResponse.json({ error: "Account not found." }, { status: 404 });
+    }
+    return NextResponse.redirect(
+      new URL("/dashboard/settings?meta_error=invalid_account", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  let webhooksUnsubscribed = false;
+  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+  if (
+    existingRes.data.access_token_enc &&
+    /^[0-9a-f]{64}$/i.test(encryptionKey)
+  ) {
+    try {
+      const accessToken = decryptSecret(
+        existingRes.data.access_token_enc,
+        encryptionKey
+      );
+      await unsubscribeInstagramAccountWebhooks({
+        igAccountId: existingRes.data.external_account_id,
+        accessToken,
+      });
+      webhooksUnsubscribed = true;
+    } catch (err) {
+      logWarn("meta.webhook_unsubscribe_failed", {
+        workspaceId: context.workspaceId,
+        accountId: existingRes.data.id,
+        err,
+      });
+    }
+  }
+
   const supabase = await createSupabaseServerClient();
   const { data: deleted, error } = await supabase
     .from("social_accounts")
@@ -128,7 +175,11 @@ export async function POST(request: NextRequest) {
     action: "social_account.disconnected",
     resource_type: "social_account",
     resource_id: deleted.id,
-    metadata: { channel: "instagram", handle: deleted.handle },
+    metadata: {
+      channel: "instagram",
+      handle: deleted.handle,
+      webhooks_unsubscribed: webhooksUnsubscribed,
+    },
   });
 
   if (expectsJson) {

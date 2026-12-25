@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { LegalPageShell } from "@/components/legal/LegalPageShell";
+import { getBusinessIdentity } from "@/lib/legal-entity";
 import { buildContactGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Support, billing, compliance, privacy, and Grievance Officer contact details for InboxHog Cloud, operated by Buildkar Media.",
-  alternates: {
-    canonical: "/contact",
-  },
+    "Verified support, billing, privacy, Grievance Officer, registered address, phone, and MSME Udyam registration details for InboxHog Cloud (Buildkar Media).",
+  alternates: { canonical: "/contact" },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -17,147 +16,184 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Contact Us — InboxHog",
     description:
-      "Support, billing, refund, Meta setup, and Grievance Officer details for InboxHog Cloud.",
-    images: [
-      {
-        url: "/brand/inboxhog-og.png",
-        width: 1200,
-        height: 630,
-        alt: "Contact InboxHog Support",
-      },
-    ],
+      "Reach Buildkar Media (UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) for support, billing, privacy, or security inquiries.",
+    images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "Contact InboxHog Support" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Contact Us — InboxHog",
-    description:
-      "Reach Buildkar Media for InboxHog Cloud support, billing, privacy, or security inquiries.",
+    description: "Verified support, billing, and Grievance Officer details for Buildkar Media / InboxHog.",
     images: ["/brand/inboxhog-og.png"],
   },
 };
 
+const TOC = [
+  { id: "channels", label: "Support channels" },
+  { id: "business-details", label: "Registered business details" },
+  { id: "grievance", label: "Grievance Officer" },
+  { id: "security-abuse", label: "Security & abuse reports" },
+] as const;
+
 export default function ContactPage() {
+  const biz = getBusinessIdentity();
+
   return (
-    <div className="min-h-screen bg-white text-[#0B0D12]">
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildContactGraph()) }}
       />
-      <header className="border-b border-[#E4E7EC] px-5 py-5 md:px-10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <Link href="/">
-            <InboxHogLogo size={26} />
-          </Link>
-          <Link href="/" className="text-sm font-medium text-[#475569] hover:text-[#0B0D12]">
-            Back to home
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="text-sm font-medium text-[#1D4ED8]">Support &amp; Billing</p>
-        <h1 className="font-editorial-serif mt-2 text-[clamp(2.5rem,5vw,3.5rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
-          Contact <span className="italic text-[#1D4ED8]">InboxHog</span>
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-[#475569]">
-          Questions about InboxHog Cloud subscriptions, refunds, Meta Instagram setup,
-          privacy requests, or security? Reach our team directly using the details below.
-        </p>
-
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              Email Support
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-              General support, billing, cancellations, refund requests, and privacy or
-              data-deletion inquiries:
-            </p>
-            <a
-              href="mailto:support@inboxhog.com"
-              className="mt-4 inline-block text-sm font-semibold text-[#1D4ED8] hover:underline"
-            >
-              support@inboxhog.com
-            </a>
-          </div>
-
-          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              Hours &amp; Response Time
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-              Monday – Saturday, 10:00 – 19:00 IST (UTC+05:30).
-            </p>
-            <p className="mt-4 text-sm font-medium text-[#0B0D12]">
-              Target response: within 24 business hours
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6 rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-6 text-sm leading-[1.7] text-[#475569]">
+      <LegalPageShell
+        eyebrow="Support, Billing & Legal"
+        title="Contact"
+        italicTitle="InboxHog"
+        summary={`Questions about InboxHog Cloud subscriptions, refunds, Meta Login setup, privacy requests, or security? Reach ${biz.legalName} directly using the verified business details below.`}
+        toc={TOC}
+        activePath="/contact"
+      >
+        <section id="channels" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            Business &amp; Grievance Officer Information
+            Support Channels
           </h2>
-          <dl className="mt-4 space-y-2">
-            <div>
-              <dt className="inline font-medium text-[#0B0D12]">Product: </dt>
-              <dd className="inline">InboxHog (https://inboxhog.com)</dd>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <h3 className="font-display text-base font-semibold text-[#0B0D12]">
+                Email Support &amp; Billing
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                General support, technical setup, cancellations, refund requests, and
+                data-deletion inquiries:
+              </p>
+              <a
+                href={`mailto:${biz.supportEmail}`}
+                className="mt-4 inline-block text-sm font-semibold text-[#1D4ED8] hover:underline"
+              >
+                {biz.supportEmail}
+              </a>
             </div>
-            <div>
-              <dt className="inline font-medium text-[#0B0D12]">Legal Entity / Operator: </dt>
-              <dd className="inline">Buildkar Media (Proprietor: Ankur Fulzele)</dd>
+
+            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <h3 className="font-display text-base font-semibold text-[#0B0D12]">
+                Telephone &amp; Hours
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                {biz.supportHours}. Target response:{" "}
+                <strong className="font-semibold text-[#0B0D12]">{biz.responseSla}</strong>.
+              </p>
+              <a
+                href={biz.supportPhoneHref}
+                className="mt-4 inline-block text-sm font-semibold text-[#0B0D12] hover:text-[#1D4ED8] hover:underline"
+              >
+                {biz.supportPhone}
+              </a>
             </div>
-            <div>
-              <dt className="inline font-medium text-[#0B0D12]">Grievance Officer: </dt>
-              <dd className="inline">
-                Ankur Fulzele ·{" "}
-                <a
-                  href="mailto:support@inboxhog.com"
-                  className="font-medium text-[#1D4ED8] hover:underline"
-                >
-                  support@inboxhog.com
+          </div>
+        </section>
+
+        <section
+          id="business-details"
+          className="scroll-mt-24 rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-6"
+        >
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            Registered Business Details
+          </h2>
+          <dl className="mt-4 space-y-2.5 text-sm">
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Product &amp; Website</dt>
+              <dd>{biz.productName} ({biz.siteUrl})</dd>
+            </div>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Legal Entity Name</dt>
+              <dd>{biz.legalName}</dd>
+            </div>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Entity Type</dt>
+              <dd>{biz.entityType}</dd>
+            </div>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Proprietor</dt>
+              <dd>{biz.proprietor}</dd>
+            </div>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">MSME Udyam Registration</dt>
+              <dd className="font-mono text-xs font-medium text-[#0B0D12]">{biz.udyamId}</dd>
+            </div>
+            {biz.gstin ? (
+              <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+                <dt className="font-medium text-[#0B0D12]">GSTIN</dt>
+                <dd className="font-mono text-xs font-medium text-[#0B0D12]">{biz.gstin}</dd>
+              </div>
+            ) : null}
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">NIC Activity</dt>
+              <dd>{biz.nicActivity}</dd>
+            </div>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Official Registered Address</dt>
+              <dd>{biz.registeredAddress}</dd>
+            </div>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Registered Telephone</dt>
+              <dd>
+                <a href={biz.supportPhoneHref} className="hover:text-[#1D4ED8] hover:underline">
+                  {biz.supportPhone}
                 </a>
               </dd>
             </div>
-            <div>
-              <dt className="inline font-medium text-[#0B0D12]">Registered Country: </dt>
-              <dd className="inline">India</dd>
-            </div>
-            <div>
-              <dt className="inline font-medium text-[#0B0D12]">Open-source license: </dt>
-              <dd className="inline">GNU AGPL-3.0-only</dd>
+            <div className="grid gap-1 sm:grid-cols-[210px_1fr]">
+              <dt className="font-medium text-[#0B0D12]">Open-Source License</dt>
+              <dd>{biz.license}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-xs text-[#525866]">
-            Registered street address and support telephone details are provided on
-            customer invoices and payment gateway verification records.
-          </p>
-        </div>
+        </section>
 
-        <nav
-          aria-label="Legal and support links"
-          className="mt-10 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]"
-        >
-          <Link href="/help" className="hover:text-[#0B0D12]">
-            Help Center
-          </Link>
-          <Link href="/docs" className="hover:text-[#0B0D12]">
-            API &amp; MCP Docs
-          </Link>
-          <Link href="/refund" className="font-medium text-[#1D4ED8] hover:underline">
-            Refund Policy
-          </Link>
-          <Link href="/privacy" className="hover:text-[#0B0D12]">
-            Privacy Policy
-          </Link>
-          <Link href="/terms" className="hover:text-[#0B0D12]">
-            Terms of Service
-          </Link>
-          <Link href="/data-deletion" className="hover:text-[#0B0D12]">
-            Data Deletion
-          </Link>
-        </nav>
-      </main>
-    </div>
+        <section id="grievance" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            Grievance Officer (India IT Rules &amp; DPDP Act 2023)
+          </h2>
+          <p className="mt-2.5">
+            In accordance with the Information Technology (Intermediary Guidelines and
+            Digital Media Ethics Code) Rules and the Digital Personal Data Protection Act,
+            2023, privacy complaints, consent withdrawals, and statutory grievances may be
+            addressed to:
+          </p>
+          <p className="mt-3 text-sm text-[#0B0D12]">
+            <strong>{biz.grievanceOfficer}</strong> — Grievance Officer, {biz.legalName} ·{" "}
+            {biz.registeredAddress} ·{" "}
+            <a href={`mailto:${biz.supportEmail}`} className="font-medium text-[#1D4ED8] hover:underline">
+              {biz.supportEmail}
+            </a>{" "}
+            ·{" "}
+            <a href={biz.supportPhoneHref} className="font-medium hover:text-[#1D4ED8]">
+              {biz.supportPhone}
+            </a>
+            .
+          </p>
+        </section>
+
+        <section id="security-abuse" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            Security Disclosures &amp; Abuse Reporting
+          </h2>
+          <p className="mt-2.5">
+            To report a security vulnerability or suspected spam/abuse sent through an
+            InboxHog Cloud workspace, email{" "}
+            <a href={`mailto:${biz.supportEmail}`} className="font-medium text-[#1D4ED8] hover:underline">
+              {biz.supportEmail}
+            </a>{" "}
+            with the subject <strong>&ldquo;Security Report&rdquo;</strong> or{" "}
+            <strong>&ldquo;Abuse Report&rdquo;</strong>. See our{" "}
+            <Link href="/security" className="font-medium text-[#1D4ED8] hover:underline">
+              Security Overview
+            </Link>{" "}
+            and{" "}
+            <Link href="/acceptable-use" className="font-medium text-[#1D4ED8] hover:underline">
+              Acceptable Use Policy
+            </Link>
+            .
+          </p>
+        </section>
+      </LegalPageShell>
+    </>
   );
 }

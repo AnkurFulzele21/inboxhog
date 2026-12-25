@@ -48,7 +48,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         category: "Start",
         title: "Connect Instagram in 1 click",
         summary:
-          "Link any Instagram Creator or Business account using official Meta OAuth — once linked, Web, CLI, MCP, and n8n all share it.",
+          "Link any Instagram Creator or Business account using Meta OAuth — once linked, Web, CLI, MCP, and n8n all share it.",
         readTime: "2 min",
         steps: [
           "Switch your Instagram profile to a free Professional account (Creator or Business) inside the Instagram app.",
@@ -142,7 +142,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         category: "Inbox & Leads",
         title: "24h DM & 7d comment windows",
         summary:
-          "Official Instagram messaging rules: 1 private reply per comment within 7 days, and free-form DMs within 24 hours of the last message.",
+          "Instagram messaging rules: 1 private reply per comment within 7 days, and free-form DMs within 24 hours of the last message.",
         readTime: "3 min",
         body: [
           "Every thread shows a live countdown timer inside the Inbox header and right inspector panel.",
@@ -249,7 +249,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         category: "Account & Billing",
         title: "Data privacy & Meta compliance",
         summary:
-          "AES-256-GCM encryption at rest, strict Postgres RLS, formula-safe exports, and official Meta Data Deletion callbacks.",
+          "AES-256-GCM encryption at rest, strict Postgres RLS, formula-safe exports, and automated Meta Data Deletion callbacks.",
         readTime: "2 min",
         body: [
           "Every tenant table enforces Postgres Row Level Security. Tokens, BYO AI keys, webhook secrets, and proxy keys are encrypted with AES-256-GCM.",

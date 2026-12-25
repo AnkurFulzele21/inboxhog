@@ -126,7 +126,7 @@ export function SafetyAndOutcomeBento() {
                 Account-safe pacing by design
               </h3>
               <p className="mt-2.5 text-[0.98rem] leading-[1.6] text-[#525866]">
-                Built exclusively on the official Instagram Platform API — never browser scraping or password sharing.
+                Built exclusively on the Instagram Platform API — never browser scraping or password sharing.
               </p>
             </div>
 

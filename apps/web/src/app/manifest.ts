@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "InboxHog",
     short_name: "InboxHog",
     description:
-      "Open-source, agent-first Instagram Reel scheduler and AI DM closer built on the official Meta Instagram Graph API.",
+      "The agentic social media scheduling & inbound platform built on the Instagram Platform API.",
     start_url: "/",
     display: "standalone",
     background_color: "#FFFFFF",

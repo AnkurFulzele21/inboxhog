@@ -368,20 +368,56 @@ export async function refreshLongLivedToken(
 }
 
 /**
+ * Best-effort lookup of the Meta Unified Login app-scoped Facebook User ID
+ * (`GET /v27.0/me?fields=id`). Meta passes this ID in `signed_request.user_id`
+ * during automated data-deletion callbacks. Never throws.
+ */
+export async function fetchMetaAppScopedUserId(
+  accessToken: string
+): Promise<string | null> {
+  if (!isUnifiedLoginMode()) return null;
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${UNIFIED_GRAPH_VERSION}/me?fields=id`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!res.ok) {
+      await res.body?.cancel();
+      return null;
+    }
+    const text = await res.text();
+    const json = parseMetaJson<{ id?: string }>(text, res.status);
+    const cleaned = String(json.id ?? "").trim();
+    return cleaned || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetches the connected Instagram Professional profile using Authorization Bearer header.
  */
 export async function fetchInstagramProfile(accessToken: string): Promise<{
   externalAccountId: string;
+  appScopedUserId: string | null;
   handle: string;
   avatarUrl: string | null;
 }> {
   if (isUnifiedLoginMode()) {
     const base = `https://graph.facebook.com/${UNIFIED_GRAPH_VERSION}/me/assigned_instagram_accounts`;
-    let res = await fetch(`${base}?fields=id,username,profile_picture_url`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(15_000),
-    });
+    const [appScopedUserId, primaryRes] = await Promise.all([
+      fetchMetaAppScopedUserId(accessToken),
+      fetch(`${base}?fields=id,username,profile_picture_url`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      }),
+    ]);
+    let res = primaryRes;
     if (!res.ok) {
       await res.body?.cancel();
       res = await fetch(`${base}?fields=id,username`, {
@@ -412,6 +448,7 @@ export async function fetchInstagramProfile(accessToken: string): Promise<{
 
     return {
       externalAccountId,
+      appScopedUserId,
       handle: (account?.username || externalAccountId).replace(/^@+/, ""),
       avatarUrl: account?.profile_picture_url || null,
     };
@@ -443,6 +480,7 @@ export async function fetchInstagramProfile(accessToken: string): Promise<{
 
   return {
     externalAccountId,
+    appScopedUserId: String(json.id || json.user_id || "").trim() || null,
     handle: (json.username || externalAccountId).replace(/^@+/, ""),
     avatarUrl: json.profile_picture_url || null,
   };
@@ -459,6 +497,27 @@ export async function subscribeInstagramAccountWebhooks(params: {
     `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/subscribed_apps?subscribed_fields=messages,comments`,
     {
       method: "POST",
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw buildMetaApiError(res.status, text, res.headers);
+  }
+}
+
+/**
+ * Unsubscribes a disconnected Instagram Professional account from app webhooks.
+ */
+export async function unsubscribeInstagramAccountWebhooks(params: {
+  igAccountId: string;
+  accessToken: string;
+}): Promise<void> {
+  const res = await fetch(
+    `${getGraphApiBase()}/${encodeURIComponent(params.igAccountId)}/subscribed_apps`,
+    {
+      method: "DELETE",
       headers: { Authorization: `Bearer ${params.accessToken}` },
       signal: AbortSignal.timeout(10_000),
     }

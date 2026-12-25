@@ -34,6 +34,7 @@ export default async function AiHubPage() {
   let skills: AiSkillsConfig = {
     aiRepliesEnabled: true,
     aiCommentsEnabled: false,
+    discloseAiAssistant: false,
     goals: DEFAULT_GOALS,
   };
   let migrationRequired = false;
@@ -49,7 +50,7 @@ export default async function AiHubPage() {
         .limit(50),
       supabase
         .from("ai_skills_config")
-        .select("ai_replies_enabled, ai_comments_enabled, goals")
+        .select("ai_replies_enabled, ai_comments_enabled, disclose_ai_assistant, goals")
         .eq("workspace_id", context.workspaceId)
         .maybeSingle(),
     ]);
@@ -65,10 +66,31 @@ export default async function AiHubPage() {
     if (!srcRes.error && srcRes.data) {
       sources = srcRes.data as KnowledgeSourceRow[];
     }
-    if (!skillRes.error && skillRes.data) {
+    if (
+      skillRes.error &&
+      (skillRes.error.code === "42703" || skillRes.error.code === "PGRST204")
+    ) {
+      const baseSkillRes = await supabase
+        .from("ai_skills_config")
+        .select("ai_replies_enabled, ai_comments_enabled, goals")
+        .eq("workspace_id", context.workspaceId)
+        .maybeSingle();
+      if (!baseSkillRes.error && baseSkillRes.data) {
+        skills = {
+          aiRepliesEnabled: baseSkillRes.data.ai_replies_enabled ?? true,
+          aiCommentsEnabled: baseSkillRes.data.ai_comments_enabled ?? false,
+          discloseAiAssistant: false,
+          goals:
+            Array.isArray(baseSkillRes.data.goals) && baseSkillRes.data.goals.length > 0
+              ? (baseSkillRes.data.goals as AiGoalItem[])
+              : DEFAULT_GOALS,
+        };
+      }
+    } else if (!skillRes.error && skillRes.data) {
       skills = {
         aiRepliesEnabled: skillRes.data.ai_replies_enabled ?? true,
         aiCommentsEnabled: skillRes.data.ai_comments_enabled ?? false,
+        discloseAiAssistant: skillRes.data.disclose_ai_assistant ?? false,
         goals:
           Array.isArray(skillRes.data.goals) && skillRes.data.goals.length > 0
             ? (skillRes.data.goals as AiGoalItem[])

@@ -381,7 +381,7 @@ export function PricingCalculatorClient() {
               &ldquo;Schedule your Reel, attach one 3-field Automation, and own your entire lead list — without paying a contact tax when you go viral.&rdquo;
             </p>
             <p className="mt-1.5 text-xs text-[#667085]">
-              InboxHog · Official Meta Instagram API · GNU AGPL-3.0
+              InboxHog · Instagram Platform API · GNU AGPL-3.0
             </p>
           </div>
         </section>

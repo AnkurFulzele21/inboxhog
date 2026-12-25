@@ -1,8 +1,12 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { decryptSecret } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
-import { getMetaSigningSecrets } from "@/lib/meta";
+import {
+  getMetaSigningSecrets,
+  unsubscribeInstagramAccountWebhooks,
+} from "@/lib/meta";
 
 const MAX_BODY_BYTES = 16_384;
 const MAX_SIGNED_REQUEST_LEN = 4_096;
@@ -119,26 +123,77 @@ export async function POST(request: NextRequest) {
     let deletedAccounts = 0;
 
     if (metaUserId) {
-      const matchesRes = await admin
+      type DeletionMatchRow = {
+        id: string;
+        workspace_id: string;
+        external_account_id: string;
+        access_token_enc: string | null;
+      };
+
+      const byExternalRes = await admin
         .from("social_accounts")
-        .select("id, workspace_id")
+        .select("id, workspace_id, external_account_id, access_token_enc")
         .eq("channel", "instagram")
         .eq("external_account_id", metaUserId);
 
-      if (matchesRes.error) {
+      if (byExternalRes.error) {
         return NextResponse.json(
           { error: "Unable to query accounts for deletion." },
           { status: 500 }
         );
       }
 
-      const matches = matchesRes.data ?? [];
+      const byAppScopedRes = await admin
+        .from("social_accounts")
+        .select("id, workspace_id, external_account_id, access_token_enc")
+        .eq("channel", "instagram")
+        .eq("meta_app_scoped_user_id", metaUserId);
+
+      if (
+        byAppScopedRes.error &&
+        byAppScopedRes.error.code !== "42703" &&
+        byAppScopedRes.error.code !== "PGRST204"
+      ) {
+        return NextResponse.json(
+          { error: "Unable to query accounts for deletion." },
+          { status: 500 }
+        );
+      }
+
+      const matchMap = new Map<string, DeletionMatchRow>();
+      for (const row of (byExternalRes.data ?? []) as DeletionMatchRow[]) {
+        matchMap.set(row.id, row);
+      }
+      if (!byAppScopedRes.error && byAppScopedRes.data) {
+        for (const row of byAppScopedRes.data as DeletionMatchRow[]) {
+          matchMap.set(row.id, row);
+        }
+      }
+
+      const matches = Array.from(matchMap.values());
       if (matches.length > 0) {
+        const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+        const canDecrypt = /^[0-9a-f]{64}$/i.test(encryptionKey);
+        if (canDecrypt) {
+          for (const row of matches) {
+            if (!row.access_token_enc) continue;
+            try {
+              const accessToken = decryptSecret(row.access_token_enc, encryptionKey);
+              await unsubscribeInstagramAccountWebhooks({
+                igAccountId: row.external_account_id,
+                accessToken,
+              });
+            } catch {
+              // Meta frequently revokes tokens before calling data deletion; ignore.
+            }
+          }
+        }
+
+        const matchedIds = matches.map((m) => m.id);
         const delRes = await admin
           .from("social_accounts")
           .delete()
-          .eq("channel", "instagram")
-          .eq("external_account_id", metaUserId);
+          .in("id", matchedIds);
 
         if (delRes.error) {
           return NextResponse.json(

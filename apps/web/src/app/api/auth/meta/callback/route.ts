@@ -120,25 +120,47 @@ export async function GET(request: NextRequest) {
       return redirectWithError("save_failed");
     }
 
+    const isMissingColumnError = (err: { code?: string; message?: string } | null) =>
+      Boolean(
+        err &&
+          (err.code === "42703" ||
+            err.code === "PGRST204" ||
+            (err.message ?? "").toLowerCase().includes("meta_app_scoped_user_id"))
+      );
+
     let accountId: string;
     if (existing.data) {
       if (existing.data.workspace_id !== context.workspaceId) {
         return redirectWithError("account_linked_elsewhere");
       }
 
-      const updated = await admin
+      const baseUpdate = {
+        handle: profile.handle,
+        avatar_url: profile.avatarUrl,
+        access_token_enc: accessTokenEnc,
+        token_expires_at: tokenExpiresAt,
+        is_active: true,
+      };
+      let updated = await admin
         .from("social_accounts")
         .update({
-          handle: profile.handle,
-          avatar_url: profile.avatarUrl,
-          access_token_enc: accessTokenEnc,
-          token_expires_at: tokenExpiresAt,
-          is_active: true,
+          ...baseUpdate,
+          meta_app_scoped_user_id: profile.appScopedUserId,
         })
         .eq("id", existing.data.id)
         .eq("workspace_id", context.workspaceId)
         .select("id")
         .single();
+
+      if (isMissingColumnError(updated.error)) {
+        updated = await admin
+          .from("social_accounts")
+          .update(baseUpdate)
+          .eq("id", existing.data.id)
+          .eq("workspace_id", context.workspaceId)
+          .select("id")
+          .single();
+      }
 
       if (updated.error || !updated.data) {
         return redirectWithError("save_failed");
@@ -151,20 +173,32 @@ export async function GET(request: NextRequest) {
         .eq("id", accountId)
         .eq("workspace_id", context.workspaceId);
     } else {
-      const inserted = await admin
+      const baseInsert = {
+        workspace_id: context.workspaceId,
+        channel: "instagram",
+        external_account_id: profile.externalAccountId,
+        handle: profile.handle,
+        avatar_url: profile.avatarUrl,
+        access_token_enc: accessTokenEnc,
+        token_expires_at: tokenExpiresAt,
+        is_active: true,
+      };
+      let inserted = await admin
         .from("social_accounts")
         .insert({
-          workspace_id: context.workspaceId,
-          channel: "instagram",
-          external_account_id: profile.externalAccountId,
-          handle: profile.handle,
-          avatar_url: profile.avatarUrl,
-          access_token_enc: accessTokenEnc,
-          token_expires_at: tokenExpiresAt,
-          is_active: true,
+          ...baseInsert,
+          meta_app_scoped_user_id: profile.appScopedUserId,
         })
         .select("id")
         .single();
+
+      if (isMissingColumnError(inserted.error)) {
+        inserted = await admin
+          .from("social_accounts")
+          .insert(baseInsert)
+          .select("id")
+          .single();
+      }
 
       if (inserted.error) {
         if (inserted.error.code === "23505") {

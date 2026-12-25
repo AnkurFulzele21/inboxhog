@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     "Comment to DM",
     "AI DM closer",
     "self-hosted Instagram automation",
-    "Meta Graph API automation",
+    "Instagram Platform API automation",
   ],
   applicationName: "InboxHog",
   authors: [{ name: "Buildkar Media", url: "https://inboxhog.com" }],

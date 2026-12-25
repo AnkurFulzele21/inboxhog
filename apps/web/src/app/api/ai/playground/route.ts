@@ -95,16 +95,24 @@ export async function POST(request: NextRequest) {
   const approvedParsed = z.array(ApprovedLinkSchema).safeParse(rawApproved);
   const approvedLinks = approvedParsed.success ? approvedParsed.data : [];
 
-  // Optional BYO key lookup scoped strictly to this workspace (fail closed on DB error).
+  // Optional BYO key & disclosure toggle lookup scoped strictly to this workspace.
   let byoProvider: string | null = null;
   let byoKeyEnc: string | null = null;
+  let discloseAiAssistant = false;
   const admin = createSupabaseAdminClient();
   try {
-    const wsRes = await admin
-      .from("workspaces")
-      .select("byo_llm_provider, byo_llm_key_enc")
-      .eq("id", context.workspaceId)
-      .maybeSingle();
+    const [wsRes, skillsRes] = await Promise.all([
+      admin
+        .from("workspaces")
+        .select("byo_llm_provider, byo_llm_key_enc")
+        .eq("id", context.workspaceId)
+        .maybeSingle(),
+      admin
+        .from("ai_skills_config")
+        .select("disclose_ai_assistant")
+        .eq("workspace_id", context.workspaceId)
+        .maybeSingle(),
+    ]);
     if (wsRes.error) {
       return NextResponse.json(
         { error: "Could not verify workspace AI settings. Please retry." },
@@ -113,6 +121,9 @@ export async function POST(request: NextRequest) {
     }
     byoProvider = wsRes.data?.byo_llm_provider ?? null;
     byoKeyEnc = wsRes.data?.byo_llm_key_enc ?? null;
+    if (!skillsRes.error && skillsRes.data?.disclose_ai_assistant === true) {
+      discloseAiAssistant = true;
+    }
   } catch {
     return NextResponse.json(
       { error: "Could not verify workspace AI settings. Please retry." },
@@ -195,6 +206,7 @@ export async function POST(request: NextRequest) {
     safetyMode: "draft_approve",
     aiPaused: false,
     lastInboundAt: new Date().toISOString(),
+    discloseAiAssistant,
     byoProvider,
     byoKeyEnc,
   });

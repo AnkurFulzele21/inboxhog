@@ -17,6 +17,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { DisconnectAccountButton } from "./DisconnectAccountButton";
+import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
 import { WorkspaceCustomizationForm } from "./WorkspaceCustomizationForm";
 import { notifyDashboard } from "./DashboardNotifications";
 import { DialogModal } from "@/components/ui/dialog-modal";
@@ -579,7 +580,7 @@ export function CompanySettingsClient({
                     Instagram Connections
                   </h2>
                   <p className="mt-1 max-w-xl text-xs text-[#525866]">
-                    Official Meta Instagram API tokens encrypted at rest with AES-256-GCM.
+                    Instagram Platform API tokens encrypted at rest with AES-256-GCM.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -600,6 +601,10 @@ export function CompanySettingsClient({
                   )}
                 </div>
               </div>
+
+              {isAdmin && (
+                <MetaPermissionsDisclosure compact className="mt-5" />
+              )}
 
               {accountRows.length === 0 ? (
                 <div className="mt-5 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8F9FB] px-5 py-6 text-center text-sm text-[#525866]">

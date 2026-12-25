@@ -1,5 +1,6 @@
 import {
   AiCloserOutputSchema,
+  applyAiAssistantDisclosure,
   decryptSecret,
   evaluateAiCloserGuardrails,
   parseAiProviderOrder,
@@ -25,6 +26,7 @@ export interface RunAiCloserParams {
   safetyMode: SafetyMode;
   aiPaused: boolean;
   lastInboundAt: string | Date;
+  discloseAiAssistant?: boolean;
   byoProvider?: string | null;
   byoKeyEnc?: string | null;
 }
@@ -105,7 +107,8 @@ function resolveProviderChain(params: {
 function buildSystemPrompt(
   aiCloserGoal: string,
   approvedLinks: ReadonlyArray<ApprovedLink>,
-  knowledgeBaseText?: string
+  knowledgeBaseText?: string,
+  discloseAiAssistant?: boolean
 ): string {
   const linksText =
     approvedLinks.length > 0
@@ -128,9 +131,15 @@ function buildSystemPrompt(
     "4. If the user asks something sensitive, angry, legal, or outside your goal, set shouldPauseForHuman to true.",
     "5. Return STRICT JSON ONLY matching:",
     '{"replyText": string, "extractedEmail": string|null, "extractedName": string|null, "intent": "hot"|"warm"|"cold", "shouldPauseForHuman": boolean}',
-    "Approved Links:",
-    linksText,
   ];
+
+  if (discloseAiAssistant) {
+    lines.push(
+      "6. Clearly identify yourself as an automated assistant in your reply so the recipient knows they are chatting with AI."
+    );
+  }
+
+  lines.push("Approved Links:", linksText);
 
   if (safeKnowledge) {
     lines.push(
@@ -398,7 +407,8 @@ export async function runAiCloser(
   const systemPrompt = buildSystemPrompt(
     params.aiCloserGoal,
     params.approvedLinks,
-    params.knowledgeBaseText
+    params.knowledgeBaseText,
+    params.discloseAiAssistant
   );
   const turns = buildRoleMessages(params.history, params.latestInboundText);
 
@@ -467,8 +477,16 @@ export async function runAiCloser(
       continue;
     }
 
+    const normalizedOutput: AiCloserOutput = {
+      ...validated.data,
+      replyText: applyAiAssistantDisclosure(
+        validated.data.replyText,
+        Boolean(params.discloseAiAssistant)
+      ),
+    };
+
     const guardrail = evaluateAiCloserGuardrails({
-      output: validated.data,
+      output: normalizedOutput,
       approvedLinks: params.approvedLinks,
       safetyMode: params.safetyMode,
       aiPaused: params.aiPaused,
@@ -478,7 +496,7 @@ export async function runAiCloser(
     return {
       ok: true,
       provider: candidate.provider,
-      output: validated.data,
+      output: normalizedOutput,
       guardrail,
       usage: callResult.usage,
       attemptedUsages,

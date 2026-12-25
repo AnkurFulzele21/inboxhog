@@ -906,7 +906,7 @@ export function ScrollInsetHero() {
                                 <p className="flex items-center gap-1.5 text-xs font-semibold">
                                   <Lightning className="h-4 w-4" weight="fill" />
                                   {draftApproved
-                                    ? "Delivered via Meta Graph API · Lead synced"
+                                    ? "Delivered via Instagram Platform API · Lead synced"
                                     : "Pending AI Closer Draft"}
                                 </p>
                                 <span

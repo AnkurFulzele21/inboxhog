@@ -21,6 +21,7 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { MetaPermissionsDisclosure } from "@/components/dashboard/MetaPermissionsDisclosure";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
 
@@ -210,7 +211,7 @@ export function OAuthAuthorizeExperience({
     ? [
         {
           icon: ShieldCheck,
-          title: "Official Meta login",
+          title: "Meta OAuth sign-in",
           detail: "We never see or store your Instagram password.",
         },
         {
@@ -280,6 +281,8 @@ export function OAuthAuthorizeExperience({
               {metaError ? (
                 <StatusNotice tone="error" message={metaError} />
               ) : null}
+
+              <MetaPermissionsDisclosure compact />
 
               <div className="flex flex-col gap-3.5">
                 <a
@@ -685,7 +688,7 @@ export function OAuthAuthorizeExperience({
           </h2>
           <p className="mt-3.5 text-[15px] leading-relaxed text-[#475467]">
             {needsInstagramStep
-              ? "Official Meta sign-in links your profile cleanly so both your dashboard and AI agents stay in sync."
+              ? "Secure Meta Login links your profile cleanly so both your dashboard and AI agents stay in sync."
               : "Every Reel schedule, comment automation, and DM draft works right from your connected client."}
           </p>
         </div>

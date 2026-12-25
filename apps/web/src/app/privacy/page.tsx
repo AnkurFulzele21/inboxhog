@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { LegalPageShell } from "@/components/legal/LegalPageShell";
+import { SUB_PROCESSORS, getBusinessIdentity } from "@/lib/legal-entity";
+import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How InboxHog (Buildkar Media) collects, encrypts, processes, retains, and deletes Instagram and workspace data under GDPR, CCPA/CPRA, and India's DPDP Act 2023.",
-  alternates: {
-    canonical: "/privacy",
-  },
+    "How InboxHog (Buildkar Media, UDYAM-MH-10-0032909) collects, encrypts, processes, retains, and deletes Instagram Platform API and workspace data under GDPR, CCPA/CPRA, and India's DPDP Act 2023.",
+  alternates: { canonical: "/privacy" },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -16,337 +16,435 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Privacy Policy — InboxHog",
     description:
-      "GDPR, CCPA/CPRA, and India DPDP Act 2023 privacy disclosures, sub-processors, cookie policy, and retention schedules for InboxHog Cloud.",
-    images: [
-      {
-        url: "/brand/inboxhog-og.png",
-        width: 1200,
-        height: 630,
-        alt: "InboxHog Privacy Policy",
-      },
-    ],
+      "Meta & Instagram Platform data disclosures, GDPR, CCPA/CPRA, India DPDP Act 2023 rights, sub-processors, and retention schedules.",
+    images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "InboxHog Privacy Policy" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Privacy Policy — InboxHog",
-    description:
-      "How InboxHog protects encrypted Meta OAuth tokens, tenant data, and user privacy.",
+    description: "How InboxHog protects encrypted Meta OAuth tokens, tenant data, and user privacy.",
     images: ["/brand/inboxhog-og.png"],
   },
 };
 
-const SUB_PROCESSORS = [
-  {
-    name: "Meta Platforms, Inc.",
-    purpose: "Official Instagram Graph API for OAuth login, Reel publishing, comments, and DMs",
-    region: "United States / Global",
-  },
-  {
-    name: "Supabase, Inc.",
-    purpose: "Hosted PostgreSQL database with Row Level Security (RLS), authentication, and Realtime",
-    region: "United States / EU / Asia-Pacific",
-  },
-  {
-    name: "Upstash, Inc. (QStash)",
-    purpose: "Delayed message queue and retry scheduler for Reel publishing and anti-ban DM jitter",
-    region: "United States / EU / Global",
-  },
-  {
-    name: "Cloudflare, Inc.",
-    purpose: "R2 object storage for direct presigned Reel MP4 uploads and Turnstile bot verification",
-    region: "Global Edge Network",
-  },
-  {
-    name: "AI Model Providers (OpenAI, Anthropic, Google Gemini)",
-    purpose: "Optional DM drafting and lead qualification inside your workspace Playbooks (or BYO key)",
-    region: "United States / Global",
-  },
-  {
-    name: "Dodo Payments",
-    purpose: "Global Merchant of Record for subscription billing, tax calculation, and invoicing",
-    region: "Global",
-  },
-  {
-    name: "Razorpay Software Pvt. Ltd.",
-    purpose: "Payment processing for INR, UPI, and card subscriptions in India",
-    region: "India",
-  },
-  {
-    name: "Resend, Inc.",
-    purpose: "Transactional email delivery for authentication links, billing, and workspace alerts",
-    region: "United States / Global",
-  },
+const TOC = [
+  { id: "data-collected", label: "1. Data we collect" },
+  { id: "meta-platform-data", label: "2. Meta & Instagram Platform data" },
+  { id: "security", label: "3. Security & encryption" },
+  { id: "use-and-bases", label: "4. Purposes & lawful bases" },
+  { id: "automated-decisions", label: "5. Automated processing & AI" },
+  { id: "sub-processors", label: "6. Sub-processors" },
+  { id: "transfers", label: "7. International transfers" },
+  { id: "retention", label: "8. Retention & deletion" },
+  { id: "breach-children", label: "9. Breach notice & children" },
+  { id: "regional-rights", label: "10. GDPR, CCPA & DPDP rights" },
+  { id: "grievance", label: "11. Grievance Officer" },
 ] as const;
 
 export default function PrivacyPage() {
+  const biz = getBusinessIdentity();
+
   return (
-    <div className="min-h-screen bg-white text-[#0B0D12]">
-      <header className="border-b border-[#E4E7EC] px-5 py-5 md:px-10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <Link href="/">
-            <InboxHogLogo size={26} />
-          </Link>
-          <Link href="/" className="text-sm font-medium text-[#475569] hover:text-[#0B0D12]">
-            Back to home
-          </Link>
-        </div>
-      </header>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            buildLegalPageGraph({
+              name: "Privacy Policy",
+              description:
+                "Privacy Policy and Instagram Platform data disclosures for InboxHog Cloud operated by Buildkar Media.",
+              path: "/privacy",
+            })
+          ),
+        }}
+      />
+      <LegalPageShell
+        eyebrow="Privacy & Data Protection"
+        title="Privacy"
+        italicTitle="Policy"
+        effectiveDate={biz.effectiveDate}
+        summary={`This Privacy Policy explains how ${biz.legalName} (${biz.entityType}, Udyam ${biz.udyamId}), operating InboxHog Cloud (${biz.siteUrl}), collects, encrypts, processes, retains, and deletes personal data. Self-hosted deployments under ${biz.license} run directly on your own infrastructure under your own privacy policy.`}
+        toc={TOC}
+        activePath="/privacy"
+      >
+        <section id="data-collected" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            1. Data We Collect
+          </h2>
+          <p className="mt-2.5">
+            When you create a workspace, subscribe, or connect an Instagram Professional
+            account, we process only the information required to operate your configured
+            workflows:
+          </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Account &amp; workspace data:</strong>{" "}
+              email address, authentication IDs, optional profile name/avatar/job title,
+              workspace name, timezone, team role, and subscription plan status.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Instagram connection data:</strong>{" "}
+              Instagram Professional account ID, handle, profile picture URL, Meta Unified
+              Login app-scoped user ID (for automated data deletion matching), and OAuth
+              access tokens issued via Meta Login.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Automation, Reel &amp; inbox data:</strong>{" "}
+              Automation keywords, approved URL whitelists, scheduled Reel metadata and
+              captions, uploaded MP4 files during scheduling, incoming comment/DM webhook
+              events, AI draft replies, manual replies, and leads captured in your CRM.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Agent &amp; billing records:</strong>{" "}
+              OAuth 2.1 client records, SHA-256 hashed static API key digests (never
+              plaintext keys), HTTPS outbound webhook URLs, encrypted webhook signing
+              secrets, and invoice/payment references from Dodo Payments or Razorpay. We
+              never collect or store full payment card numbers or CVV codes.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Technical &amp; security logs:</strong>{" "}
+              IP address (for rate limiting and Cloudflare Turnstile bot checks), audit
+              log entries, and redacted error telemetry.
+            </li>
+          </ul>
+        </section>
 
-      <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="text-sm font-medium text-[#1D4ED8]">Effective December 25, 2026</p>
-        <h1 className="font-editorial-serif mt-2 text-[clamp(2.5rem,5vw,3.5rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
-          Privacy <span className="italic text-[#1D4ED8]">Policy</span>
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-[#475569]">
-          This Privacy Policy explains how Buildkar Media (Proprietor: Ankur Fulzele,
-          India), operating <strong className="font-semibold text-[#0B0D12]">InboxHog</strong>{" "}
-          (https://inboxhog.com), collects, encrypts, processes, retains, and deletes
-          personal data for InboxHog Cloud. Self-hosted deployments under GNU AGPL-3.0-only
-          are operated directly by you on your own infrastructure.
-        </p>
+        <section id="meta-platform-data" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            2. Meta &amp; Instagram Platform Data
+          </h2>
+          <p className="mt-2.5">
+            InboxHog integrates with Meta&apos;s Instagram Platform API using Meta Login
+            for Business. We request only the 4 scopes needed to run your scheduling and
+            inbound workflows:
+          </p>
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4E7EC]">
+            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]">
+                  <th className="px-4 py-3 font-semibold">Scope</th>
+                  <th className="px-4 py-3 font-semibold">Platform Data Accessed</th>
+                  <th className="px-4 py-3 font-semibold">Strict Purpose</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] bg-white">
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    instagram_basic
+                  </td>
+                  <td className="px-4 py-3">Account ID, handle, avatar, media list</td>
+                  <td className="px-4 py-3">Display connected profile and attach Automations to Reels</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    instagram_manage_comments
+                  </td>
+                  <td className="px-4 py-3">Incoming comments on connected media</td>
+                  <td className="px-4 py-3">Match trigger keywords and send configured public replies</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    instagram_manage_messages
+                  </td>
+                  <td className="px-4 py-3">Inbound/outbound DM webhooks within 24h</td>
+                  <td className="px-4 py-3">Deliver Comment-to-DM replies, Realtime Inbox, and STOP opt-out</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    instagram_content_publish
+                  </td>
+                  <td className="px-4 py-3">Media container &amp; publish status</td>
+                  <td className="px-4 py-3">Publish scheduled Reels explicitly queued by you</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ul className="mt-4 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Zero ad/profiling use:</strong>{" "}
+              We never sell Meta Platform Data, never use it for cross-app behavioral
+              advertising, creditworthiness, or surveillance, and never train shared
+              foundation AI models on your private Instagram messages.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Zero sharing beyond service delivery:</strong>{" "}
+              Platform Data is transferred only to authorized sub-processors strictly to
+              fulfill actions you configure, or to your own workspace webhook/agent when
+              explicitly authorized by you.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Immediate revocation:</strong>{" "}
+              Disconnect any account in <strong className="font-semibold text-[#0B0D12]">Dashboard → Accounts</strong>{" "}
+              or remove InboxHog inside Instagram Settings. On disconnect, we unsubscribe
+              app webhooks and purge encrypted OAuth tokens immediately.
+            </li>
+          </ul>
+        </section>
 
-        <div className="mt-10 space-y-10 text-[0.96875rem] leading-[1.7] text-[#475569]">
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              1. Data We Collect
-            </h2>
-            <p className="mt-2.5">
-              When you sign in or connect a Professional Instagram account, we collect and
-              store only the data required to run your workspace automations:
-            </p>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5">
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Account &amp; workspace data:</strong>{" "}
-                email address, authentication identifiers, workspace name, team role, and
-                subscription tier metadata.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Instagram connection data:</strong>{" "}
-                Instagram Professional account ID, handle, profile metadata, and OAuth
-                access tokens returned by Meta.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Automation &amp; inbox data:</strong>{" "}
-                Playbook rules, approved URL lists, scheduled Reel metadata, incoming
-                comment and DM webhook payloads, AI drafts, and leads captured in your CRM.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Agent &amp; billing records:</strong>{" "}
-                OAuth 2.1 client records, hashed API key digests (never plaintext keys),
-                outgoing webhook endpoints, and payment references from Dodo Payments or
-                Razorpay. We do not store full payment card numbers.
-              </li>
-            </ul>
-          </section>
+        <section id="security" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            3. Security &amp; Encryption
+          </h2>
+          <p className="mt-2.5">
+            All Meta OAuth access tokens, optional bring-your-own AI provider keys, and
+            webhook signing secrets are encrypted at rest with{" "}
+            <strong className="font-semibold text-[#0B0D12]">AES-256-GCM</strong> before
+            storage. Every tenant table in PostgreSQL enforces Row Level Security (RLS)
+            scoped to your workspace ID. Static API keys are hashed with SHA-256,
+            incoming Meta and payment webhooks are verified with constant-time HMAC-SHA256
+            signatures, and all traffic runs over TLS. See our full{" "}
+            <Link href="/security" className="font-medium text-[#1D4ED8] hover:underline">
+              Security &amp; Data Protection Overview
+            </Link>
+            .
+          </p>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              2. Security &amp; Encryption
-            </h2>
-            <p className="mt-2.5">
-              All Meta OAuth access tokens and optional bring-your-own AI provider API keys
-              are encrypted at rest using AES-256-GCM before database storage. Every tenant
-              table in PostgreSQL is protected by strict Row Level Security (RLS) scoped to
-              your workspace ID. Static API keys are stored strictly as cryptographic hashes,
-              and incoming Meta and billing webhooks are verified using constant-time
-              HMAC-SHA256 signatures.
-            </p>
-          </section>
+        <section id="use-and-bases" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            4. Purposes &amp; Lawful Bases (GDPR Art. 6)
+          </h2>
+          <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Contract performance (Art. 6(1)(b)):</strong>{" "}
+              provisioning your workspace, scheduling Reels, executing Automations,
+              delivering Realtime Inbox threads, processing billing, and handling support.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Consent (Art. 6(1)(a)):</strong>{" "}
+              connecting your Instagram Professional account via Meta Login, enabling
+              optional AI reply drafting, and opting into workspace email alerts.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Legitimate interests (Art. 6(1)(f)):</strong>{" "}
+              rate limiting, fraud and bot prevention (Cloudflare Turnstile), platform
+              security monitoring, and maintaining service reliability.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Legal obligation (Art. 6(1)(c)):</strong>{" "}
+              maintaining tax invoices, accounting records, and responding to valid legal
+              or regulatory requests.
+            </li>
+          </ul>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              3. How We Use Your Data
-            </h2>
-            <p className="mt-2.5">
-              We process Instagram and workspace data strictly to execute actions you
-              explicitly configure: publishing scheduled Reels, replying to comments,
-              drafting or sending DMs within Meta&apos;s 24-hour messaging window, surfacing
-              threads in your Realtime Inbox, exporting leads you request, and operating
-              authenticated CLI or Remote MCP tool calls. We never sell your personal
-              information, never run third-party advertising trackers, and never train
-              shared AI models on your private DMs.
-            </p>
-          </section>
+        <section id="automated-decisions" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            5. Automated Processing, AI Disclosure &amp; Human Review
+          </h2>
+          <p className="mt-2.5">
+            InboxHog does not make automated decisions producing legal or similarly
+            significant effects on individuals. Optional AI Closer features draft or
+            send conversational replies strictly constrained by your workspace prompt and
+            approved URL whitelist. Workspaces start in{" "}
+            <strong className="font-semibold text-[#0B0D12]">Draft &amp; Approve</strong>{" "}
+            mode, can pause AI per thread instantly by sending a manual reply, and may
+            enable the <strong className="font-semibold text-[#0B0D12]">automated-assistant disclosure</strong>{" "}
+            toggle under <strong className="font-semibold text-[#0B0D12]">Dashboard → AI → Skills &amp; goals</strong>.
+            Recipients can opt out of automated messages anytime by replying{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">STOP</code>.
+          </p>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              4. Sub-processors Disclosure
-            </h2>
-            <p className="mt-2.5">
-              InboxHog Cloud relies on the following vetted infrastructure providers to
-              deliver the service. Each sub-processor receives only the minimum data
-              needed for its stated function:
-            </p>
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4E7EC]">
-              <table className="w-full min-w-[540px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]">
-                    <th className="px-4 py-3 font-semibold">Provider</th>
-                    <th className="px-4 py-3 font-semibold">Purpose</th>
-                    <th className="px-4 py-3 font-semibold">Region</th>
+        <section id="sub-processors" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            6. Sub-processors Disclosure
+          </h2>
+          <p className="mt-2.5">
+            We share only the minimum necessary data with the vetted infrastructure
+            providers below. See our{" "}
+            <Link href="/dpa" className="font-medium text-[#1D4ED8] hover:underline">
+              Data Processing Addendum (DPA)
+            </Link>{" "}
+            for full processor commitments.
+          </p>
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4E7EC]">
+            <table className="w-full min-w-[580px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]">
+                  <th className="px-4 py-3 font-semibold">Provider</th>
+                  <th className="px-4 py-3 font-semibold">Purpose</th>
+                  <th className="px-4 py-3 font-semibold">Region</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] bg-white">
+                {SUB_PROCESSORS.map((row) => (
+                  <tr key={row.name}>
+                    <td className="px-4 py-3 font-medium text-[#0B0D12]">{row.name}</td>
+                    <td className="px-4 py-3">{row.purpose}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{row.region}</td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E4E7EC] bg-white text-[#475569]">
-                  {SUB_PROCESSORS.map((row) => (
-                    <tr key={row.name}>
-                      <td className="px-4 py-3 font-medium text-[#0B0D12]">{row.name}</td>
-                      <td className="px-4 py-3">{row.purpose}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">{row.region}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm">
+            We use strictly necessary cookies only — no advertising or cross-site tracking
+            pixels. Review our{" "}
+            <Link href="/cookies" className="font-medium text-[#1D4ED8] hover:underline">
+              Cookie &amp; Local Storage Policy
+            </Link>
+            .
+          </p>
+        </section>
+
+        <section id="transfers" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            7. International Data Transfers
+          </h2>
+          <p className="mt-2.5">
+            {biz.legalName} operates from India and uses global cloud infrastructure in
+            the United States, European Union, and Asia-Pacific. Where personal data is
+            transferred from the EEA, UK, or Switzerland to countries without an adequacy
+            decision, transfers are safeguarded by European Commission Standard Contractual
+            Clauses (SCCs), the UK International Data Transfer Addendum, and strong
+            encryption in transit and at rest.
+          </p>
+        </section>
+
+        <section id="retention" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            8. Retention &amp; Deletion Schedule
+          </h2>
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4E7EC]">
+            <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]">
+                  <th className="px-4 py-3 font-semibold">Data Category</th>
+                  <th className="px-4 py-3 font-semibold">Retention Period</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] bg-white">
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Instagram OAuth tokens</td>
+                  <td className="px-4 py-3">Deleted immediately on disconnect or Meta revocation</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Uploaded Reel MP4 files (R2)</td>
+                  <td className="px-4 py-3">Auto-deleted via lifecycle rule (within 7 days of publish/cancel)</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Conversations, Automations &amp; Leads</td>
+                  <td className="px-4 py-3">Retained while account is active; erased within 7 business days of deletion request</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Static API keys &amp; OAuth grants</td>
+                  <td className="px-4 py-3">Revocable immediately in Dashboard → Agents</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Tax invoices &amp; payment records</td>
+                  <td className="px-4 py-3">Retained as required by Indian and applicable tax law (up to 8 years)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3">
+            See step-by-step instructions and automated Meta callback status lookup on our{" "}
+            <Link href="/data-deletion" className="font-medium text-[#1D4ED8] hover:underline">
+              Data Deletion Instructions
+            </Link>{" "}
+            page.
+          </p>
+        </section>
+
+        <section id="breach-children" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            9. Breach Notification &amp; Children&apos;s Privacy
+          </h2>
+          <p className="mt-2.5">
+            If we become aware of a confirmed personal data breach affecting your
+            workspace, we will notify affected customers and applicable supervisory
+            authorities without undue delay — and within{" "}
+            <strong className="font-semibold text-[#0B0D12]">72 hours</strong> where
+            required by GDPR or India&apos;s DPDP Act. InboxHog is designed strictly for
+            business and adult creator use and is not intended for individuals under 18.
+            We do not knowingly collect personal data from minors.
+          </p>
+        </section>
+
+        <section id="regional-rights" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            10. Regional Privacy Rights (GDPR, CCPA/CPRA &amp; India DPDP Act 2023)
+          </h2>
+          <div className="mt-3 space-y-4">
+            <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
+              <h3 className="text-base font-semibold text-[#0B0D12]">
+                EU, EEA &amp; UK Residents (GDPR / UK GDPR)
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed">
+                You have the right to access, rectify, export (data portability),
+                restrict, object to processing, withdraw consent, and request erasure of
+                your personal data, as well as the right to lodge a complaint with your
+                local supervisory authority.
+              </p>
             </div>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              5. Cookie Policy
-            </h2>
-            <p className="mt-2.5">
-              InboxHog uses <strong className="font-semibold text-[#0B0D12]">strictly necessary cookies only</strong>{" "}
-              for user authentication, session security, OAuth PKCE state verification, and
-              Cloudflare Turnstile bot protection on login forms. We do not set advertising
-              cookies, cross-site tracking pixels, or behavioral marketing beacons.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              6. Retention &amp; Deletion Schedule
-            </h2>
-            <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Instagram OAuth tokens:</strong>{" "}
-                purged immediately when you disconnect an account in{" "}
-                <strong className="font-semibold text-[#0B0D12]">Dashboard → Accounts</strong>{" "}
-                or revoke access inside Instagram / Meta.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Uploaded Reel video media:</strong>{" "}
-                pending or published MP4 objects stored in Cloudflare R2 are subject to
-                automatic post-publish lifecycle cleanup (typically within 7 days of
-                publishing or cancellation) while lightweight post metadata stays in your
-                workspace history until deleted.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Workspace records &amp; leads:</strong>{" "}
-                retained while your account remains active and permanently removed within 7
-                business days of a verified deletion request (or immediately for
-                automated Meta deletion callbacks).
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Invoices &amp; legal records:</strong>{" "}
-                minimal tax and payment transaction records may be retained as required by
-                applicable accounting and tax laws.
-              </li>
-            </ul>
-            <p className="mt-3">
-              For step-by-step instructions and automated Meta callback status lookup, see
-              our{" "}
-              <Link href="/data-deletion" className="font-medium text-[#1D4ED8] hover:underline">
-                Data Deletion Instructions
-              </Link>
-              .
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              7. Regional Privacy Rights (GDPR, CCPA/CPRA &amp; India DPDP Act 2023)
-            </h2>
-            <div className="mt-3 space-y-4">
-              <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
-                <h3 className="text-base font-semibold text-[#0B0D12]">
-                  EU &amp; UK Residents (GDPR / UK GDPR)
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed">
-                  We process personal data under lawful bases of contract performance (to
-                  deliver requested automation features), legitimate interest (security,
-                  fraud prevention, and abuse mitigation), and consent (where you connect
-                  an Instagram account or optional AI provider). You have the right to
-                  access, rectify, export (portability), restrict, object to processing,
-                  and request erasure of your personal data.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
-                <h3 className="text-base font-semibold text-[#0B0D12]">
-                  California Residents (CCPA / CPRA)
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed">
-                  <strong className="font-semibold text-[#0B0D12]">
-                    We do not sell or share personal information
-                  </strong>{" "}
-                  for cross-context behavioral advertising, and we do not discriminate
-                  against users who exercise their statutory privacy rights. You may
-                  request to know, correct, or delete personal information we hold about
-                  you by emailing{" "}
-                  <a
-                    href="mailto:support@inboxhog.com"
-                    className="font-medium text-[#1D4ED8] hover:underline"
-                  >
-                    support@inboxhog.com
-                  </a>
-                  .
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
-                <h3 className="text-base font-semibold text-[#0B0D12]">
-                  India (Digital Personal Data Protection Act, 2023)
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed">
-                  The Data Fiduciary responsible for InboxHog Cloud is{" "}
-                  <strong className="font-semibold text-[#0B0D12]">
-                    Buildkar Media (Proprietor: Ankur Fulzele), India
-                  </strong>
-                  . You may exercise rights of access, correction, erasure, consent
-                  withdrawal, and grievance redressal by contacting our Grievance Officer
-                  listed below.
-                </p>
-              </div>
+            <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
+              <h3 className="text-base font-semibold text-[#0B0D12]">
+                California Residents (CCPA / CPRA)
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed">
+                <strong className="font-semibold text-[#0B0D12]">
+                  We do not sell or share personal information
+                </strong>{" "}
+                for cross-context behavioral advertising and do not discriminate against
+                you for exercising your statutory rights to know, correct, or delete data.
+              </p>
             </div>
-          </section>
+            <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
+              <h3 className="text-base font-semibold text-[#0B0D12]">
+                India (Digital Personal Data Protection Act, 2023)
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed">
+                The Data Fiduciary for InboxHog Cloud is{" "}
+                <strong className="font-semibold text-[#0B0D12]">
+                  {biz.legalName} ({biz.udyamId})
+                </strong>
+                , {biz.registeredAddress}. You may exercise rights of access, correction,
+                erasure, consent withdrawal, nomination, and grievance redressal using the
+                contact details below.
+              </p>
+            </div>
+          </div>
+        </section>
 
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              8. Contact &amp; Grievance Officer
-            </h2>
-            <p className="mt-2.5">
-              For privacy requests, data exports, erasure, or complaints, contact our
-              Grievance Officer (<strong className="font-semibold text-[#0B0D12]">Ankur Fulzele</strong>,
-              Buildkar Media, India) at{" "}
+        <section id="grievance" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            11. Privacy Contact &amp; Grievance Officer
+          </h2>
+          <p className="mt-2.5">
+            Direct all privacy requests, data exports, erasure requests, or complaints to
+            our Grievance Officer:
+          </p>
+          <ul className="mt-3 space-y-1.5 text-sm text-[#0B0D12]">
+            <li>
+              <strong>Name:</strong> {biz.grievanceOfficer} ({biz.legalName} ·{" "}
+              <span className="font-mono text-xs">{biz.udyamId}</span>)
+            </li>
+            <li>
+              <strong>Address:</strong> {biz.registeredAddress}
+            </li>
+            <li>
+              <strong>Email:</strong>{" "}
               <a
-                href="mailto:support@inboxhog.com"
+                href={`mailto:${biz.supportEmail}`}
                 className="font-medium text-[#1D4ED8] hover:underline"
               >
-                support@inboxhog.com
+                {biz.supportEmail}
               </a>
-              . We acknowledge requests promptly and aim to resolve them within 24
-              business hours (and always within statutory timelines).
-            </p>
-          </section>
-
-          <nav
-            aria-label="Legal navigation"
-            className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]"
-          >
-            <Link href="/terms" className="hover:text-[#0B0D12]">
-              Terms of Service
-            </Link>
-            <Link href="/refund" className="hover:text-[#0B0D12]">
-              Refund Policy
-            </Link>
-            <Link href="/data-deletion" className="font-medium text-[#1D4ED8] hover:underline">
-              Data Deletion
-            </Link>
-            <Link href="/contact" className="hover:text-[#0B0D12]">
-              Contact Us
-            </Link>
-          </nav>
-        </div>
-      </main>
-    </div>
+            </li>
+            <li>
+              <strong>Telephone:</strong>{" "}
+              <a href={biz.supportPhoneHref} className="font-medium hover:text-[#1D4ED8]">
+                {biz.supportPhone}
+              </a>
+            </li>
+            <li>
+              <strong>Response target:</strong> {biz.responseSla} ({biz.supportHours})
+            </li>
+          </ul>
+        </section>
+      </LegalPageShell>
+    </>
   );
 }

@@ -51,13 +51,17 @@ export function EditorialFooter() {
           },
         ]}
         socials={[]}
-        copyright="© 2026 InboxHog · Buildkar Media · Not affiliated with Meta or Instagram · GNU AGPL-3.0"
+        copyright="© 2026 Buildkar Media (UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) · InboxHog is operated by Buildkar Media and is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram. · GNU AGPL-3.0"
         legal={[
           { label: "Privacy Policy", href: "/privacy" },
-          { label: "Terms of Service", href: "/terms" },
+          { label: "Terms", href: "/terms" },
           { label: "Refund Policy", href: "/refund" },
-          { label: "Contact", href: "/contact" },
+          { label: "Acceptable Use", href: "/acceptable-use" },
+          { label: "Cookies", href: "/cookies" },
+          { label: "Security", href: "/security" },
+          { label: "DPA", href: "/dpa" },
           { label: "Data Deletion", href: "/data-deletion" },
+          { label: "Contact", href: "/contact" },
         ]}
         fontFamily="var(--font-display)"
         serifFamily="var(--font-serif)"

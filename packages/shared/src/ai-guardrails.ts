@@ -107,3 +107,30 @@ export function extractEmailFallback(text: string): string | null {
   const candidate = match[0].toLowerCase().trim();
   return candidate.length <= 254 ? candidate : null;
 }
+
+const AI_DISCLOSURE_PREFIX = "[Automated assistant] ";
+const AI_DISCLOSURE_PATTERN =
+  /\b(automated\s+assistant|ai\s+assistant|virtual\s+assistant)\b/i;
+
+/**
+ * Optionally prepends a clear automated-assistant disclosure to AI-generated
+ * DM replies while keeping total length <= 1000 UTF-16 code units without
+ * splitting surrogate pairs.
+ */
+export function applyAiAssistantDisclosure(
+  replyText: string,
+  enabled: boolean
+): string {
+  if (!enabled || !replyText.trim()) return replyText;
+  if (AI_DISCLOSURE_PATTERN.test(replyText)) return replyText;
+
+  const combined = `${AI_DISCLOSURE_PREFIX}${replyText.trim()}`;
+  if (combined.length <= 1000) return combined;
+
+  let cut = combined.slice(0, 999);
+  const lastCode = cut.charCodeAt(cut.length - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    cut = cut.slice(0, -1);
+  }
+  return `${cut}…`;
+}

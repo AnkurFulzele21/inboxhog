@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { LegalPageShell } from "@/components/legal/LegalPageShell";
+import { getBusinessIdentity } from "@/lib/legal-entity";
+import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Terms governing the use of InboxHog Cloud (Buildkar Media), Meta Platform compliance, billing and auto-renewal, GNU AGPL-3.0-only licensing, and Indian governing law.",
-  alternates: {
-    canonical: "/terms",
-  },
+    "Terms of Service governing InboxHog Cloud (Buildkar Media, UDYAM-MH-10-0032909), Meta Platform compliance, billing & auto-renewal, GNU AGPL-3.0-only licensing, and Indian law.",
+  alternates: { canonical: "/terms" },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -16,217 +16,255 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Terms of Service — InboxHog",
     description:
-      "Terms of Service for InboxHog Cloud subscriptions, Meta Platform compliance, billing transparency, and GNU AGPL-3.0-only rights.",
-    images: [
-      {
-        url: "/brand/inboxhog-og.png",
-        width: 1200,
-        height: 630,
-        alt: "InboxHog Terms of Service",
-      },
-    ],
+      "Terms for InboxHog Cloud subscriptions, Meta Platform compliance, billing, and GNU AGPL-3.0-only open-source rights.",
+    images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "InboxHog Terms of Service" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Terms of Service — InboxHog",
-    description:
-      "Terms governing InboxHog Cloud, operated by Buildkar Media (India).",
+    description: "Terms governing InboxHog Cloud, operated by Buildkar Media (India).",
     images: ["/brand/inboxhog-og.png"],
   },
 };
 
+const TOC = [
+  { id: "eligibility", label: "1. Eligibility & scope" },
+  { id: "platform-compliance", label: "2. Meta Platform compliance" },
+  { id: "accounts-security", label: "3. Accounts & credentials" },
+  { id: "ai-automations", label: "4. AI & automation duty" },
+  { id: "billing", label: "5. Billing & renewal" },
+  { id: "suspension", label: "6. Suspension & termination" },
+  { id: "license-ip", label: "7. AGPL-3.0 & IP" },
+  { id: "disclaimers", label: "8. Warranties & liability" },
+  { id: "indemnity", label: "9. Indemnification" },
+  { id: "law", label: "10. Governing law & changes" },
+] as const;
+
 export default function TermsPage() {
+  const biz = getBusinessIdentity();
+
   return (
-    <div className="min-h-screen bg-white text-[#0B0D12]">
-      <header className="border-b border-[#E4E7EC] px-5 py-5 md:px-10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <Link href="/">
-            <InboxHogLogo size={26} />
-          </Link>
-          <Link href="/" className="text-sm font-medium text-[#475569] hover:text-[#0B0D12]">
-            Back to home
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-3xl px-5 py-14 md:px-8">
-        <p className="text-sm font-medium text-[#1D4ED8]">Effective December 25, 2026</p>
-        <h1 className="font-editorial-serif mt-2 text-[clamp(2.5rem,5vw,3.5rem)] font-normal leading-[1.06] tracking-[-0.025em] text-[#0B0D12]">
-          Terms of <span className="italic text-[#1D4ED8]">Service</span>
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-[#475569]">
-          These Terms of Service govern your access to and use of InboxHog Cloud
-          (https://inboxhog.com), operated by{" "}
-          <strong className="font-semibold text-[#0B0D12]">
-            Buildkar Media (Proprietor: Ankur Fulzele), India
-          </strong>
-          . Self-hosted deployments are governed separately by the GNU AGPL-3.0-only
-          license included in the source repository.
-        </p>
-
-        <div className="mt-10 space-y-10 text-[0.96875rem] leading-[1.7] text-[#475569]">
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              1. Acceptable Use &amp; Meta Platform Compliance
-            </h2>
-            <p className="mt-2.5">
-              You must comply with Meta&apos;s Platform Terms, Instagram Community
-              Guidelines, Developer Policies, and Instagram&apos;s 24-hour messaging window
-              rules. You may not use InboxHog for spam, unsolicited bulk messaging,
-              harassment, phishing, deceptive links, malware distribution, or any unlawful
-              purpose. We may suspend workspaces that violate Meta policies or generate
-              abuse reports.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              2. Account, Credentials &amp; Automation Responsibility
-            </h2>
-            <p className="mt-2.5">
-              You are responsible for safeguarding your login credentials, OAuth 2.1 agent
-              connections, and static API keys, as well as the Playbook instructions,
-              approved URLs, Reel media, and safety mode (Draft &amp; Approve vs.
-              Auto-Send) enabled in your workspace. Automated AI outputs should be reviewed
-              in Draft &amp; Approve mode before enabling Auto-Send for sensitive offers.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              3. Billing, Auto-Renewal &amp; Cancellation
-            </h2>
-            <p className="mt-2.5">
-              Paid InboxHog Cloud subscriptions are billed securely through{" "}
-              <strong className="font-semibold text-[#0B0D12]">Dodo Payments</strong>{" "}
-              (our global Merchant of Record handling international tax calculation and
-              invoicing) or{" "}
-              <strong className="font-semibold text-[#0B0D12]">Razorpay</strong>{" "}
-              (for INR, UPI, and card payments in India).
-            </p>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5">
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Auto-renewal:</strong>{" "}
-                subscriptions renew automatically at the end of each monthly or annual
-                billing cycle at the price shown at checkout unless cancelled beforehand.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Easy cancellation:</strong>{" "}
-                cancel any time from{" "}
-                <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
-                or by emailing{" "}
-                <a
-                  href="mailto:support@inboxhog.com"
-                  className="font-medium text-[#1D4ED8] hover:underline"
-                >
-                  support@inboxhog.com
-                </a>{" "}
-                before your next renewal date to prevent future charges.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0B0D12]">Refunds &amp; delivery:</strong>{" "}
-                digital provisioning, 7-day first-time refund eligibility, and timelines
-                are detailed in our{" "}
-                <Link href="/refund" className="font-medium text-[#1D4ED8] hover:underline">
-                  Refund, Cancellation &amp; Delivery Policy
-                </Link>
-                .
-              </li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              4. Open-Source License &amp; Intellectual Property
-            </h2>
-            <p className="mt-2.5">
-              The InboxHog source code is licensed under{" "}
-              <strong className="font-semibold text-[#0B0D12]">GNU AGPL-3.0-only</strong>.
-              If you modify InboxHog and operate it as a networked service, you must make
-              your complete corresponding modified source code available to users under
-              GNU AGPL-3.0-only. You retain full ownership of your Instagram content,
-              Playbook copy, Reel videos, and captured leads. InboxHog Cloud trademarks,
-              logos, and hosted infrastructure remain the property of Buildkar Media.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              5. Availability &amp; Limitation of Liability
-            </h2>
-            <p className="mt-2.5">
-              InboxHog depends on third-party platforms including the Meta Instagram Graph
-              API, cloud storage, queues, and AI model providers. The service is provided
-              &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of
-              uninterrupted delivery, API stability, or specific marketing results. To the
-              maximum extent permitted by applicable law, Buildkar Media&apos;s aggregate
-              liability arising out of or relating to these Terms or InboxHog Cloud shall
-              not exceed the total fees paid by you to us in the three (3) months
-              preceding the event giving rise to the claim, and we shall not be liable for
-              indirect, incidental, special, consequential, or punitive damages, including
-              lost profits or third-party account restrictions.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              6. Indemnification
-            </h2>
-            <p className="mt-2.5">
-              You agree to indemnify and hold harmless Buildkar Media, its proprietor,
-              and contributors from any third-party claims, damages, fines, or expenses
-              (including reasonable legal fees) arising from your violation of these Terms,
-              Meta Platform Terms, applicable privacy or anti-spam laws, or content sent
-              through your connected Instagram accounts.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-              7. Privacy, Governing Law &amp; Contact
-            </h2>
-            <p className="mt-2.5">
-              Personal data handling is governed by our{" "}
-              <Link href="/privacy" className="font-medium text-[#1D4ED8] hover:underline">
-                Privacy Policy
-              </Link>
-              . These Terms are governed by and construed in accordance with the laws of
-              India, and courts of competent jurisdiction in India shall have exclusive
-              jurisdiction over disputes, except where mandatory consumer-protection laws
-              provide otherwise. Questions? Email{" "}
-              <a
-                href="mailto:support@inboxhog.com"
-                className="font-medium text-[#1D4ED8] hover:underline"
-              >
-                support@inboxhog.com
-              </a>{" "}
-              or visit{" "}
-              <Link href="/contact" className="font-medium text-[#1D4ED8] hover:underline">
-                Contact Us
-              </Link>
-              .
-            </p>
-          </section>
-
-          <nav
-            aria-label="Legal navigation"
-            className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[#E4E7EC] pt-6 text-sm text-[#475569]"
-          >
-            <Link href="/privacy" className="hover:text-[#0B0D12]">
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(
+            buildLegalPageGraph({
+              name: "Terms of Service",
+              description:
+                "Terms of Service governing InboxHog Cloud operated by Buildkar Media.",
+              path: "/terms",
+            })
+          ),
+        }}
+      />
+      <LegalPageShell
+        eyebrow="Agreement"
+        title="Terms of"
+        italicTitle="Service"
+        effectiveDate={biz.effectiveDate}
+        summary={`These Terms of Service form a binding agreement between you and ${biz.legalName} (${biz.entityType}, Udyam ${biz.udyamId}, ${biz.registeredAddress}) governing access to InboxHog Cloud (${biz.siteUrl}). Self-hosted deployments are governed separately by ${biz.license}.`}
+        toc={TOC}
+        activePath="/terms"
+      >
+        <section id="eligibility" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            1. Eligibility &amp; Scope
+          </h2>
+          <p className="mt-2.5">
+            You must be at least 18 years old and legally able to enter into a binding
+            contract (or acting with authority on behalf of a business entity) to use
+            InboxHog Cloud. By creating an account, starting a trial, connecting an
+            Instagram Professional account, or purchasing a subscription, you agree to
+            these Terms, our{" "}
+            <Link href="/privacy" className="font-medium text-[#1D4ED8] hover:underline">
               Privacy Policy
             </Link>
+            ,{" "}
+            <Link href="/acceptable-use" className="font-medium text-[#1D4ED8] hover:underline">
+              Acceptable Use Policy
+            </Link>
+            , and{" "}
             <Link href="/refund" className="font-medium text-[#1D4ED8] hover:underline">
-              Refund Policy
+              Refund, Cancellation &amp; Delivery Policy
             </Link>
-            <Link href="/data-deletion" className="hover:text-[#0B0D12]">
-              Data Deletion
+            .
+          </p>
+        </section>
+
+        <section id="platform-compliance" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            2. Meta Platform Compliance &amp; Acceptable Use
+          </h2>
+          <p className="mt-2.5">
+            You must comply at all times with Meta&apos;s Platform Terms, Developer
+            Policies, Instagram Community Guidelines, and Instagram&apos;s 24-hour
+            messaging window and 7-day Private Reply rules. You may only connect Instagram
+            Professional (Creator or Business) accounts that you own or are expressly
+            authorized to manage. Prohibited activities — including spam, unsolicited bulk
+            messaging, phishing, deceptive links, impersonation, and opt-out violations —
+            are detailed in our{" "}
+            <Link href="/acceptable-use" className="font-medium text-[#1D4ED8] hover:underline">
+              Acceptable Use &amp; Anti-Spam Policy
             </Link>
-            <Link href="/contact" className="hover:text-[#0B0D12]">
-              Contact Us
+            .
+          </p>
+        </section>
+
+        <section id="accounts-security" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            3. Accounts, API Keys &amp; Connected Agents
+          </h2>
+          <p className="mt-2.5">
+            You are responsible for safeguarding your login credentials, OAuth 2.1 CLI and
+            Remote MCP client grants, static{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">
+              ih_live_
+            </code>{" "}
+            API keys, and webhook signing secrets. Any action executed using your
+            workspace credentials (including via Claude, ChatGPT, Antigravity, n8n, or
+            Zapier) is treated as authorized by you. Notify us immediately at{" "}
+            <a
+              href={`mailto:${biz.supportEmail}`}
+              className="font-medium text-[#1D4ED8] hover:underline"
+            >
+              {biz.supportEmail}
+            </a>{" "}
+            if you suspect unauthorized access.
+          </p>
+        </section>
+
+        <section id="ai-automations" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            4. AI Closer, Automations &amp; Content Responsibility
+          </h2>
+          <p className="mt-2.5">
+            You retain full legal responsibility for your Reel videos, captions, trigger
+            keywords, approved URL whitelists, knowledge base entries, and outbound DMs.
+            Automated AI outputs may occasionally contain inaccuracies; we recommend
+            testing new flows in{" "}
+            <strong className="font-semibold text-[#0B0D12]">Draft &amp; Approve</strong>{" "}
+            mode before enabling Auto-Send, and enabling automated-assistant disclosure
+            where required by local regulations or platform guidelines.
+          </p>
+        </section>
+
+        <section id="billing" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            5. Subscriptions, Free Trial, Auto-Renewal &amp; Taxes
+          </h2>
+          <p className="mt-2.5">
+            Paid InboxHog Cloud subscriptions are processed via{" "}
+            <strong className="font-semibold text-[#0B0D12]">Dodo Payments</strong>{" "}
+            (global Merchant of Record handling international taxes and invoicing) or{" "}
+            <strong className="font-semibold text-[#0B0D12]">Razorpay</strong> (INR, UPI,
+            and card payments in India).
+          </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Free trial:</strong>{" "}
+              Eligible new workspaces may receive a 7-day free trial subject to fair-use
+              trial quotas.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Auto-renewal:</strong>{" "}
+              Subscriptions renew automatically at the end of each monthly or annual
+              billing cycle at the stated plan rate unless cancelled before renewal.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Cancellation &amp; refunds:</strong>{" "}
+              Cancel anytime from <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
+              or by emailing {biz.supportEmail}. Refund rules and 5–7 business day
+              processing timelines are specified in our{" "}
+              <Link href="/refund" className="font-medium text-[#1D4ED8] hover:underline">
+                Refund Policy
+              </Link>
+              .
+            </li>
+          </ul>
+        </section>
+
+        <section id="suspension" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            6. Suspension &amp; Termination
+          </h2>
+          <p className="mt-2.5">
+            You may terminate your use at any time by cancelling your subscription and
+            disconnecting connected Instagram accounts. We may suspend or terminate access
+            immediately if a workspace breaches these Terms, violates Meta Platform Terms,
+            triggers abuse complaints, fails payment, or threatens platform security. Upon
+            termination, access to hosted features ceases; data deletion follows our{" "}
+            <Link href="/data-deletion" className="font-medium text-[#1D4ED8] hover:underline">
+              Data Deletion Instructions
             </Link>
-          </nav>
-        </div>
-      </main>
-    </div>
+            .
+          </p>
+        </section>
+
+        <section id="license-ip" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            7. Open-Source License &amp; Intellectual Property
+          </h2>
+          <p className="mt-2.5">
+            InboxHog&apos;s source code is licensed under{" "}
+            <strong className="font-semibold text-[#0B0D12]">{biz.license}</strong>. If
+            you modify InboxHog and run it as a networked service, you must make the
+            complete corresponding modified source code available under {biz.license}. You
+            retain full ownership of your Reels, captions, Automation copy, knowledge
+            base, and captured leads. InboxHog Cloud trademarks, brand assets, domain, and
+            hosted infrastructure remain the property of {biz.legalName}.{" "}
+            {biz.metaDisclaimer}
+          </p>
+        </section>
+
+        <section id="disclaimers" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            8. Warranty Disclaimer &amp; Limitation of Liability
+          </h2>
+          <p className="mt-2.5">
+            InboxHog Cloud relies on third-party infrastructure including Meta&apos;s
+            Instagram Platform API, cloud databases, queues, and AI model providers. The
+            service is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without
+            warranties of uninterrupted availability, specific engagement outcomes, or
+            third-party API permanence. To the maximum extent permitted by law,{" "}
+            {biz.legalName}&apos;s aggregate liability arising out of or relating to these
+            Terms or InboxHog Cloud shall not exceed the total fees actually paid by you
+            to us during the three (3) months preceding the claim. We are not liable for
+            indirect, incidental, special, consequential, or punitive damages, including
+            lost revenue, lost data, or account actions taken by Meta Platforms, Inc.
+          </p>
+        </section>
+
+        <section id="indemnity" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            9. Indemnification &amp; Force Majeure
+          </h2>
+          <p className="mt-2.5">
+            You agree to indemnify and hold harmless {biz.legalName}, its proprietor, and
+            contributors from claims, damages, fines, and reasonable legal fees arising
+            from your violation of these Terms, Meta Platform Terms, anti-spam or privacy
+            laws, or any content transmitted via your connected accounts. Neither party is
+            liable for delays caused by events beyond reasonable control, including
+            upstream cloud, telecom, or Meta platform outages.
+          </p>
+        </section>
+
+        <section id="law" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            10. Governing Law, Disputes &amp; Updates
+          </h2>
+          <p className="mt-2.5">
+            These Terms are governed by the laws of India. Subject to mandatory consumer
+            protection rights, any dispute not resolved amicably within 30 days of written
+            notice to {biz.supportEmail} shall be subject to the exclusive jurisdiction of
+            the competent courts in{" "}
+            <strong className="font-semibold text-[#0B0D12]">{biz.jurisdiction}</strong>.
+            We may update these Terms from time to time by posting a revised version with
+            an updated effective date; continued use after material changes takes effect
+            constitutes acceptance.
+          </p>
+        </section>
+      </LegalPageShell>
+    </>
   );
 }

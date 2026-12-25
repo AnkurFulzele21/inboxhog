@@ -1784,6 +1784,20 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      let discloseAiAssistant = false;
+      try {
+        const skillsRes = await admin
+          .from("ai_skills_config")
+          .select("disclose_ai_assistant")
+          .eq("workspace_id", account.workspace_id)
+          .maybeSingle();
+        if (!skillsRes.error && skillsRes.data?.disclose_ai_assistant === true) {
+          discloseAiAssistant = true;
+        }
+      } catch {
+        discloseAiAssistant = false;
+      }
+
       // Use the actual event timestamp so delayed/replayed webhooks cannot bypass 24h window.
       const aiResult = await runAiCloser({
         aiCloserGoal: activePlaybook.aiCloserGoal,
@@ -1796,6 +1810,7 @@ export async function POST(request: NextRequest) {
         safetyMode: activePlaybook.safetyMode,
         aiPaused: conv.aiPaused,
         lastInboundAt: eventInboundIso,
+        discloseAiAssistant,
         byoProvider: wsRes.data?.byo_llm_provider,
         byoKeyEnc: wsRes.data?.byo_llm_key_enc,
       });

@@ -44,20 +44,32 @@ export function buildOrganizationNode() {
       height: 512,
     },
     image: OG_IMAGE_URL,
+    telephone: process.env.NEXT_PUBLIC_BUSINESS_PHONE?.trim() || "+91 9130593679",
+    email: SUPPORT_EMAIL,
+    identifier: {
+      "@type": "PropertyValue",
+      name: "MSME Udyam Registration Number",
+      value: process.env.NEXT_PUBLIC_BUSINESS_UDYAM_ID?.trim() || "UDYAM-MH-10-0032909",
+    },
     founder: {
       "@type": "Person",
       name: "Ankur Fulzele",
     },
     address: {
       "@type": "PostalAddress",
+      streetAddress: "Kannamwar Nagar, Chamorshi Road",
+      addressLocality: "Gadchiroli",
+      addressRegion: "Maharashtra",
+      postalCode: "442605",
       addressCountry: "IN",
     },
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",
       email: SUPPORT_EMAIL,
+      telephone: process.env.NEXT_PUBLIC_BUSINESS_PHONE?.trim() || "+91 9130593679",
       url: `${SITE_URL}/contact`,
-      availableLanguage: ["English"],
+      availableLanguage: ["English", "Hindi"],
     },
     sameAs: [GITHUB_REPO_URL, NPM_PACKAGE_URL],
   };
@@ -71,7 +83,7 @@ export function buildWebSiteNode() {
     url: SITE_URL,
     inLanguage: "en",
     description:
-      "The agentic social media scheduling and inbound Instagram DM automation platform built on the official Meta Instagram Graph API.",
+      "The agentic social media scheduling and inbound Instagram DM automation platform built on the Instagram Platform API.",
     publisher: { "@id": ORG_ID },
   };
 }
@@ -322,6 +334,35 @@ export function buildContactGraph() {
       buildBreadcrumbList([
         { name: "Home", path: "/" },
         { name: "Contact", path: "/contact" },
+      ]),
+    ],
+  };
+}
+
+export function buildLegalPageGraph(params: {
+  name: string;
+  description: string;
+  path: string;
+}) {
+  const url = absoluteUrl(params.path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildOrganizationNode(),
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: params.name,
+        description: params.description,
+        isPartOf: { "@id": WEBSITE_ID },
+        about: { "@id": ORG_ID },
+        dateModified: SCHEMA_LAST_MODIFIED,
+        inLanguage: "en",
+      },
+      buildBreadcrumbList([
+        { name: "Home", path: "/" },
+        { name: params.name, path: params.path },
       ]),
     ],
   };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyAiAssistantDisclosure,
   evaluateAiCloserGuardrails,
   extractEmailFallback,
   parseAiProviderOrder,
@@ -149,5 +150,38 @@ describe("parseAiProviderOrder", () => {
       "gemini",
       "anthropic",
     ]);
+  });
+});
+
+describe("applyAiAssistantDisclosure", () => {
+  it("passes reply through unchanged when disabled or blank", () => {
+    expect(applyAiAssistantDisclosure("Hi there!", false)).toBe("Hi there!");
+    expect(applyAiAssistantDisclosure("   ", true)).toBe("   ");
+  });
+
+  it("prepends disclosure prefix when enabled", () => {
+    expect(applyAiAssistantDisclosure("Here is the guide.", true)).toBe(
+      "[Automated assistant] Here is the guide."
+    );
+  });
+
+  it("does not double-prefix when already disclosed", () => {
+    expect(
+      applyAiAssistantDisclosure("I'm an automated assistant here to help.", true)
+    ).toBe("I'm an automated assistant here to help.");
+    expect(
+      applyAiAssistantDisclosure("Our AI assistant can answer pricing.", true)
+    ).toBe("Our AI assistant can answer pricing.");
+    expect(
+      applyAiAssistantDisclosure("Hello from our virtual assistant.", true)
+    ).toBe("Hello from our virtual assistant.");
+  });
+
+  it("clamps long disclosed replies to <= 1000 chars without splitting surrogate pairs", () => {
+    const longText = "a".repeat(995);
+    const out = applyAiAssistantDisclosure(longText, true);
+    expect(out.length).toBeLessThanOrEqual(1000);
+    expect(out.startsWith("[Automated assistant] ")).toBe(true);
+    expect(out.endsWith("…")).toBe(true);
   });
 });

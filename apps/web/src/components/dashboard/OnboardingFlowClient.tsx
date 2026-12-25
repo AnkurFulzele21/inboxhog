@@ -13,6 +13,7 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { InstagramPhonePreview } from "./InstagramPhonePreview";
+import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
 import { cn } from "@/lib/utils";
 
 interface GoalOption {
@@ -164,8 +165,8 @@ export function OnboardingFlowClient({
               <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-[#0B0D12]">
                 Connect Instagram
               </h1>
-              <p className="mx-auto mt-1.5 max-w-sm text-xs text-[#667085]">
-                Official Meta OAuth for Creator or Business accounts.
+              <p className="mx-auto mt-1.5 max-w-md text-xs text-[#667085]">
+                Connect your Instagram Professional (Creator or Business) account via Meta Login.
               </p>
             </div>
 
@@ -187,7 +188,8 @@ export function OnboardingFlowClient({
                 @{firstHandle?.replace(/^@+/, "") || "instagram"} ({connectedCount})
               </p>
             ) : (
-              <div>
+              <div className="mx-auto max-w-lg space-y-4">
+                <MetaPermissionsDisclosure />
                 <a
                   href="/api/auth/meta/connect?returnTo=/dashboard/onboarding"
                   className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-xs font-semibold text-white hover:bg-[#1E40AF]"

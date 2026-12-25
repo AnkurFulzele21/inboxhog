@@ -53,7 +53,7 @@ function verifyRawSignatureAgainstSecrets(
 }
 
 /**
- * Meta Graph API webhook verification handshake (`GET`).
+ * Instagram Platform API webhook verification handshake (`GET`).
  * Called once when subscribing your callback URL in the Meta Developer Console.
  */
 export async function GET(request: NextRequest) {

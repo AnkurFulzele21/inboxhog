@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 const LLMS_TXT = `# InboxHog
 
-> InboxHog is an open-source, agent-first Instagram Reel scheduler and AI DM closer built on the official Meta Instagram Graph API (GNU AGPL-3.0-only). Operated by Buildkar Media (support@inboxhog.com).
+> InboxHog is the agentic social media scheduling and inbound platform for Instagram Reels, DM automation, and AI lead closing, built on the Instagram Platform API (GNU AGPL-3.0-only). Operated by Buildkar Media (Micro Enterprise · UDYAM-MH-10-0032909 · Kannamwar Nagar, Chamorshi Road, Gadchiroli, Maharashtra 442605, India · support@inboxhog.com · +91 9130593679). Not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram.
 
 ## Core Links
 - Website: https://inboxhog.com
@@ -14,7 +14,11 @@ const LLMS_TXT = `# InboxHog
 - Contact & Billing Support: https://inboxhog.com/contact
 - Privacy Policy: https://inboxhog.com/privacy
 - Terms of Service: https://inboxhog.com/terms
-- Refund & Cancellation Policy: https://inboxhog.com/refund
+- Refund, Cancellation & Delivery Policy: https://inboxhog.com/refund
+- Acceptable Use & Anti-Spam Policy: https://inboxhog.com/acceptable-use
+- Cookie & Local Storage Policy: https://inboxhog.com/cookies
+- Security & Data Protection: https://inboxhog.com/security
+- Data Processing Addendum (DPA): https://inboxhog.com/dpa
 - Data Deletion Instructions: https://inboxhog.com/data-deletion
 - GitHub Repository: https://github.com/AnkurFulzele21/inboxhog
 - npm CLI Package: https://www.npmjs.com/package/inboxhog

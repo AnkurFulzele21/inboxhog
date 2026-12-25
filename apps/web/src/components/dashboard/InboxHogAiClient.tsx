@@ -38,6 +38,7 @@ export interface AiGoalItem {
 export interface AiSkillsConfig {
   aiRepliesEnabled: boolean;
   aiCommentsEnabled: boolean;
+  discloseAiAssistant: boolean;
   goals: AiGoalItem[];
 }
 
@@ -435,6 +436,22 @@ export function InboxHogAiClient({
                 disabled={!isAdmin}
                 ariaLabel="Toggle AI comment replies"
                 onChange={(val) => void updateSkills({ aiCommentsEnabled: val })}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-4 px-5 py-4">
+              <div>
+                <p className="font-display text-sm font-semibold text-[#0B0D12]">
+                  Disclose automated assistant in AI DMs
+                </p>
+                <p className="text-xs text-[#667085]">
+                  Clearly identifies AI-generated replies as an automated assistant for Meta and regional transparency compliance.
+                </p>
+              </div>
+              <ToggleSwitch
+                checked={skills.discloseAiAssistant}
+                disabled={!isAdmin}
+                ariaLabel="Toggle automated assistant disclosure"
+                onChange={(val) => void updateSkills({ discloseAiAssistant: val })}
               />
             </div>
           </div>
