@@ -11,7 +11,7 @@ import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
   cycle: z.enum(["monthly", "annually"]).default("monthly"),
-  applyLaunchCoupon: z.boolean().default(true),
+  applyLaunchCoupon: z.boolean().default(false),
 });
 
 const BLOCKED_SUBSCRIPTION_STATUSES = new Set([

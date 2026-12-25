@@ -19,8 +19,11 @@ const TIERS: Record<
   {
     name: string;
     monthly: number;
-    launchUsd: number;
+    annualMonthly: number;
+    annualTotal: number;
     monthlyInr: number;
+    annualMonthlyInr: number;
+    annualTotalInr: number;
     igLimit: number;
     dmQuota: number;
     reelsQuota: number;
@@ -32,8 +35,11 @@ const TIERS: Record<
   starter: {
     name: "Starter",
     monthly: 29,
-    launchUsd: 23.2,
+    annualMonthly: 23,
+    annualTotal: 276,
     monthlyInr: 2499,
+    annualMonthlyInr: 1999,
+    annualTotalInr: 23988,
     igLimit: 1,
     dmQuota: 5000,
     reelsQuota: 300,
@@ -44,8 +50,11 @@ const TIERS: Record<
   pro: {
     name: "Pro",
     monthly: 79,
-    launchUsd: 63.2,
+    annualMonthly: 63,
+    annualTotal: 756,
     monthlyInr: 6499,
+    annualMonthlyInr: 5199,
+    annualTotalInr: 62388,
     igLimit: 5,
     dmQuota: 50000,
     reelsQuota: 750,
@@ -56,8 +65,11 @@ const TIERS: Record<
   agency: {
     name: "Agency",
     monthly: 199,
-    launchUsd: 159.2,
+    annualMonthly: 159,
+    annualTotal: 1908,
     monthlyInr: 16499,
+    annualMonthlyInr: 13199,
+    annualTotalInr: 158388,
     igLimit: 25,
     dmQuota: 200000,
     reelsQuota: 2500,
@@ -70,15 +82,16 @@ const TIERS: Record<
 export function PricingCalculatorClient() {
   const router = useRouter();
   const [mode, setMode] = useState<"calc" | "browse">("browse");
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("annually");
   const [currency, setCurrency] = useState<PricingCurrency>("usd");
   const [igAccounts, setIgAccounts] = useState(1);
   const [reelsPerMonth, setReelsPerMonth] = useState(20);
   const [dmLeads, setDmLeads] = useState(3000);
   const [needsAiAndMcp, setNeedsAiAndMcp] = useState(true);
 
-  const handlePlanSelect = (planId: string, _cycle: BillingCycle) => {
+  const handlePlanSelect = (planId: string, cycle: BillingCycle) => {
     router.push(
-      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=monthly`
+      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
     );
   };
 
@@ -91,10 +104,11 @@ export function PricingCalculatorClient() {
   }, [igAccounts, dmLeads, reelsPerMonth, needsAiAndMcp]);
 
   const tier = TIERS[recommendedId];
+  const isAnnual = billingCycle === "annually";
   const displayPrice =
     currency === "inr"
-      ? `₹${tier.monthlyInr.toLocaleString("en-IN")}`
-      : `$${tier.launchUsd.toFixed(2)}`;
+      ? `₹${(isAnnual ? tier.annualMonthlyInr : tier.monthlyInr).toLocaleString("en-IN")}`
+      : `$${isAnnual ? tier.annualMonthly : tier.monthly}`;
   const igPct = Math.min(100, Math.round((igAccounts / tier.igLimit) * 100));
   const dmPct = Math.min(100, Math.round((dmLeads / tier.dmQuota) * 100));
   const reelPct = Math.min(100, Math.round((reelsPerMonth / tier.reelsQuota) * 100));
@@ -267,31 +281,59 @@ export function PricingCalculatorClient() {
                   <span className="text-xs font-medium text-[#525866]">
                     Your recommended plan
                   </span>
-                  <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-[#F8F9FB] p-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setCurrency("usd")}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 font-medium transition-colors",
-                        currency === "usd"
-                          ? "bg-[#EFF6FF] text-[#1D4ED8] shadow-xs"
-                          : "text-[#667085]"
-                      )}
-                    >
-                      USD ($)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCurrency("inr")}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 font-medium transition-colors",
-                        currency === "inr"
-                          ? "bg-[#EFF6FF] text-[#1D4ED8] shadow-xs"
-                          : "text-[#667085]"
-                      )}
-                    >
-                      INR (₹)
-                    </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-[#F8F9FB] p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setBillingCycle("monthly")}
+                        className={cn(
+                          "rounded-md px-2.5 py-1 font-medium transition-colors",
+                          billingCycle === "monthly"
+                            ? "bg-white text-[#0B0D12] shadow-xs"
+                            : "text-[#667085]"
+                        )}
+                      >
+                        Monthly
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBillingCycle("annually")}
+                        className={cn(
+                          "rounded-md px-2.5 py-1 font-medium transition-colors",
+                          billingCycle === "annually"
+                            ? "bg-[#EFF6FF] text-[#1D4ED8] shadow-xs"
+                            : "text-[#667085]"
+                        )}
+                      >
+                        Yearly −20%
+                      </button>
+                    </div>
+                    <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-[#F8F9FB] p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("usd")}
+                        className={cn(
+                          "rounded-md px-2.5 py-1 font-medium transition-colors",
+                          currency === "usd"
+                            ? "bg-[#0B0D12] text-white shadow-xs"
+                            : "text-[#667085]"
+                        )}
+                      >
+                        USD
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("inr")}
+                        className={cn(
+                          "rounded-md px-2.5 py-1 font-medium transition-colors",
+                          currency === "inr"
+                            ? "bg-[#0B0D12] text-white shadow-xs"
+                            : "text-[#667085]"
+                        )}
+                      >
+                        INR
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -302,17 +344,26 @@ export function PricingCalculatorClient() {
                   <span className="font-display text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] tabular-nums">
                     {displayPrice}
                   </span>
-                  {currency === "usd" && (
+                  {isAnnual && currency === "usd" && (
                     <span className="text-sm text-[#94A3B8] line-through tabular-nums">
                       ${tier.monthly}
                     </span>
                   )}
+                  {isAnnual && currency === "inr" && (
+                    <span className="text-sm text-[#94A3B8] line-through tabular-nums">
+                      ₹{tier.monthlyInr.toLocaleString("en-IN")}
+                    </span>
+                  )}
                   <span className="text-sm text-[#525866]">/ month</span>
                 </div>
-                <p className="mt-1.5 text-xs text-[#525866]">
+                <p className="mt-1.5 text-xs text-[#525866] tabular-nums">
                   {currency === "inr"
-                    ? "Billed monthly via Razorpay (UPI & Cards) · 7-day free trial"
-                    : "Launch rate (VIBE20 −20%) · Billed monthly · 7-day free trial"}
+                    ? isAnnual
+                      ? `Billed yearly (₹${tier.annualTotalInr.toLocaleString("en-IN")}/yr) via Razorpay`
+                      : "Billed monthly via Razorpay (UPI & Cards) · 7-day trial"
+                    : isAnnual
+                      ? `Billed yearly ($${tier.annualTotal.toLocaleString("en-US")}/yr) via Dodo · 7-day trial`
+                      : `${tier.summary} · 7-day free trial`}
                 </p>
 
                 {/* Live Quota Bars */}
@@ -367,7 +418,7 @@ export function PricingCalculatorClient() {
 
               <div className="mt-8 space-y-3">
                 <Link
-                  href={`/login?mode=signup&plan=${encodeURIComponent(recommendedId)}&cycle=monthly`}
+                  href={`/login?mode=signup&plan=${encodeURIComponent(recommendedId)}&cycle=${encodeURIComponent(billingCycle)}`}
                   className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(29,78,216,0.22)] transition-colors hover:bg-[#1E40AF]"
                 >
                   Get started with {tier.name}
@@ -400,6 +451,8 @@ export function PricingCalculatorClient() {
       ) : (
         <PricingComponent
           plans={INBOXHOG_PRICING_PLANS}
+          billingCycle={billingCycle}
+          onCycleChange={setBillingCycle}
           currency={currency}
           onCurrencyChange={setCurrency}
           onPlanSelect={handlePlanSelect}

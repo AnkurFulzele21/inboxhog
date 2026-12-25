@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Check,
   CreditCard,
-  LockKey,
   SignOut,
   X,
 } from "@phosphor-icons/react";
@@ -69,13 +68,9 @@ function formatInr(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-function formatLaunchUsd(monthlyUsd: number): string {
-  return (monthlyUsd * 0.8).toFixed(2);
-}
-
 export function SubscribeGateClient({
   plans,
-  launchCoupon,
+  launchCoupon: _launchCoupon,
   dodoReady,
   razorpayReady,
   hasAnnualDodo = false,
@@ -84,19 +79,14 @@ export function SubscribeGateClient({
   trialUsed,
   trialExpired,
   selectedPlan,
-  initialCycle = "monthly",
+  initialCycle = "annually",
   userEmail,
   workspaceName,
   isAdmin,
 }: SubscribeGateClientProps) {
   const router = useRouter();
   const [currency, setCurrency] = useState<"usd" | "inr">("usd");
-  const activeHasAnnual = currency === "inr" ? hasAnnualRazorpay : hasAnnualDodo;
-  const [cycle, setCycle] = useState<"monthly" | "annually">(
-    initialCycle === "annually" && activeHasAnnual ? "annually" : "monthly"
-  );
-  const effectiveCycle: "monthly" | "annually" =
-    activeHasAnnual && cycle === "annually" ? "annually" : "monthly";
+  const [cycle, setCycle] = useState<"monthly" | "annually">(initialCycle);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -139,7 +129,7 @@ export function SubscribeGateClient({
         body: JSON.stringify({
           plan: planId,
           cycle: hasAnnualDodo && cycle === "annually" ? "annually" : "monthly",
-          applyLaunchCoupon: !(hasAnnualDodo && cycle === "annually"),
+          applyLaunchCoupon: false,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -224,18 +214,7 @@ export function SubscribeGateClient({
       <main className="mx-auto max-w-6xl px-5 py-12 md:py-16">
         {/* Header */}
         <div className="mx-auto max-w-2xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#D4E0FA] bg-white px-3.5 py-1 text-xs font-medium text-[#0132CD]">
-            <LockKey size={14} weight="bold" />
-            <span>
-              {trialExpired
-                ? "7-day trial ended"
-                : trialUsed
-                  ? "Subscription required"
-                  : "Step 1 of 2 · Activate workspace"}
-            </span>
-          </div>
-
-          <h1 className="mt-5 font-sans text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-5xl">
+          <h1 className="font-sans mt-1 text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-5xl">
             {trialExpired ? (
               <>
                 Your trial ended.{" "}
@@ -257,39 +236,39 @@ export function SubscribeGateClient({
             Start your 7-day trial or subscribe securely via{" "}
             <strong className="font-semibold text-[#0B0D12]">Razorpay (INR · UPI/Cards)</strong> or{" "}
             <strong className="font-semibold text-[#0B0D12]">Dodo Payments (USD · Global)</strong>.
-            Launch discount{" "}
-            <span className="rounded bg-[#EBF1FF] px-1.5 py-0.5 font-mono text-xs font-semibold text-[#0132CD]">
-              {launchCoupon}
-            </span>{" "}
-            (20% off) applies automatically on Dodo checkout.
+            Save 20% with yearly billing on every plan.
           </p>
 
-          {/* Billing Cycle (only when annual SKUs exist) + Gateway Currency Toggles */}
+          {/* Billing Cycle + Gateway Currency Toggles */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            {activeHasAnnual && (
-              <div className="inline-flex items-center rounded-full border border-[#D4E0FA] bg-white p-1 text-xs shadow-xs">
-                <button
-                  type="button"
-                  onClick={() => setCycle("monthly")}
-                  className={cn(
-                    "rounded-full px-4 py-1.5 font-semibold transition-colors",
-                    effectiveCycle === "monthly" ? "bg-[#0B0D12] text-white" : "text-[#52607A]"
-                  )}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCycle("annually")}
-                  className={cn(
-                    "rounded-full px-4 py-1.5 font-semibold transition-colors",
-                    effectiveCycle === "annually" ? "bg-[#0132CD] text-white" : "text-[#52607A]"
-                  )}
-                >
-                  Annually · Save 20%
-                </button>
-              </div>
-            )}
+            <div
+              role="group"
+              aria-label="Select billing cycle"
+              className="inline-flex items-center rounded-full border border-[#D4E0FA] bg-white p-1 text-xs shadow-xs"
+            >
+              <button
+                type="button"
+                aria-pressed={cycle === "monthly"}
+                onClick={() => setCycle("monthly")}
+                className={cn(
+                  "rounded-full px-4 py-1.5 font-semibold transition-colors",
+                  cycle === "monthly" ? "bg-[#0B0D12] text-white" : "text-[#52607A] hover:text-[#0B0D12]"
+                )}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                aria-pressed={cycle === "annually"}
+                onClick={() => setCycle("annually")}
+                className={cn(
+                  "rounded-full px-4 py-1.5 font-semibold transition-colors",
+                  cycle === "annually" ? "bg-[#0132CD] text-white" : "text-[#52607A] hover:text-[#0B0D12]"
+                )}
+              >
+                Yearly · Save 20%
+              </button>
+            </div>
 
             <div
               role="group"
@@ -352,12 +331,15 @@ export function SubscribeGateClient({
             const isBusy = busyAction !== null;
             const dodoAnnualActive = hasAnnualDodo && cycle === "annually";
             const razorpayAnnualActive = hasAnnualRazorpay && cycle === "annually";
-            const usdLabel = dodoAnnualActive
-              ? `$${plan.discountedLaunchUsd}`
-              : `$${formatLaunchUsd(plan.monthlyPriceUsd)}`;
+            const usdMonthlyDisplay = dodoAnnualActive
+              ? plan.discountedLaunchUsd
+              : plan.monthlyPriceUsd;
+            const usdLabel = `$${usdMonthlyDisplay}`;
+            const usdAnnualTotal = plan.discountedLaunchUsd * 12;
             const inrPrice = razorpayAnnualActive
               ? plan.annualMonthlyInr
               : plan.monthlyPriceInr;
+            const inrAnnualTotal = plan.annualMonthlyInr * 12;
 
             return (
               <div
@@ -394,9 +376,14 @@ export function SubscribeGateClient({
                     <span className="font-sans text-4xl font-semibold tracking-tight text-[#0B0D12] tabular-nums">
                       {currency === "inr" ? formatInr(inrPrice) : usdLabel}
                     </span>
-                    {currency === "usd" && !dodoAnnualActive && (
+                    {currency === "usd" && dodoAnnualActive && (
                       <span className="text-sm text-[#98A2B3] line-through tabular-nums">
                         ${plan.monthlyPriceUsd}
+                      </span>
+                    )}
+                    {currency === "inr" && razorpayAnnualActive && (
+                      <span className="text-sm text-[#98A2B3] line-through tabular-nums">
+                        {formatInr(plan.monthlyPriceInr)}
                       </span>
                     )}
                     <span className="text-sm text-[#52607A]">/ month</span>
@@ -407,11 +394,11 @@ export function SubscribeGateClient({
                   <p className="mt-1.5 text-[11.5px] text-[#667085] tabular-nums">
                     {currency === "inr"
                       ? razorpayAnnualActive
-                        ? `Billed annually · Or ${usdLabel}/mo USD via Dodo`
-                        : `Billed monthly · Or ${usdLabel}/mo USD via Dodo`
+                        ? `Billed yearly (${formatInr(inrAnnualTotal)}/yr) via Razorpay`
+                        : `Billed monthly via Razorpay · Or ${usdLabel}/mo USD`
                       : dodoAnnualActive
-                        ? `Billed annually · Or ${formatInr(inrPrice)}/mo INR via Razorpay`
-                        : `Billed monthly · ${launchCoupon} (20% off) auto-applied`}
+                        ? `Billed yearly ($${usdAnnualTotal.toLocaleString("en-US")}/yr) via Dodo`
+                        : `Billed monthly via Dodo · Or ${formatInr(inrPrice)}/mo INR`}
                   </p>
                 </div>
 
@@ -483,7 +470,9 @@ export function SubscribeGateClient({
                       ? "Opening Razorpay..."
                       : !razorpayReady
                         ? "Razorpay (coming online)"
-                        : `Pay with Razorpay (${formatInr(inrPrice)}/mo)`}
+                        : razorpayAnnualActive
+                          ? `Pay with Razorpay (${formatInr(inrPrice)}/mo · yearly)`
+                          : `Pay with Razorpay (${formatInr(inrPrice)}/mo)`}
                   </button>
 
                   <button
@@ -504,7 +493,9 @@ export function SubscribeGateClient({
                       ? "Opening Dodo Payments..."
                       : !dodoReady
                         ? "Dodo Payments (unavailable)"
-                        : `Pay with Dodo Payments (${usdLabel}/mo)`}
+                        : dodoAnnualActive
+                          ? `Pay with Dodo Payments (${usdLabel}/mo · yearly)`
+                          : `Pay with Dodo Payments (${usdLabel}/mo)`}
                   </button>
 
                   {!dodoReady && !razorpayReady && !canStartTrialHere && (

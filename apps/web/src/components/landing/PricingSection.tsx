@@ -13,9 +13,9 @@ import {
 export function PricingSection() {
   const router = useRouter();
 
-  const handlePlanSelect = (planId: string) => {
+  const handlePlanSelect = (planId: string, cycle: "monthly" | "annually") => {
     router.push(
-      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=monthly`
+      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
     );
   };
 

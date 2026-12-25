@@ -27,8 +27,8 @@ What happens in the loop:
 
 ## Why Creators & Builders Use InboxHog
 
-- **Replace flowchart spaghetti with 3-field Playbooks:** Trigger & keywords, AI closer goal + approved links, and `draft_approve` vs `auto_send` safety mode.
-- **Official Meta Graph API (Unified Login ready):** Supports Meta's 2026 Unified Login (`META_LOGIN_CONFIG_ID` non-expiring System User tokens) and legacy Instagram Business Login.
+- **Replace flowchart spaghetti with 3-field Automations:** Trigger & keywords, AI closer goal + approved links, and `draft_approve` vs `auto_send` safety mode.
+- **Instagram Platform API (Unified Login ready):** Supports Meta's Unified Login (`META_LOGIN_CONFIG_ID`) and legacy Instagram Business Login.
 - **Agent-First from day one:** Control everything from the web dashboard, a zero-dependency OAuth 2.1 CLI (`inboxhog@0.2.1`), or Claude/ChatGPT via Remote Streamable HTTP MCP (`/api/mcp`).
 - **Self-Host Cloud MCP Proxy:** Keep your own Docker instance private on your VPS while pairing Claude/ChatGPT over InboxHog's encrypted, SSRF-hardened Cloud Proxy.
 
@@ -46,9 +46,9 @@ npx inboxhog login --url https://inboxhog.com
 npx inboxhog whoami
 npx inboxhog logout
 
-# List existing Playbooks or create a 3-field Comment-to-DM Playbook
+# List existing Automations or create a 3-field Comment-to-DM Automation
 npx inboxhog playbooks:list --json
-npx inboxhog playbooks:create --keyword GUIDE --offer https://inboxhog.com/guide --mode draft_approve --json
+npx inboxhog playbooks:create --keyword GUIDE --offer https://yourbrand.com/guide --mode draft_approve --json
 
 # Upload & schedule an Instagram Reel
 npx inboxhog reels:schedule --video ./demo.mp4 --caption "Comment GUIDE" --at 2026-12-25T15:00:00Z --json
@@ -90,13 +90,24 @@ RFC 8414 & RFC 9728 discovery metadata (`/.well-known/oauth-authorization-server
 ```bash
 # 1. Clone and configure environment
 cp .env.example .env
+# `.env.example` defaults to `INBOXHOG_SELF_HOSTED=true` so every feature is unlocked free under GNU AGPL-3.0.
 # Generate encryption key: openssl rand -hex 32
-# Fill Supabase, Meta, Upstash QStash, and 1 AI provider key.
+# Fill Supabase, Meta, Upstash QStash, Cloudflare R2, and 1 AI provider key.
 
-# 2. Run the 3 SQL migrations in Supabase SQL Editor:
+# 2. Run all 13 SQL migrations in order in Supabase SQL Editor:
 #    supabase/migrations/0001_initial_schema.sql
 #    supabase/migrations/0002_enable_realtime.sql
 #    supabase/migrations/0003_oauth_agent_tables.sql
+#    supabase/migrations/0004_workspace_api_keys.sql
+#    supabase/migrations/0005_company_saas_os.sql
+#    supabase/migrations/0006_usage_quotas.sql
+#    supabase/migrations/0007_meta_compliance.sql
+#    supabase/migrations/0008_realtime_and_indexes.sql
+#    supabase/migrations/0009_reel_scheduler_options.sql
+#    supabase/migrations/0010_automation_interactive_buttons.sql
+#    supabase/migrations/0011_audit_logs_billing_guard.sql
+#    supabase/migrations/0012_meta_compliance_phase2.sql
+#    supabase/migrations/0013_subscription_event_ordering.sql
 
 # 3. Build and start on port 3005
 docker compose up -d --build
@@ -132,7 +143,7 @@ See [`docs/DEPLOY_TEMPLATES.md`](./docs/DEPLOY_TEMPLATES.md) for step-by-step de
 | `packages/shared` | `@inboxhog/shared` | Zod schemas, AES-256-GCM vault, SSRF guards, R2 SigV4, rate limiter, CSV exporter |
 | `packages/cli` | `inboxhog` | Zero-dependency OAuth 2.1 CLI (`v0.2.1`) |
 | `skills/inboxhog` | `SKILL.md` | Installable workflow skill for OpenClaw, Claude Code, Cursor & Antigravity |
-| `supabase/migrations` | SQL | `0001` schema/RLS, `0002` Realtime, `0003` OAuth 2.1 agent tables |
+| `supabase/migrations` | SQL | `0001`–`0013` schema/RLS, Realtime, OAuth 2.1, quotas, Meta compliance & webhook event ordering |
 
 ---
 

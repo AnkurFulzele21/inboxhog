@@ -23,6 +23,8 @@ export interface PriceTier {
   priceMonthly: number;
   launchPriceUsd: number;
   priceMonthlyInr: number;
+  monthlyEquivalentAnnuallyInr: number;
+  priceAnnuallyInr: number;
   priceAnnually: number;
   monthlyEquivalentAnnually: number;
   isPopular: boolean;
@@ -134,9 +136,11 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     description:
       "Solo creators turning Instagram Reels into inbound DM leads.",
     priceMonthly: 29,
-    launchPriceUsd: 23.2,
+    launchPriceUsd: 23,
     priceMonthlyInr: 2499,
-    priceAnnually: 278,
+    monthlyEquivalentAnnuallyInr: 1999,
+    priceAnnuallyInr: 23988,
+    priceAnnually: 276,
     monthlyEquivalentAnnually: 23,
     isPopular: false,
     buttonLabel: "Start 7-day trial",
@@ -153,9 +157,11 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     description:
       "Growing brands running AI Closer, CLI & Remote MCP agents.",
     priceMonthly: 79,
-    launchPriceUsd: 63.2,
+    launchPriceUsd: 63,
     priceMonthlyInr: 6499,
-    priceAnnually: 758,
+    monthlyEquivalentAnnuallyInr: 5199,
+    priceAnnuallyInr: 62388,
+    priceAnnually: 756,
     monthlyEquivalentAnnually: 63,
     isPopular: true,
     badge: "Most Popular",
@@ -173,9 +179,11 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     description:
       "Studios managing creator portfolios, BYO AI keys & client agents.",
     priceMonthly: 199,
-    launchPriceUsd: 159.2,
+    launchPriceUsd: 159,
     priceMonthlyInr: 16499,
-    priceAnnually: 1910,
+    monthlyEquivalentAnnuallyInr: 13199,
+    priceAnnuallyInr: 158388,
+    priceAnnually: 1908,
     monthlyEquivalentAnnually: 159,
     isPopular: false,
     buttonLabel: "Start Agency trial",
@@ -271,8 +279,8 @@ function ComparisonCell({
 
 export function PricingComponent({
   plans,
-  billingCycle: _billingCycle,
-  onCycleChange: _onCycleChange,
+  billingCycle: controlledCycle,
+  onCycleChange,
   currency: controlledCurrency,
   onCurrencyChange,
   onPlanSelect,
@@ -288,6 +296,13 @@ export function PricingComponent({
   const setCurrency = (next: PricingCurrency) => {
     if (onCurrencyChange) onCurrencyChange(next);
     else setInternalCurrency(next);
+  };
+  const [internalCycle, setInternalCycle] =
+    React.useState<BillingCycle>("annually");
+  const activeCycle = controlledCycle ?? internalCycle;
+  const setCycle = (next: BillingCycle) => {
+    if (onCycleChange) onCycleChange(next);
+    else setInternalCycle(next);
   };
   const [copiedDocker, setCopiedDocker] = React.useState(false);
   const [expandedPlanIds, setExpandedPlanIds] = React.useState<string[]>([]);
@@ -341,8 +356,51 @@ export function PricingComponent({
         </header>
       )}
 
-      {/* Currency Pill Toggle (USD Global / INR India) */}
-      <div className="mb-10 flex justify-center">
+      {/* Billing Cycle & Currency Pill Toggles (pure CSS transitions — zero layoutId teleport) */}
+      <div className="mb-10 flex flex-wrap items-center justify-center gap-3">
+        <div
+          role="group"
+          aria-label="Select billing cycle"
+          className="inline-flex items-center rounded-full border border-[#E4E7EC] bg-white p-1 shadow-[0_2px_10px_rgba(11,13,18,0.05)]"
+        >
+          {(
+            [
+              { id: "monthly", label: "Monthly" },
+              { id: "annually", label: "Yearly", badge: "Save 20%" },
+            ] as const
+          ).map((option) => {
+            const active = activeCycle === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCycle(option.id)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
+                  active
+                    ? "bg-[#1D4ED8] text-white shadow-[0_4px_14px_rgba(29,78,216,0.28)]"
+                    : "text-[#525866] hover:text-[#0B0D12]"
+                )}
+              >
+                <span>{option.label}</span>
+                {"badge" in option && option.badge ? (
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors",
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-[#EFF6FF] text-[#1D4ED8]"
+                    )}
+                  >
+                    {option.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
         <div
           role="group"
           aria-label="Select currency"
@@ -350,8 +408,8 @@ export function PricingComponent({
         >
           {(
             [
-              { id: "usd", label: "Global · USD $", badge: "VIBE20 −20%" },
-              { id: "inr", label: "India · INR ₹", badge: "UPI & Cards" },
+              { id: "usd", label: "USD $" },
+              { id: "inr", label: "INR ₹" },
             ] as const
           ).map((option) => {
             const active = activeCurrency === option.id;
@@ -362,28 +420,13 @@ export function PricingComponent({
                 aria-pressed={active}
                 onClick={() => setCurrency(option.id)}
                 className={cn(
-                  "relative inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
-                  active ? "text-white" : "text-[#525866] hover:text-[#0B0D12]"
+                  "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
+                  active
+                    ? "bg-[#0B0D12] text-white shadow-[0_4px_14px_rgba(11,13,18,0.18)]"
+                    : "text-[#525866] hover:text-[#0B0D12]"
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="pricing-currency-pill"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[#1D4ED8] shadow-[0_4px_14px_rgba(29,78,216,0.28)]"
-                  />
-                )}
-                <span className="relative z-10">{option.label}</span>
-                <span
-                  className={cn(
-                    "relative z-10 hidden rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:inline-block",
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-[#EFF6FF] text-[#1D4ED8]"
-                  )}
-                >
-                  {option.badge}
-                </span>
+                <span>{option.label}</span>
               </button>
             );
           })}
@@ -395,10 +438,11 @@ export function PricingComponent({
         <div className="grid items-stretch gap-6 md:grid-cols-3 lg:gap-7">
           {plans.map((plan) => {
             const isFeatured = plan.isPopular;
+            const isAnnual = activeCycle === "annually";
             const displayPrice =
               activeCurrency === "inr"
-                ? `₹${plan.priceMonthlyInr.toLocaleString("en-IN")}`
-                : `$${plan.launchPriceUsd.toFixed(2)}`;
+                ? `₹${(isAnnual ? plan.monthlyEquivalentAnnuallyInr : plan.priceMonthlyInr).toLocaleString("en-IN")}`
+                : `$${isAnnual ? plan.monthlyEquivalentAnnually : plan.priceMonthly}`;
             const suffix = "/mo";
             const extraCount = Math.max(0, plan.features.length - 6);
             const isExpanded = expandedPlanIds.includes(plan.id);
@@ -438,9 +482,14 @@ export function PricingComponent({
                     <span className="font-display text-[2.75rem] font-semibold leading-none tracking-[-0.04em] text-[#0B0D12] tabular-nums">
                       {displayPrice}
                     </span>
-                    {activeCurrency === "usd" && (
+                    {isAnnual && activeCurrency === "usd" && (
                       <span className="text-sm text-[#94A3B8] line-through tabular-nums">
                         ${plan.priceMonthly}
+                      </span>
+                    )}
+                    {isAnnual && activeCurrency === "inr" && (
+                      <span className="text-sm text-[#94A3B8] line-through tabular-nums">
+                        ₹{plan.priceMonthlyInr.toLocaleString("en-IN")}
                       </span>
                     )}
                     <span className="text-sm font-medium text-[#64748B]">
@@ -448,12 +497,16 @@ export function PricingComponent({
                     </span>
                   </div>
                   {activeCurrency === "inr" ? (
-                    <p className="mt-2 text-xs text-[#525866]">
-                      Billed monthly via Razorpay (UPI &amp; Cards) · 7-day trial
+                    <p className="mt-2 text-xs text-[#525866] tabular-nums">
+                      {isAnnual
+                        ? `Billed yearly (₹${plan.priceAnnuallyInr.toLocaleString("en-IN")}/yr) via Razorpay`
+                        : "Billed monthly via Razorpay (UPI & Cards) · 7-day trial"}
                     </p>
                   ) : (
-                    <p className="mt-2 text-xs text-[#525866]">
-                      Launch rate (VIBE20) · Billed monthly · 7-day trial
+                    <p className="mt-2 text-xs text-[#525866] tabular-nums">
+                      {isAnnual
+                        ? `Billed yearly ($${plan.priceAnnually.toLocaleString("en-US")}/yr) via Dodo · 7-day trial`
+                        : "Billed monthly via Dodo Payments · 7-day trial"}
                     </p>
                   )}
                 </div>
@@ -498,7 +551,7 @@ export function PricingComponent({
                 <div className="mt-6 pt-2">
                   <button
                     type="button"
-                    onClick={() => onPlanSelect(plan.id, "monthly")}
+                    onClick={() => onPlanSelect(plan.id, activeCycle)}
                     aria-label={`Select ${plan.name} plan for ${displayPrice}${suffix}`}
                     className={cn(
                       "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
@@ -651,15 +704,18 @@ export function PricingComponent({
 }
 
 export default function InboxHogPricingCard() {
+  const [cycle, setCycle] = React.useState<BillingCycle>("annually");
   const [currency, setCurrency] = React.useState<PricingCurrency>("usd");
 
-  const handlePlanSelect = (planId: string) => {
-    window.location.href = `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=monthly`;
+  const handlePlanSelect = (planId: string, selectedCycle: BillingCycle) => {
+    window.location.href = `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(selectedCycle)}`;
   };
 
   return (
     <PricingComponent
       plans={INBOXHOG_PRICING_PLANS}
+      billingCycle={cycle}
+      onCycleChange={setCycle}
       currency={currency}
       onCurrencyChange={setCurrency}
       onPlanSelect={handlePlanSelect}

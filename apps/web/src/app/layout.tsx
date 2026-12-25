@@ -4,6 +4,7 @@ import "@fontsource-variable/figtree";
 import "@fontsource/instrument-serif";
 import "@fontsource/instrument-serif/400-italic.css";
 import { fontVariables } from "@/lib/fonts";
+import { ScrollResetOnReload } from "@/components/ScrollResetOnReload";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -52,7 +53,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
     description:
-      "Schedule Reels, automate Comment-to-DM Playbooks, and close leads via Web UI, npx inboxhog CLI, or Remote MCP. Self-host free under GNU AGPL-3.0.",
+      "Schedule Reels, automate Comment-to-DM Automations, and close leads via Web UI, npx inboxhog CLI, or Remote MCP. Self-host free under GNU AGPL-3.0.",
     images: ["/brand/inboxhog-og.png"],
   },
   icons: {
@@ -73,6 +74,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={fontVariables}>
       <body className="min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)] font-sans antialiased selection:bg-[var(--color-bg-sky)] selection:text-[var(--color-text-primary)]">
+        <ScrollResetOnReload />
         {children}
       </body>
     </html>
