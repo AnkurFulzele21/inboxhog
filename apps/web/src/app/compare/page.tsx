@@ -44,7 +44,7 @@ export default function ComparePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildCompareGraph()) }}
       />
-      <PublicHeader />
+      <PublicHeader showSearch={false} />
       <main>
         <ComparePageClient />
       </main>

@@ -44,7 +44,7 @@ export default function PricingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildPricingGraph()) }}
       />
-      <PublicHeader />
+      <PublicHeader showSearch={false} />
       <main>
         <PricingCalculatorClient />
       </main>

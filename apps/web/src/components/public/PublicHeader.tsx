@@ -21,6 +21,7 @@ export function PublicHeader({ showSearch = true }: { showSearch?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    if (!showSearch) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -29,7 +30,7 @@ export function PublicHeader({ showSearch = true }: { showSearch?: boolean }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [showSearch]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -171,7 +172,9 @@ export function PublicHeader({ showSearch = true }: { showSearch?: boolean }) {
         ) : null}
       </header>
 
-      <SiteSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {showSearch ? (
+        <SiteSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      ) : null}
     </>
   );
 }

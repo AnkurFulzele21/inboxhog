@@ -354,16 +354,7 @@ export function ScrollInsetHero() {
 
         {/* Top Editorial Header */}
         <div className="relative z-10 mx-auto max-w-5xl px-1 text-center sm:px-6">
-          <a
-            href="#pricing"
-            className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#DBEAFE] bg-white/88 px-3 py-1.5 text-[11.5px] font-medium text-[#1E40AF] shadow-[0_2px_10px_rgba(29,78,216,0.06)] backdrop-blur-sm transition-colors hover:bg-white sm:px-3.5 sm:text-xs"
-          >
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
-            <span className="truncate">Open-Source · Instagram Platform API · Unlimited Contacts</span>
-            <ArrowRight className="h-3 w-3 shrink-0" weight="bold" />
-          </a>
-
-          <h1 className="font-display mx-auto mt-5 max-w-[960px] text-[2.1rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-6 sm:text-[3.05rem] lg:text-[4.05rem]">
+          <h1 className="font-display mx-auto mt-1 max-w-[960px] text-[2.1rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-2 sm:text-[3.05rem] lg:text-[4.05rem]">
             The Agentic Social Media{" "}
             <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
               Scheduling &amp; Inbound
