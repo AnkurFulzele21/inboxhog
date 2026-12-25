@@ -10,6 +10,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { sendFounderWelcomeEmail } from "@/lib/email";
+import { trackServerRevenueEvent } from "@/lib/server-analytics";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -187,6 +189,16 @@ export async function POST(request: NextRequest) {
         { status: 500, headers: NO_STORE }
       );
     }
+  }
+
+  void trackServerRevenueEvent({
+    event: "trial_started",
+    workspaceId: context.workspaceId,
+    plan: parsed.data.plan,
+    provider: "inboxhog_trial",
+  });
+  if (context.email) {
+    void sendFounderWelcomeEmail({ to: context.email, trigger: "trial" });
   }
 
   return NextResponse.json(

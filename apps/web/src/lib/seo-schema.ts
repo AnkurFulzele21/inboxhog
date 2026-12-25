@@ -241,6 +241,21 @@ export function buildTechArticleNode(params: {
   };
 }
 
+export function buildDemoVideoNode() {
+  return {
+    "@type": "VideoObject",
+    "@id": `${SITE_URL}/#demo-video`,
+    name: "InboxHog 30-Second Product Walkthrough — Reel Scheduler & AI DM Closer",
+    description:
+      "Watch how InboxHog schedules an Instagram Reel, triggers a Comment-to-DM automation, captures emails, and exposes 8 Remote MCP tools for AI agents.",
+    thumbnailUrl: [`${SITE_URL}/videos/inboxhog-demo-poster.jpg`],
+    contentUrl: `${SITE_URL}/videos/inboxhog-demo.mp4`,
+    uploadDate: "2026-12-25",
+    duration: "PT30S",
+    publisher: { "@id": ORG_ID },
+  };
+}
+
 export function buildHomeGraph() {
   return {
     "@context": "https://schema.org",
@@ -249,6 +264,44 @@ export function buildHomeGraph() {
       buildWebSiteNode(),
       buildSoftwareApplicationNode(),
       buildSoftwareSourceCodeNode(),
+      buildDemoVideoNode(),
+    ],
+  };
+}
+
+export function buildBofuCompareGraph(params: {
+  slug: string;
+  headline: string;
+  description: string;
+  breadcrumbLabel: string;
+  faqs: Array<{ q: string; a: string }>;
+}) {
+  const path = `/compare/${params.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildOrganizationNode(),
+      buildTechArticleNode({
+        headline: params.headline,
+        description: params.description,
+        path,
+      }),
+      {
+        "@type": "FAQPage",
+        mainEntity: params.faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.a,
+          },
+        })),
+      },
+      buildBreadcrumbList([
+        { name: "Home", path: "/" },
+        { name: "Compare", path: "/compare" },
+        { name: params.breadcrumbLabel, path },
+      ]),
     ],
   };
 }

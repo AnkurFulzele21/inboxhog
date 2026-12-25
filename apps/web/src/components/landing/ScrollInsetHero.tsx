@@ -134,9 +134,9 @@ interface SampleLead {
 
 const SAMPLE_LEADS: SampleLead[] = [
   {
-    handle: "@maya.builds",
+    handle: "@sample.viewer",
     keyword: "GUIDE",
-    email: "maya@studio.example",
+    email: "viewer@example.com",
     intent: "Hot",
     status: "Synced to CRM",
   },
@@ -813,12 +813,12 @@ export function ScrollInsetHero() {
                             <div className="flex items-center gap-2.5">
                               <img
                                 src="/images/creator-card-1.jpg"
-                                alt="@maya.builds"
+                                alt="@ankur_mp4 preview"
                                 className="h-8 w-8 rounded-full object-cover object-top"
                               />
                               <div>
                                 <p className="text-xs font-semibold text-[#0B0D12]">
-                                  Inbox &rsaquo; <span className="font-mono">@maya.builds</span>
+                                  Inbox &rsaquo; <span className="font-mono">@sample.viewer</span>
                                 </p>
                               </div>
                             </div>
@@ -855,10 +855,10 @@ export function ScrollInsetHero() {
                           <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-mono text-xs font-semibold text-[#0B0D12]">
-                                @maya.builds
+                                @sample.viewer
                               </span>
                               <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]">
-                                maya@studio.example
+                                viewer@example.com
                               </span>
                             </div>
                             <p className="mt-2 text-sm leading-relaxed text-[#334155]">

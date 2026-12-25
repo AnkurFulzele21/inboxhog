@@ -16,6 +16,7 @@ import { StatusNotice } from "@/components/ui/status-notice";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
 import { cn } from "@/lib/utils";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 interface SubscribeGateClientProps {
   plans: ReadonlyArray<DodoPlanDefinition>;
@@ -91,6 +92,7 @@ export function SubscribeGateClient({
   const [error, setError] = useState<string | null>(null);
 
   async function startTrial(planId: "starter" | "pro") {
+    trackAnalyticsEvent("trial_started", { plan: planId, source: "subscribe" });
     setError(null);
     setBusyAction(`trial:${planId}`);
     try {
@@ -120,6 +122,11 @@ export function SubscribeGateClient({
   }
 
   async function startDodoCheckout(planId: "starter" | "pro" | "agency") {
+    trackAnalyticsEvent("checkout_started", {
+      plan: planId,
+      gateway: "dodo_payments",
+      cycle,
+    });
     setError(null);
     setBusyAction(`dodo:${planId}`);
     try {
@@ -154,6 +161,11 @@ export function SubscribeGateClient({
   }
 
   async function startRazorpayCheckout(planId: "starter" | "pro" | "agency") {
+    trackAnalyticsEvent("checkout_started", {
+      plan: planId,
+      gateway: "razorpay",
+      cycle,
+    });
     setError(null);
     setBusyAction(`razorpay:${planId}`);
     try {

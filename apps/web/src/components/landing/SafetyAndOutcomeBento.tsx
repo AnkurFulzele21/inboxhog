@@ -166,7 +166,7 @@ export function SafetyAndOutcomeBento() {
 
             <div className="mt-7 divide-y divide-[#E4ECFA] overflow-hidden rounded-2xl border border-[#E4ECFA]">
               {[
-                { handle: "@maya.builds", email: "maya@studio.example", tag: "Hot" },
+                { handle: "@sample.viewer", email: "viewer@example.com", tag: "Hot" },
                 { handle: "@arjun.ships", email: "arjun@shipfast.example", tag: "Hot" },
                 { handle: "@sara.growth", email: "sara@agency.example", tag: "Warm" },
               ].map((lead) => (

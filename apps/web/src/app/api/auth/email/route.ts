@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { verifyTurnstileServer } from "@/lib/turnstile";
+import { sendFounderWelcomeEmail } from "@/lib/email";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -189,6 +190,7 @@ export async function POST(request: NextRequest) {
         { status, headers: NO_STORE }
       );
     }
+    void sendFounderWelcomeEmail({ to: email, trigger: "signup" });
     return NextResponse.json(
       { ok: true, mode: "signup", hasSession: Boolean(data.session), nextPath },
       { status: 200, headers: NO_STORE }

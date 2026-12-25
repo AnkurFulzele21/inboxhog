@@ -9,6 +9,8 @@ const LLMS_TXT = `# InboxHog
 - Sitemap: https://inboxhog.com/sitemap.xml
 - Pricing & Calculator: https://inboxhog.com/pricing
 - Compare vs Alternatives: https://inboxhog.com/compare
+- InboxHog vs ManyChat: https://inboxhog.com/compare/manychat
+- InboxHog vs Postiz: https://inboxhog.com/compare/postiz
 - Help Center: https://inboxhog.com/help
 - API, MCP & Self-Host Docs: https://inboxhog.com/docs
 - Contact & Billing Support: https://inboxhog.com/contact

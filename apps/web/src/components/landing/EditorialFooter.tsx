@@ -26,6 +26,8 @@ export function EditorialFooter() {
             links: [
               { label: "Pricing", href: "/pricing" },
               { label: "Compare", href: "/compare" },
+              { label: "vs ManyChat", href: "/compare/manychat" },
+              { label: "vs Postiz", href: "/compare/postiz" },
               { label: "Help Center", href: "/help" },
               { label: "API & MCP Docs", href: "/docs" },
             ],
@@ -47,10 +49,49 @@ export function EditorialFooter() {
               { label: "llms.txt", href: "/llms.txt" },
               { label: "Sitemap", href: "/sitemap.xml" },
               { label: "Webhooks Guide", href: "/docs#webhooks" },
+              {
+                label: "Book Setup Call",
+                href:
+                  process.env.NEXT_PUBLIC_BOOKING_URL?.trim() ||
+                  "mailto:support@inboxhog.com?subject=15-min%20InboxHog%20Setup%20Call",
+              },
             ],
           },
         ]}
-        socials={[]}
+        socials={[
+          {
+            icon: "instagram",
+            href: "https://instagram.com/ankur_mp4",
+            label: "InboxHog Founder on Instagram",
+          },
+          ...(process.env.NEXT_PUBLIC_SOCIAL_X_URL?.trim()
+            ? [
+                {
+                  icon: "x" as const,
+                  href: process.env.NEXT_PUBLIC_SOCIAL_X_URL.trim(),
+                  label: "InboxHog on X",
+                },
+              ]
+            : []),
+          ...(process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN_URL?.trim()
+            ? [
+                {
+                  icon: "linkedin" as const,
+                  href: process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN_URL.trim(),
+                  label: "InboxHog on LinkedIn",
+                },
+              ]
+            : []),
+          ...(process.env.NEXT_PUBLIC_SOCIAL_YOUTUBE_URL?.trim()
+            ? [
+                {
+                  icon: "youtube" as const,
+                  href: process.env.NEXT_PUBLIC_SOCIAL_YOUTUBE_URL.trim(),
+                  label: "InboxHog on YouTube",
+                },
+              ]
+            : []),
+        ]}
         copyright="© 2026 Buildkar Media (UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) · InboxHog is operated by Buildkar Media and is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram. · GNU AGPL-3.0"
         legal={[
           { label: "Privacy Policy", href: "/privacy" },

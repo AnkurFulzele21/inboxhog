@@ -11,6 +11,7 @@ import {
   type PricingCurrency,
 } from "@/components/ui/pricing-card";
 import { cn } from "@/lib/utils";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 type TierId = "starter" | "pro" | "agency";
 
@@ -90,6 +91,7 @@ export function PricingCalculatorClient() {
   const [needsAiAndMcp, setNeedsAiAndMcp] = useState(true);
 
   const handlePlanSelect = (planId: string, cycle: BillingCycle) => {
+    trackAnalyticsEvent("plan_selected", { plan: planId, cycle, source: "pricing" });
     router.push(
       `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
     );

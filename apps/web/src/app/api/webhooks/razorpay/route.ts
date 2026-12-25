@@ -8,6 +8,7 @@ import {
 } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendOperationalAlertEmail } from "@/lib/email";
+import { trackServerRevenueEvent } from "@/lib/server-analytics";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const MAX_BODY_BYTES = 262_144;
@@ -419,6 +420,16 @@ export async function POST(request: NextRequest) {
     });
     if (auditRes.error) {
       console.error("[razorpay-webhook] audit log failed:", auditRes.error.message);
+    }
+
+    if (eventType === "subscription.activated") {
+      void trackServerRevenueEvent({
+        event: "subscription_paid",
+        workspaceId,
+        plan: effectivePlan ?? undefined,
+        provider: "razorpay",
+        currency: "INR",
+      });
     }
 
     const customerEmail = parsed.data.payload?.payment?.entity?.email;

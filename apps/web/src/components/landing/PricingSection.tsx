@@ -5,6 +5,7 @@ import {
   INBOXHOG_PRICING_PLANS,
   PricingComponent,
 } from "@/components/ui/pricing-card";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 /**
  * Homepage pricing showcase powered by InboxHog's Monid Cobalt Clean
@@ -14,6 +15,7 @@ export function PricingSection() {
   const router = useRouter();
 
   const handlePlanSelect = (planId: string, cycle: "monthly" | "annually") => {
+    trackAnalyticsEvent("plan_selected", { plan: planId, cycle, source: "home" });
     router.push(
       `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
     );

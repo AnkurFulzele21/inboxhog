@@ -5,6 +5,7 @@ import "@fontsource/instrument-serif";
 import "@fontsource/instrument-serif/400-italic.css";
 import { fontVariables } from "@/lib/fonts";
 import { ScrollResetOnReload } from "@/components/ScrollResetOnReload";
+import { AnalyticsProviders } from "@/components/analytics/AnalyticsProviders";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -75,6 +76,7 @@ export default function RootLayout({
     <html lang="en" className={fontVariables}>
       <body className="min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)] font-sans antialiased selection:bg-[var(--color-bg-sky)] selection:text-[var(--color-text-primary)]">
         <ScrollResetOnReload />
+        <AnalyticsProviders />
         {children}
       </body>
     </html>

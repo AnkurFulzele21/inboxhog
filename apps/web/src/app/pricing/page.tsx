@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { PricingCalculatorClient } from "@/components/public/PricingCalculatorClient";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
+import { FounderHelpPill } from "@/components/public/FounderHelpPill";
 import { buildPricingGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
@@ -49,6 +50,7 @@ export default function PricingPage() {
         <PricingCalculatorClient />
       </main>
       <EditorialFooter />
+      <FounderHelpPill />
     </div>
   );
 }

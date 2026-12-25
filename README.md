@@ -16,7 +16,9 @@
 
 ## Demo
 
-> **Live demo clip slot:** Record and commit the 45-second phone Reel-to-Lead walkthrough (`docs/assets/inboxhog-demo.gif`) here before tagging `v1.0.0`.
+[![Watch 30s InboxHog Demo — Reel Scheduler & AI DM Closer](./docs/assets/inboxhog-demo-poster.jpg)](https://inboxhog.com/videos/inboxhog-demo.mp4)
+
+> Click the preview above to watch the 30-second live product walkthrough at [inboxhog.com/videos/inboxhog-demo.mp4](https://inboxhog.com/videos/inboxhog-demo.mp4).
 
 What happens in the loop:
 1. Schedule an Instagram Reel (direct-to-R2 upload) with a 3-field Playbook attached.

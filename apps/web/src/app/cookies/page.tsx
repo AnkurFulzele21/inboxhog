@@ -122,6 +122,14 @@ export default function CookiesPage() {
                   <td className="px-4 py-3">Remembers dashboard UI state (e.g., sidebar/view preferences)</td>
                   <td className="px-4 py-3 whitespace-nowrap">Until cleared</td>
                 </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    DataFast &amp; PostHog
+                  </td>
+                  <td className="px-4 py-3">Cookieless / in-memory analytics</td>
+                  <td className="px-4 py-3">Privacy-first funnel &amp; revenue attribution (session recording disabled, no cross-site ad tracking)</td>
+                  <td className="px-4 py-3 whitespace-nowrap">Tab memory only</td>
+                </tr>
               </tbody>
             </table>
           </div>

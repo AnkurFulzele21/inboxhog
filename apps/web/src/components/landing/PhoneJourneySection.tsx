@@ -217,7 +217,7 @@ function PhoneScreenPipeline() {
         <div className="mt-3 space-y-2 text-left">
           <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
             <div className="flex items-center justify-between text-[0.62rem]">
-              <span className="font-mono font-semibold text-[#0B0D12]">@maya.builds</span>
+              <span className="font-mono font-semibold text-[#0B0D12]">@sample.viewer</span>
               <span className="inline-flex items-center gap-0.5 font-mono text-[#475569] tabular-nums">
                 <Clock className="h-3 w-3" /> 23h 41m
               </span>

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyDodoWebhookSignature } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendOperationalAlertEmail } from "@/lib/email";
+import { trackServerRevenueEvent } from "@/lib/server-analytics";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const MAX_BODY_BYTES = 262_144;
@@ -432,6 +433,16 @@ export async function POST(request: NextRequest) {
     });
     if (auditRes.error) {
       console.error("[dodo-webhook] audit log failed:", auditRes.error.message);
+    }
+
+    if (eventType === "subscription.active") {
+      void trackServerRevenueEvent({
+        event: "subscription_paid",
+        workspaceId,
+        plan: effectivePlan ?? undefined,
+        provider: "dodo_payments",
+        currency: "USD",
+      });
     }
 
     const customerEmail = parsed.data.data?.customer?.email;

@@ -17,6 +17,7 @@ import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { notifyDashboard } from "@/components/dashboard/DashboardNotifications";
 import { cn } from "@/lib/utils";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 export interface BillingInvoiceDetails {
   companyName: string;
@@ -165,6 +166,11 @@ export function BillingClient({
     plan: "starter" | "pro" | "agency",
     targetGateway: "dodo" | "razorpay"
   ) => {
+    trackAnalyticsEvent("checkout_started", {
+      plan,
+      gateway: targetGateway === "razorpay" ? "razorpay" : "dodo_payments",
+      cycle,
+    });
     setError(null);
     setLoadingAction(`${targetGateway}:${plan}`);
     try {
