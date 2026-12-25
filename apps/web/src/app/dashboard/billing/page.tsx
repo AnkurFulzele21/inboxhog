@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { DODO_LAUNCH_COUPON, DODO_PLANS } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -11,11 +12,32 @@ import {
 } from "@/components/dashboard/BillingClient";
 
 export default async function BillingPage(props: {
-  searchParams: Promise<{ checkout?: string }>;
+  searchParams: Promise<{ checkout?: string; plan?: string; cycle?: string }>;
 }) {
   const params = await props.searchParams;
+  const rawPlan = (params.plan ?? "").trim().toLowerCase();
+  const selectedPlan: "starter" | "pro" | "agency" | null =
+    rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency"
+      ? rawPlan
+      : null;
+  const rawCycle = (params.cycle ?? "").trim().toLowerCase();
+  const initialCycle: "monthly" | "annually" =
+    rawCycle === "monthly" ? "monthly" : "annually";
+
   const { context } = await getActiveWorkspaceContext();
   const env = getEnvReadiness();
+
+  if (params.checkout === "success" && context) {
+    const sb = await createSupabaseServerClient();
+    const acctRes = await sb
+      .from("social_accounts")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", context.workspaceId)
+      .eq("is_active", true);
+    if ((acctRes.count ?? 0) === 0) {
+      redirect("/dashboard/onboarding?checkout=success");
+    }
+  }
 
   let currentPlan = context?.plan ?? "free";
   let currentStatus = "active";
@@ -91,7 +113,9 @@ export default async function BillingPage(props: {
           provider: currentProvider === "razorpay" ? "Razorpay" : "Dodo Payments",
           amountLabel:
             currentProvider === "razorpay"
-              ? "See Razorpay receipt"
+              ? planDef
+                ? `₹${planDef.monthlyPriceInr.toLocaleString("en-IN")}/mo`
+                : "Active"
               : planDef
                 ? `$${planDef.discountedLaunchUsd.toFixed(2)}/mo`
                 : "Active",
@@ -122,6 +146,8 @@ export default async function BillingPage(props: {
       dodoReady={env.dodoPayments.ready}
       razorpayReady={env.razorpay.ready}
       checkoutSuccess={params.checkout === "success"}
+      selectedPlan={selectedPlan}
+      initialCycle={initialCycle}
       usage={usage}
       customerEmail={context?.email ?? ""}
       workspaceName={context?.workspaceName ?? "My Studio"}

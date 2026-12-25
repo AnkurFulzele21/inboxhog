@@ -346,7 +346,7 @@ export async function POST(request: NextRequest) {
       await sendOperationalAlertEmail({
         to: customerEmail,
         subject: "Welcome to InboxHog Cloud!",
-        html: "<p>Your InboxHog subscription via Razorpay is now active. Head to <strong>Dashboard → Schedule + Playbook</strong> to schedule your next Reel and connect an AI Closer.</p>",
+        html: "<p>Your InboxHog subscription via Razorpay is now active. Head to <strong>Dashboard → Automations Studio</strong> to schedule your next Reel and connect an AI Closer.</p>",
       });
     }
   }

@@ -5,6 +5,8 @@ export interface DodoPlanDefinition {
   name: string;
   monthlyPriceUsd: number;
   discountedLaunchUsd: number;
+  monthlyPriceInr: number;
+  annualMonthlyInr: number;
   trialDays: number;
   igAccountLimit: string;
   summary: string;
@@ -19,6 +21,8 @@ export const DODO_PLANS: ReadonlyArray<DodoPlanDefinition> = [
     name: "Starter",
     monthlyPriceUsd: 29,
     discountedLaunchUsd: 23,
+    monthlyPriceInr: 2499,
+    annualMonthlyInr: 1999,
     trialDays: 7,
     igAccountLimit: "1 IG account",
     summary: "Solo creators turning Reels into inbound DM leads.",
@@ -34,6 +38,8 @@ export const DODO_PLANS: ReadonlyArray<DodoPlanDefinition> = [
     name: "Pro",
     monthlyPriceUsd: 79,
     discountedLaunchUsd: 63,
+    monthlyPriceInr: 6499,
+    annualMonthlyInr: 5199,
     trialDays: 7,
     igAccountLimit: "5 IG accounts",
     summary: "Growing brands running AI Closer & automated follow-ups.",
@@ -49,6 +55,8 @@ export const DODO_PLANS: ReadonlyArray<DodoPlanDefinition> = [
     name: "Agency",
     monthlyPriceUsd: 199,
     discountedLaunchUsd: 159,
+    monthlyPriceInr: 16499,
+    annualMonthlyInr: 13199,
     trialDays: 7,
     igAccountLimit: "25 IG accounts",
     summary: "Studios managing creator portfolios and client agents.",

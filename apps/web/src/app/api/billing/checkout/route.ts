@@ -9,6 +9,7 @@ import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
+  cycle: z.enum(["monthly", "annually"]).optional(),
   applyLaunchCoupon: z.boolean().default(true),
 });
 
@@ -92,11 +93,19 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const subRes = await supabase
-    .from("subscriptions")
-    .select("provider, external_customer_id, external_subscription_id, status")
-    .eq("workspace_id", context.workspaceId)
-    .maybeSingle();
+  const [subRes, acctRes] = await Promise.all([
+    supabase
+      .from("subscriptions")
+      .select("provider, external_customer_id, external_subscription_id, status")
+      .eq("workspace_id", context.workspaceId)
+      .maybeSingle(),
+    supabase
+      .from("social_accounts")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", context.workspaceId)
+      .eq("is_active", true),
+  ]);
+  const needsOnboarding = (acctRes.count ?? 0) === 0 || !context.hasActiveAccess;
 
   if (subRes.error) {
     return NextResponse.json(
@@ -134,11 +143,13 @@ export async function POST(request: NextRequest) {
             ? { customer_id: subRes.data.external_customer_id }
             : { email: emailCheck.data },
           ...(withCoupon ? { discount_code: DODO_LAUNCH_COUPON } : {}),
-          return_url: context.hasActiveAccess
-            ? `${canonicalOrigin}/dashboard/billing?checkout=success`
-            : `${canonicalOrigin}/dashboard/onboarding?checkout=success`,
+          return_url: needsOnboarding
+            ? `${canonicalOrigin}/dashboard/onboarding?checkout=success`
+            : `${canonicalOrigin}/dashboard/billing?checkout=success`,
           metadata: {
             workspace_id: context.workspaceId,
+            user_id: context.userId,
+            ...(parsed.data.cycle ? { cycle: parsed.data.cycle } : {}),
           },
         }),
         signal: AbortSignal.timeout(15_000),

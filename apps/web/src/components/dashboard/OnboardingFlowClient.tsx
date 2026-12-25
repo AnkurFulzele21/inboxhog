@@ -70,14 +70,16 @@ export function OnboardingFlowClient({
   firstHandle,
   metaConnected = false,
   metaError = null,
+  checkoutSuccess = false,
 }: {
   connectedCount: number;
   firstHandle: string | null;
   metaConnected?: boolean;
   metaError?: string | null;
+  checkoutSuccess?: boolean;
 }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(
-    metaConnected || metaError ? 2 : 1
+    metaConnected || metaError || checkoutSuccess ? 2 : 1
   );
   const [goalId, setGoalId] = useState<string>(GOAL_OPTIONS[0].id);
   const [simInput, setSimInput] = useState(GOAL_OPTIONS[0].comment);
@@ -112,6 +114,18 @@ export function OnboardingFlowClient({
           style={{ width: `${(step / 4) * 100}%` }}
         />
       </div>
+
+      {checkoutSuccess && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs font-medium text-[#1E40AF]"
+        >
+          <Check className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="bold" />
+          <span>
+            Payment confirmed — connect your Instagram account below to launch your first Automation.
+          </span>
+        </div>
+      )}
 
       <div className="rounded-[24px] border border-[#EAECEF] bg-white p-6 sm:p-8">
         {step === 1 && (

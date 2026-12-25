@@ -3,7 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, CreditCard, LockKey, SignOut, X } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  Check,
+  CreditCard,
+  LockKey,
+  SignOut,
+  X,
+} from "@phosphor-icons/react";
 import type { DodoPlanDefinition } from "@inboxhog/shared";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -56,8 +63,13 @@ const FEATURE_MATRIX: Record<
   ],
 };
 
+function formatInr(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
 export function SubscribeGateClient({
   plans,
+  launchCoupon,
   dodoReady,
   razorpayReady,
   noCardTrialEnabled,
@@ -71,6 +83,7 @@ export function SubscribeGateClient({
 }: SubscribeGateClientProps) {
   const router = useRouter();
   const [cycle, setCycle] = useState<"monthly" | "annually">(initialCycle);
+  const [currency, setCurrency] = useState<"usd" | "inr">("usd");
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,14 +120,18 @@ export function SubscribeGateClient({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: planId, applyLaunchCoupon: true }),
+        body: JSON.stringify({
+          plan: planId,
+          cycle,
+          applyLaunchCoupon: true,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         checkoutUrl?: string;
       };
       if (!res.ok || !data.checkoutUrl) {
-        setError(data.error || "Could not launch checkout.");
+        setError(data.error || "Could not launch Dodo Payments checkout.");
         setBusyAction(null);
         return;
       }
@@ -125,7 +142,7 @@ export function SubscribeGateClient({
       }
       window.location.assign(data.checkoutUrl);
     } catch {
-      setError("Unable to reach checkout right now. Please try again.");
+      setError("Unable to reach Dodo Payments right now. Please try again.");
       setBusyAction(null);
     }
   }
@@ -218,32 +235,69 @@ export function SubscribeGateClient({
           </h1>
 
           <p className="mt-3 text-sm leading-relaxed text-[#52607A] sm:text-base">
-            {trialExpired
-              ? "Choose a plan below to unlock your dashboard, Instagram automations, and Remote MCP again."
-              : "Start your 7-day trial or subscribe to unlock Instagram onboarding, Comment-to-DM automations, and Remote MCP."}
+            Start your 7-day trial or subscribe securely via{" "}
+            <strong className="font-semibold text-[#0B0D12]">Razorpay (INR · UPI/Cards)</strong> or{" "}
+            <strong className="font-semibold text-[#0B0D12]">Dodo Payments (USD · Global)</strong>.
+            Launch discount{" "}
+            <span className="rounded bg-[#EBF1FF] px-1.5 py-0.5 font-mono text-xs font-semibold text-[#0132CD]">
+              {launchCoupon}
+            </span>{" "}
+            (20% off) applies automatically on Dodo checkout.
           </p>
 
-          <div className="mt-6 inline-flex items-center rounded-full border border-[#D4E0FA] bg-white p-1 text-xs shadow-xs">
-            <button
-              type="button"
-              onClick={() => setCycle("monthly")}
-              className={cn(
-                "rounded-full px-4 py-1.5 font-semibold transition-colors",
-                cycle === "monthly" ? "bg-[#0B0D12] text-white" : "text-[#52607A]"
-              )}
+          {/* Billing Cycle + Gateway Currency Toggles */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="inline-flex items-center rounded-full border border-[#D4E0FA] bg-white p-1 text-xs shadow-xs">
+              <button
+                type="button"
+                onClick={() => setCycle("monthly")}
+                className={cn(
+                  "rounded-full px-4 py-1.5 font-semibold transition-colors",
+                  cycle === "monthly" ? "bg-[#0B0D12] text-white" : "text-[#52607A]"
+                )}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setCycle("annually")}
+                className={cn(
+                  "rounded-full px-4 py-1.5 font-semibold transition-colors",
+                  cycle === "annually" ? "bg-[#0132CD] text-white" : "text-[#52607A]"
+                )}
+              >
+                Annually · Save 20%
+              </button>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Currency and gateway preference"
+              className="inline-flex items-center rounded-full border border-[#D4E0FA] bg-white p-1 text-xs shadow-xs"
             >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setCycle("annually")}
-              className={cn(
-                "rounded-full px-4 py-1.5 font-semibold transition-colors",
-                cycle === "annually" ? "bg-[#0132CD] text-white" : "text-[#52607A]"
-              )}
-            >
-              Annually · Save 20%
-            </button>
+              <button
+                type="button"
+                aria-pressed={currency === "usd"}
+                onClick={() => setCurrency("usd")}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 font-semibold transition-colors",
+                  currency === "usd" ? "bg-[#0B0D12] text-white" : "text-[#52607A]"
+                )}
+              >
+                Global · USD (Dodo)
+              </button>
+              <button
+                type="button"
+                aria-pressed={currency === "inr"}
+                onClick={() => setCurrency("inr")}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 font-semibold transition-colors",
+                  currency === "inr" ? "bg-[#0B0D12] text-white" : "text-[#52607A]"
+                )}
+              >
+                India · INR (Razorpay)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -275,6 +329,9 @@ export function SubscribeGateClient({
               (plan.id === "starter" || plan.id === "pro");
             const features = FEATURE_MATRIX[plan.id];
             const isBusy = busyAction !== null;
+            const usdPrice =
+              cycle === "annually" ? plan.discountedLaunchUsd : plan.monthlyPriceUsd;
+            const inrPrice = plan.monthlyPriceInr;
 
             return (
               <div
@@ -295,21 +352,32 @@ export function SubscribeGateClient({
                       {plan.summary}
                     </p>
                   </div>
-                  {plan.id === "pro" && (
+                  {selectedPlan === plan.id ? (
+                    <span className="shrink-0 rounded-full bg-[#EBF1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0132CD]">
+                      Selected
+                    </span>
+                  ) : plan.id === "pro" ? (
                     <span className="shrink-0 rounded-full bg-[#EBF1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0132CD]">
                       Popular
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
-                <div className="mt-5 flex items-baseline gap-1.5 border-b border-[#E4ECFA] pb-5">
-                  <span className="font-sans text-4xl font-semibold tracking-tight text-[#0B0D12] tabular-nums">
-                    ${cycle === "annually" ? plan.discountedLaunchUsd : plan.monthlyPriceUsd}
-                  </span>
-                  <span className="text-sm text-[#52607A]">/ month</span>
-                  <span className="ml-auto rounded-full bg-[#F4F8FF] px-2 py-0.5 text-[11px] font-medium text-[#52607A]">
-                    {plan.igAccountLimit}
-                  </span>
+                <div className="mt-5 border-b border-[#E4ECFA] pb-5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-sans text-4xl font-semibold tracking-tight text-[#0B0D12] tabular-nums">
+                      {currency === "inr" ? formatInr(inrPrice) : `$${usdPrice}`}
+                    </span>
+                    <span className="text-sm text-[#52607A]">/ month</span>
+                    <span className="ml-auto rounded-full bg-[#F4F8FF] px-2 py-0.5 text-[11px] font-medium text-[#52607A]">
+                      {plan.igAccountLimit}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11.5px] text-[#667085] tabular-nums">
+                    {currency === "inr"
+                      ? `Or $${usdPrice}/mo USD via Dodo Payments`
+                      : `Or ${formatInr(inrPrice)}/mo INR via Razorpay`}
+                  </p>
                 </div>
 
                 <ul className="mt-5 flex-1 space-y-2.5">
@@ -341,7 +409,7 @@ export function SubscribeGateClient({
                   ))}
                 </ul>
 
-                <div className="mt-6 space-y-2.5">
+                <div className="mt-6 space-y-2">
                   {canStartTrialHere && (
                     <button
                       type="button"
@@ -361,44 +429,55 @@ export function SubscribeGateClient({
                     </button>
                   )}
 
-                  {dodoReady && (
-                    <button
-                      type="button"
-                      disabled={!isAdmin || isBusy}
-                      onClick={() => void startDodoCheckout(plan.id)}
-                      className={cn(
-                        "flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-55",
-                        !canStartTrialHere && isHighlighted
-                          ? "border-[#0132CD] bg-[#0132CD] text-white hover:bg-[#1D4ED8]"
-                          : "border-[#D4E0FA] bg-[#F4F8FF] text-[#0B0D12] hover:bg-[#EBF1FF]"
-                      )}
-                    >
-                      <CreditCard size={15} />
-                      {busyAction === `dodo:${plan.id}`
-                        ? "Opening checkout..."
-                        : "Subscribe with card"}
-                    </button>
-                  )}
+                  {/* Both payment gateways explicitly visible on every plan card */}
+                  <button
+                    type="button"
+                    disabled={!isAdmin || !razorpayReady || isBusy}
+                    onClick={() => void startRazorpayCheckout(plan.id)}
+                    className={cn(
+                      "flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-55",
+                      currency === "inr" && !canStartTrialHere && isHighlighted
+                        ? "border-[#0132CD] bg-[#0132CD] text-white hover:bg-[#1D4ED8]"
+                        : currency === "inr"
+                          ? "border-[#0B0D12] bg-[#0B0D12] text-white hover:bg-[#1E2430]"
+                          : "border-[#E4ECFA] bg-white text-[#0B0D12] hover:bg-[#F4F8FF]"
+                    )}
+                  >
+                    <CreditCard size={14} />
+                    {busyAction === `razorpay:${plan.id}`
+                      ? "Opening Razorpay..."
+                      : !razorpayReady
+                        ? "Razorpay (coming online)"
+                        : `Pay with Razorpay (${formatInr(inrPrice)}/mo)`}
+                  </button>
 
-                  {razorpayReady && (
-                    <button
-                      type="button"
-                      disabled={!isAdmin || isBusy}
-                      onClick={() => void startRazorpayCheckout(plan.id)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4ECFA] bg-white px-4 py-2 text-xs font-medium text-[#0B0D12] transition hover:bg-[#F4F8FF] disabled:cursor-not-allowed disabled:opacity-55"
-                    >
-                      {busyAction === `razorpay:${plan.id}`
-                        ? "Opening Razorpay..."
-                        : "Pay with UPI / Card (Razorpay)"}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={!isAdmin || !dodoReady || isBusy}
+                    onClick={() => void startDodoCheckout(plan.id)}
+                    className={cn(
+                      "flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-55",
+                      currency === "usd" && !canStartTrialHere && isHighlighted
+                        ? "border-[#0132CD] bg-[#0132CD] text-white hover:bg-[#1D4ED8]"
+                        : currency === "usd"
+                          ? "border-[#D4E0FA] bg-[#F4F8FF] text-[#0B0D12] hover:bg-[#EBF1FF]"
+                          : "border-[#E4ECFA] bg-white text-[#0B0D12] hover:bg-[#F4F8FF]"
+                    )}
+                  >
+                    <CreditCard size={14} />
+                    {busyAction === `dodo:${plan.id}`
+                      ? "Opening Dodo Payments..."
+                      : !dodoReady
+                        ? "Dodo Payments (unavailable)"
+                        : `Pay with Dodo Payments ($${usdPrice}/mo)`}
+                  </button>
 
-                  {!canStartTrialHere && !dodoReady && !razorpayReady && (
+                  {!dodoReady && !razorpayReady && !canStartTrialHere && (
                     <a
-                      href={`mailto:ankur@inboxhog.com?subject=${encodeURIComponent(`Activate InboxHog ${plan.name} Plan`)}`}
+                      href={`mailto:support@inboxhog.com?subject=${encodeURIComponent(`Activate InboxHog ${plan.name} Plan`)}`}
                       className="flex w-full items-center justify-center rounded-xl border border-[#E4ECFA] bg-[#F4F8FF] px-4 py-2.5 text-xs font-medium text-[#0B0D12] transition hover:bg-[#EBF1FF]"
                     >
-                      Contact support to activate
+                      Contact support@inboxhog.com to activate
                     </a>
                   )}
                 </div>
@@ -410,7 +489,11 @@ export function SubscribeGateClient({
         {/* Footer guidance */}
         <div className="mt-10 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#E4ECFA] bg-white px-6 py-4 text-center text-xs text-[#52607A] sm:flex-row sm:text-left">
           <p>
-            One-time 7-day trial includes capped DM, Reel, and AI credits. No surprise charges — upgrade anytime inside Billing.
+            One-time 7-day trial includes capped DM, Reel, and AI credits. Questions? Email{" "}
+            <a href="mailto:support@inboxhog.com" className="font-medium text-[#0132CD] hover:underline">
+              support@inboxhog.com
+            </a>
+            .
           </p>
           <p className="shrink-0">
             Self-hosting via Docker?{" "}

@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { OnboardingFlowClient } from "@/components/dashboard/OnboardingFlowClient";
 
 export default async function OnboardingPage(props: {
-  searchParams: Promise<{ meta_connected?: string; meta_error?: string }>;
+  searchParams: Promise<{ meta_connected?: string; meta_error?: string; checkout?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const { context } = await getActiveWorkspaceContext();
@@ -29,6 +29,7 @@ export default async function OnboardingPage(props: {
       firstHandle={firstHandle}
       metaConnected={searchParams.meta_connected === "1"}
       metaError={typeof searchParams.meta_error === "string" ? searchParams.meta_error : null}
+      checkoutSuccess={searchParams.checkout === "success"}
     />
   );
 }

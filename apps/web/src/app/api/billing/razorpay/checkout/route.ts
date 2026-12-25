@@ -140,6 +140,8 @@ export async function POST(request: NextRequest) {
         expire_by: Math.floor(Date.now() / 1000) + 86_400,
         notes: {
           workspace_id: context.workspaceId,
+          user_id: context.userId,
+          plan: parsed.data.plan,
         },
       }),
       signal: AbortSignal.timeout(15_000),
