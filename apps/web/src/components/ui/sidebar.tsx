@@ -96,15 +96,24 @@ export function SidebarBody({
   className,
   children,
   mobileHeaderBrand,
+  mobilePageTitle,
+  mobileHeaderRight,
 }: {
   className?: string;
   children: React.ReactNode;
   mobileHeaderBrand?: React.ReactNode;
+  mobilePageTitle?: string;
+  mobileHeaderRight?: React.ReactNode;
 }) {
   return (
     <>
       <DesktopSidebar className={className}>{children}</DesktopSidebar>
-      <MobileSidebar className={className} mobileHeaderBrand={mobileHeaderBrand}>
+      <MobileSidebar
+        className={className}
+        mobileHeaderBrand={mobileHeaderBrand}
+        mobilePageTitle={mobilePageTitle}
+        mobileHeaderRight={mobileHeaderRight}
+      >
         {children}
       </MobileSidebar>
     </>
@@ -155,37 +164,56 @@ export function MobileSidebar({
   className,
   children,
   mobileHeaderBrand,
+  mobilePageTitle,
+  mobileHeaderRight,
 }: {
   className?: string;
   children: React.ReactNode;
   mobileHeaderBrand?: React.ReactNode;
+  mobilePageTitle?: string;
+  mobileHeaderRight?: React.ReactNode;
 }) {
   const { mobileOpen, setMobileOpen } = useSidebar();
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMobileOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [mobileOpen, setMobileOpen]);
 
   return (
     <>
-      <header className="flex h-14 w-full shrink-0 items-center justify-between border-b border-[#E4E7EC] bg-white px-4 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open navigation"
-          aria-expanded={mobileOpen}
-          className="rounded-lg border border-[#E4E7EC] p-2 text-[#344054] hover:bg-[#F2F4F7]"
-        >
-          <List className="h-4.5 w-4.5" />
-        </button>
-        {mobileHeaderBrand ?? null}
-        <span className="w-8" aria-hidden="true" />
+      <header className="flex h-14 w-full shrink-0 items-center justify-between gap-3 border-b border-[#E4E7EC] bg-white/95 px-3.5 backdrop-blur-md lg:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={mobileOpen}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white text-[#344054] transition-colors active:scale-95 hover:bg-[#F2F4F7]"
+          >
+            <List className="h-4.5 w-4.5" weight="bold" />
+          </button>
+          {mobilePageTitle ? (
+            <span className="font-display truncate text-[0.98rem] font-semibold tracking-[-0.02em] text-[#0B0D12]">
+              {mobilePageTitle}
+            </span>
+          ) : (
+            (mobileHeaderBrand ?? null)
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {mobileHeaderRight ?? (mobilePageTitle ? null : <span className="w-9" aria-hidden="true" />)}
+        </div>
       </header>
 
       <AnimatePresence>
@@ -201,21 +229,30 @@ export function MobileSidebar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }}
-              className="fixed inset-0 bg-[#0B0D12]/30 backdrop-blur-[2px]"
+              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22 }}
+              className="fixed inset-0 bg-[#0B0D12]/35 backdrop-blur-[4px]"
               onClick={() => setMobileOpen(false)}
             />
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
+              drag={prefersReducedMotion ? false : "x"}
+              dragDirectionLock
+              dragConstraints={{ left: -280, right: 0 }}
+              dragElastic={0.08}
+              onDragEnd={(_, info) => {
+                if (info.offset.x < -70 || info.velocity.x < -400) {
+                  setMobileOpen(false);
+                }
+              }}
               transition={
                 prefersReducedMotion
                   ? { duration: 0 }
-                  : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+                  : { type: "spring", stiffness: 360, damping: 34, mass: 0.85 }
               }
               className={cn(
-                "relative z-10 flex h-full w-64 flex-col justify-between border-r border-[#E4E7EC] bg-[#F2F4F7] px-3 py-4 shadow-xl",
+                "relative z-10 flex h-full w-[280px] max-w-[84vw] flex-col justify-between rounded-r-2xl border-r border-[#E4E7EC] bg-[#F2F4F7] px-3.5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_24px_64px_rgba(11,13,18,0.22)]",
                 className
               )}
             >
@@ -223,7 +260,7 @@ export function MobileSidebar({
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation"
-                className="absolute right-3 top-4 z-20 rounded-lg p-1.5 text-[#525866] hover:bg-white/80 hover:text-[#0B0D12]"
+                className="absolute right-3 top-4 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#525866] hover:bg-white/80 hover:text-[#0B0D12]"
               >
                 <X className="h-4 w-4" weight="bold" />
               </button>

@@ -57,7 +57,7 @@ export function ApiDocsClient() {
   };
 
   return (
-    <div className="bg-white">
+    <div className="overflow-x-clip bg-white">
       <div className="mx-auto grid max-w-[1360px] gap-10 px-4 py-10 md:grid-cols-[225px_minmax(0,1fr)] md:px-8 md:py-12">
         {/* Sticky Left Sidebar matching MailCheap f_10.jpg & f_12.jpg */}
         <aside className="hidden md:block">
@@ -136,7 +136,7 @@ export function ApiDocsClient() {
         {/* Main Docs Canvas */}
         <div className="min-w-0 space-y-16">
           {/* Getting Started */}
-          <section id="getting-started" className="scroll-mt-24 space-y-6">
+          <section id="getting-started" className="min-w-0 scroll-mt-24 space-y-6">
             <div>
               <p className="font-display text-xs font-semibold text-[#1D4ED8]">
                 Developer Reference
@@ -198,8 +198,8 @@ export function ApiDocsClient() {
             </div>
 
             {/* 1-2-3 Setup Timeline */}
-            <ol className="space-y-6 border-l border-[#E4E7EC] pl-6">
-              <li className="relative">
+            <ol className="min-w-0 space-y-6 border-l border-[#E4E7EC] pl-6">
+              <li className="relative min-w-0">
                 <span className="absolute -left-[37px] top-0 flex h-6 w-6 items-center justify-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF] font-mono text-xs font-semibold text-[#1D4ED8]">
                   1
                 </span>
@@ -215,7 +215,7 @@ export function ApiDocsClient() {
                 </p>
               </li>
 
-              <li className="relative">
+              <li className="relative min-w-0">
                 <span className="absolute -left-[37px] top-0 flex h-6 w-6 items-center justify-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF] font-mono text-xs font-semibold text-[#1D4ED8]">
                   2
                 </span>
@@ -227,7 +227,7 @@ export function ApiDocsClient() {
                   <code className="font-mono text-xs">Authorization: Bearer</code>) on any{" "}
                   <code className="font-mono text-xs">/api/v1/*</code> endpoint.
                 </p>
-                <div className="mt-3 overflow-hidden rounded-xl bg-[#0F1117]">
+                <div className="mt-3 max-w-full overflow-hidden rounded-xl bg-[#0F1117]">
                   <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[0.7rem] text-[#94A3B8]">
                     <span>Terminal</span>
                     <button
@@ -244,14 +244,14 @@ export function ApiDocsClient() {
                       {copiedId === "qs-curl" ? "Copied" : "Copy"}
                     </button>
                   </div>
-                  <pre className="overflow-x-auto px-4 py-3.5 font-mono text-xs leading-relaxed text-[#F8FAFC]">
+                  <pre className="max-w-full overflow-x-auto px-4 py-3.5 font-mono text-xs leading-relaxed text-[#F8FAFC]">
 {`curl "https://inboxhog.com/api/v1/stats/daily" \\
   -H "X-API-Key: $INBOXHOG_API_KEY"`}
                   </pre>
                 </div>
               </li>
 
-              <li className="relative">
+              <li className="relative min-w-0">
                 <span className="absolute -left-[37px] top-0 flex h-6 w-6 items-center justify-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF] font-mono text-xs font-semibold text-[#1D4ED8]">
                   3
                 </span>
@@ -267,7 +267,7 @@ export function ApiDocsClient() {
           </section>
 
           {/* Authentication */}
-          <section id="authentication" className="scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
+          <section id="authentication" className="min-w-0 scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
             <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
               Authentication
             </h2>
@@ -297,11 +297,11 @@ export function ApiDocsClient() {
           </section>
 
           {/* Errors & Rate Limits */}
-          <section id="errors" className="scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
+          <section id="errors" className="min-w-0 scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
             <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
               Errors &amp; rate limits
             </h2>
-            <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC]">
+            <div className="max-w-full overflow-x-auto rounded-2xl border border-[#E4E7EC]">
               <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E4E7EC] bg-[#F8F9FB] font-semibold text-[#475569]">
@@ -326,14 +326,14 @@ export function ApiDocsClient() {
           </section>
 
           {/* MCP Server */}
-          <section id="mcp" className="scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
+          <section id="mcp" className="min-w-0 scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
             <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
               Remote MCP server
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-[#525866]">
-              Add <code className="font-mono text-xs">https://inboxhog.com/api/mcp</code> to Claude Web, ChatGPT, or any Streamable HTTP MCP client. During OAuth consent, choose <strong>Connect InboxHog Cloud</strong> or <strong>Use my self-hosted instance</strong> to relay calls over the encrypted Cloud MCP Proxy.
+              Add <code className="break-all font-mono text-xs sm:break-normal">https://inboxhog.com/api/mcp</code> to Claude Web, ChatGPT, or any Streamable HTTP MCP client. During OAuth consent, choose <strong>Connect InboxHog Cloud</strong> or <strong>Use my self-hosted instance</strong> to relay calls over the encrypted Cloud MCP Proxy.
             </p>
-            <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC]">
+            <div className="max-w-full overflow-x-auto rounded-2xl border border-[#E4E7EC]">
               <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#E4E7EC] bg-[#F8F9FB] font-semibold text-[#475569]">
@@ -358,14 +358,14 @@ export function ApiDocsClient() {
           </section>
 
           {/* CLI & SKILL.md */}
-          <section id="cli" className="scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
+          <section id="cli" className="min-w-0 scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
             <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
               CLI &amp; SKILL.md
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-[#525866]">
-              For local coding agents (Claude Code, Cursor, Codex, OpenClaw), the CLI keeps tokens out of chat context in <code className="font-mono text-xs">~/.inboxhog/credentials.json</code> (<code className="font-mono text-xs">0600</code>).
+              For local coding agents (Claude Code, Cursor, Codex, OpenClaw), the CLI keeps tokens out of chat context in <code className="break-all font-mono text-xs sm:break-normal">~/.inboxhog/credentials.json</code> (<code className="font-mono text-xs">0600</code>).
             </p>
-            <div className="overflow-hidden rounded-xl bg-[#0F1117]">
+            <div className="max-w-full overflow-hidden rounded-xl bg-[#0F1117]">
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[0.7rem] text-[#94A3B8]">
                 <span>npx inboxhog</span>
                 <button
@@ -392,7 +392,7 @@ npx inboxhog leads:export --intent hot --format json`}
           </section>
 
           {/* Outgoing Webhooks */}
-          <section id="webhooks" className="scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
+          <section id="webhooks" className="min-w-0 scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
             <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
               Outgoing signed webhooks
             </h2>
@@ -421,14 +421,14 @@ npx inboxhog leads:export --intent hot --format json`}
           </section>
 
           {/* Self-Hosting */}
-          <section id="self-hosting" className="scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
+          <section id="self-hosting" className="min-w-0 scroll-mt-24 space-y-4 border-t border-[#E4E7EC] pt-12">
             <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
               Self-hosting (GNU AGPL-3.0)
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-[#525866]">
-              Clone the repository, apply the 4 SQL migrations in <code className="font-mono text-xs">supabase/migrations/</code>, configure <code className="font-mono text-xs">.env</code>, and boot with Docker Compose.
+              Clone the repository, apply the SQL migrations in <code className="break-all font-mono text-xs sm:break-normal">supabase/migrations/</code>, configure <code className="font-mono text-xs">.env</code>, and boot with Docker Compose.
             </p>
-            <div className="overflow-hidden rounded-xl bg-[#0F1117]">
+            <div className="max-w-full overflow-hidden rounded-xl bg-[#0F1117]">
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[0.7rem] text-[#94A3B8]">
                 <span>Docker Compose</span>
                 <button
@@ -459,7 +459,7 @@ docker compose up -d --build`}
             <section
               key={group.id}
               id={group.id}
-              className="scroll-mt-24 space-y-10 border-t border-[#E4E7EC] pt-12"
+              className="min-w-0 scroll-mt-24 space-y-10 border-t border-[#E4E7EC] pt-12"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E4E7EC] pb-4">
                 <h2 className="font-display text-2xl font-semibold text-[#0B0D12]">
@@ -471,10 +471,10 @@ docker compose up -d --build`}
               {group.endpoints.map((ep) => (
                 <div
                   key={ep.id}
-                  className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
+                  className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
                 >
                   {/* Left: Specification */}
-                  <div className="space-y-4">
+                  <div className="min-w-0 space-y-4">
                     <div>
                       <h3 className="text-base font-semibold text-[#0B0D12]">
                         {ep.title}
@@ -490,7 +490,7 @@ docker compose up -d --build`}
                         >
                           {ep.method}
                         </span>
-                        <span className="text-[#0B0D12]">{ep.path}</span>
+                        <span className="break-all text-[#0B0D12] sm:break-normal">{ep.path}</span>
                       </div>
                     </div>
 
@@ -518,7 +518,7 @@ docker compose up -d --build`}
                     </div>
 
                     {ep.params.length > 0 ? (
-                      <div className="overflow-x-auto rounded-xl border border-[#E4E7EC]">
+                      <div className="max-w-full overflow-x-auto rounded-xl border border-[#E4E7EC]">
                         <table className="w-full border-collapse text-left text-xs">
                           <thead>
                             <tr className="border-b border-[#E4E7EC] bg-[#F8F9FB] text-[0.68rem] font-semibold text-[#525866]">
@@ -556,8 +556,8 @@ docker compose up -d --build`}
                   </div>
 
                   {/* Right: Copyable Request + Response cards */}
-                  <div className="space-y-3">
-                    <div className="overflow-hidden rounded-xl bg-[#0F1117]">
+                  <div className="min-w-0 space-y-3">
+                    <div className="max-w-full overflow-hidden rounded-xl bg-[#0F1117]">
                       <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[0.7rem] text-[#94A3B8]">
                         <span>Request</span>
                         <button
@@ -584,11 +584,11 @@ docker compose up -d --build`}
                       </pre>
                     </div>
 
-                    <div className="overflow-hidden rounded-xl border border-[#E4E7EC] bg-[#F8F9FB]">
+                    <div className="max-w-full overflow-hidden rounded-xl border border-[#E4E7EC] bg-[#F8F9FB]">
                       <div className="border-b border-[#E4E7EC] px-4 py-1.5 text-[0.68rem] font-medium text-[#525866]">
                         Response (200)
                       </div>
-                      <pre className="overflow-x-auto px-4 py-3 font-mono text-[0.72rem] leading-relaxed text-[#0B0D12]">
+                      <pre className="max-w-full overflow-x-auto px-4 py-3 font-mono text-[0.72rem] leading-relaxed text-[#0B0D12]">
                         {ep.response}
                       </pre>
                     </div>

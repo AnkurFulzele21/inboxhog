@@ -337,7 +337,7 @@ export function DashboardOverviewClient({
       </AnimatePresence>
 
       {/* Editorial Cobalt Meadow Welcome Hero */}
-      <header className="relative overflow-hidden rounded-[24px] border border-[#DBEAFE] bg-white px-6 py-7 shadow-[0_14px_40px_-20px_rgba(29,78,216,0.18)] sm:px-8 sm:py-8">
+      <header className="relative overflow-hidden rounded-[22px] border border-[#DBEAFE] bg-white px-5 py-5 shadow-[0_14px_40px_-20px_rgba(29,78,216,0.18)] sm:rounded-[24px] sm:px-8 sm:py-8">
         <img
           src="/images/hero-cobalt-meadow.jpg"
           alt=""
@@ -353,18 +353,18 @@ export function DashboardOverviewClient({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white/40 to-transparent"
         />
 
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
-          <div className="max-w-xl">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 sm:gap-5">
+          <div className="min-w-0 max-w-xl">
             <h1
               suppressHydrationWarning
-              className="font-display text-[clamp(1.7rem,2.7vw,2.25rem)] font-semibold leading-tight tracking-[-0.03em] text-[#0B0D12]"
+              className="font-display text-[1.45rem] font-semibold leading-tight tracking-[-0.03em] text-[#0B0D12] sm:text-[1.9rem] lg:text-[2.25rem]"
             >
               {mounted ? getLocalGreeting() : "Good day"},{" "}
-              <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+              <span className="font-editorial-serif font-normal italic text-[#1D4ED8] break-words">
                 {greetingName}
               </span>
             </h1>
-            <p className="mt-1.5 text-sm font-medium text-[#475467]">
+            <p className="mt-1.5 text-xs font-medium text-[#475467] sm:text-sm">
               {heroSubtitle}
             </p>
           </div>
@@ -402,7 +402,7 @@ export function DashboardOverviewClient({
       )}
 
       {/* 4 Interactive KPI Insight Cards with 14-day Hoverable Sparkbars */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <HomeKpiCard
           label="Inbound"
           value={inboundCaught}

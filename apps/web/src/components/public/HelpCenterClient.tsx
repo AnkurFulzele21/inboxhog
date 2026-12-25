@@ -116,7 +116,7 @@ export function HelpCenterClient() {
                   Help center
                 </h1>
                 <p className="mt-2.5 text-base leading-relaxed text-[#525866]">
-                  Plain answers about connecting Instagram, 3-field Playbooks, AI guardrails, and your account. Building with the REST API or MCP? See the{" "}
+                  Plain answers about connecting Instagram, multi-step Automations, AI guardrails, and your account. Building with the REST API or MCP? See the{" "}
                   <Link href="/docs" className="font-medium text-[#1D4ED8] hover:underline">
                     API and MCP docs
                   </Link>

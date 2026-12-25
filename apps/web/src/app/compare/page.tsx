@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { ComparePageClient } from "@/components/public/ComparePageClient";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
-import { FounderHelpPill } from "@/components/public/FounderHelpPill";
 import { buildCompareGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
@@ -50,7 +49,6 @@ export default function ComparePage() {
         <ComparePageClient />
       </main>
       <EditorialFooter />
-      <FounderHelpPill />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const FAQS = [
   {
     q: "What is InboxHog and what does it automate?",
-    a: "InboxHog is an agentic Instagram scheduling and inbound DM platform built on the Instagram Platform API. Schedule Reels on a visual calendar, attach 3-field Comment-to-DM automations with optional Follow-Gate checks, capture emails, qualify leads with a safe AI Closer, and operate everything from Web Studio, CLI, or Claude & ChatGPT over Remote MCP.",
+    a: "InboxHog is an agentic Instagram scheduling and inbound DM platform built on the Instagram Platform API. Schedule Reels on a visual calendar, build custom multi-step Comment-to-DM automations with optional Follow-Gate checks, capture emails, qualify leads with a safe AI Closer, and operate everything from Web Studio, CLI, or Claude & ChatGPT over Remote MCP.",
   },
   {
     q: "How do you keep AI replies safe and on-brand?",

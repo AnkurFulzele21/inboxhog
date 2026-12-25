@@ -9,6 +9,7 @@ import {
   Cpu,
   FileText,
   MagnifyingGlass,
+  X,
 } from "@phosphor-icons/react";
 import { SEARCH_INDEX } from "@/lib/public-docs-data";
 import { cn } from "@/lib/utils";
@@ -30,8 +31,13 @@ export function SiteSearchModal({
     if (!open) return;
     setQuery("");
     setActiveIndex(0);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const id = requestAnimationFrame(() => inputRef.current?.focus());
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [open]);
 
   const results = useMemo(() => {
@@ -92,7 +98,7 @@ export function SiteSearchModal({
     <AnimatePresence>
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-4 sm:px-4 sm:pt-[12vh]"
           role="dialog"
           aria-modal="true"
           aria-label="Search help and API"
@@ -115,10 +121,10 @@ export function SiteSearchModal({
                 ? { duration: 0 }
                 : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
             }
-            className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_24px_64px_rgba(11,13,18,0.18)]"
+            className="relative z-10 flex max-h-[82dvh] w-full max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_24px_64px_rgba(11,13,18,0.18)] sm:max-w-xl"
           >
             {/* Search input */}
-            <div className="flex items-center gap-3 border-b border-[#E4E7EC] px-4 py-3.5">
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-[#E4E7EC] px-3.5 py-3 sm:gap-3 sm:px-4 sm:py-3.5">
               <MagnifyingGlass className="h-4.5 w-4.5 shrink-0 text-[#667085]" />
               <input
                 ref={inputRef}
@@ -127,19 +133,27 @@ export function SiteSearchModal({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search help articles, endpoints, MCP tools..."
-                className="min-w-0 flex-1 bg-transparent text-base text-[#0B0D12] placeholder:text-[#98A2B3] focus:outline-none sm:text-sm"
+                className="min-w-0 flex-1 bg-transparent text-[16px] text-[#0B0D12] placeholder:text-[#98A2B3] focus:outline-none sm:text-sm"
               />
               <button
                 type="button"
+                aria-label="Close search"
                 onClick={onClose}
-                className="rounded-md border border-[#E4E7EC] bg-[#F8F9FB] px-2 py-0.5 font-mono text-[0.68rem] text-[#525866] hover:bg-[#F2F4F7]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E4E7EC] bg-[#F8F9FB] text-[#344054] hover:bg-[#F2F4F7] sm:hidden"
+              >
+                <X className="h-4 w-4" weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="hidden shrink-0 rounded-md border border-[#E4E7EC] bg-[#F8F9FB] px-2 py-0.5 font-mono text-[0.68rem] text-[#525866] hover:bg-[#F2F4F7] sm:inline-block"
               >
                 esc
               </button>
             </div>
 
             {/* Results */}
-            <div className="max-h-[55vh] overflow-y-auto p-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
               {results.length === 0 ? (
                 <p className="px-4 py-10 text-center text-sm text-[#667085]">
                   No guides or endpoints match &ldquo;{query}&rdquo;.
@@ -209,7 +223,7 @@ export function SiteSearchModal({
             </div>
 
             {/* Footer legend */}
-            <div className="flex flex-wrap items-center gap-4 border-t border-[#E4E7EC] bg-[#F8F9FB] px-4 py-2 text-[0.7rem] text-[#667085]">
+            <div className="hidden shrink-0 flex-wrap items-center gap-4 border-t border-[#E4E7EC] bg-[#F8F9FB] px-4 py-2 text-[0.7rem] text-[#667085] sm:flex">
               <span>
                 <kbd className="rounded border border-[#D0D5DD] bg-white px-1.5 py-0.5 font-mono text-[0.65rem]">↑</kbd>{" "}
                 <kbd className="rounded border border-[#D0D5DD] bg-white px-1.5 py-0.5 font-mono text-[0.65rem]">↓</kbd>{" "}

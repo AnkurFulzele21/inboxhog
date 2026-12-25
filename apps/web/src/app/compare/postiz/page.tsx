@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowRight, Check, X } from "lucide-react";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
-import { FounderHelpPill } from "@/components/public/FounderHelpPill";
 import { buildBofuCompareGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
@@ -188,7 +187,6 @@ export default function ComparePostizPage() {
       </main>
 
       <EditorialFooter />
-      <FounderHelpPill />
     </div>
   );
 }

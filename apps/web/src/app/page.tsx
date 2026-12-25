@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { LandingPageClient } from "@/components/landing/LandingPageClient";
-import { FounderHelpPill } from "@/components/public/FounderHelpPill";
 import { buildHomeGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
@@ -46,7 +45,6 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeGraph()) }}
       />
       <LandingPageClient />
-      <FounderHelpPill />
     </>
   );
 }

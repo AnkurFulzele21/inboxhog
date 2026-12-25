@@ -443,7 +443,7 @@ export function PricingCalculatorClient() {
           {/* Crisp trust note pill matching MailCheap's bottom card */}
           <div className="mx-auto mt-8 max-w-xl rounded-2xl border border-[#E4E7EC] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
             <p className="font-editorial-serif text-lg leading-snug text-[#0B0D12]">
-              &ldquo;Schedule your Reel, attach one 3-field Automation, and own your entire lead list — without paying a contact tax when you go viral.&rdquo;
+              &ldquo;Schedule your Reel, attach a custom multi-step Automation, and own your entire lead list — without paying a contact tax when you go viral.&rdquo;
             </p>
             <p className="mt-1.5 text-xs text-[#667085]">
               InboxHog · Instagram Platform API · GNU AGPL-3.0

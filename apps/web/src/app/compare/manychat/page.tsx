@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowRight, Check, X } from "lucide-react";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
-import { FounderHelpPill } from "@/components/public/FounderHelpPill";
 import { buildBofuCompareGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
@@ -40,7 +39,7 @@ const VIRAL_BILL_ROWS = [
 
 const FEATURES = [
   { name: "Unlimited contacts on every plan", inboxhog: true, manychat: false },
-  { name: "3-field Comment-to-DM Automations (no flowchart maze)", inboxhog: true, manychat: false },
+  { name: "Custom multi-step Comment-to-DM flows (no flowchart maze)", inboxhog: true, manychat: false },
   { name: "Built-in direct Instagram Reel Scheduler", inboxhog: true, manychat: false },
   { name: "AI Closer with Approved URL Whitelist guardrail", inboxhog: true, manychat: false },
   { name: "Remote OAuth 2.1 MCP Server (/api/mcp) & CLI", inboxhog: true, manychat: false },
@@ -60,7 +59,7 @@ const FAQS = [
   },
   {
     q: "Can I migrate my keyword triggers from ManyChat in one afternoon?",
-    a: "Yes. Most creators only run 2–5 active Comment-to-DM keywords. Recreate each keyword in under 60 seconds using InboxHog's 3-field Automation studio (keyword, message/buttons, optional AI closer + approved link).",
+    a: "Yes. Most creators only run 2–5 active Comment-to-DM keywords. Recreate each keyword in under 60 seconds using InboxHog's visual multi-step Automation studio (keyword, custom buttons, follow check, optional AI closer + approved link).",
   },
   {
     q: "Is InboxHog free to self-host?",
@@ -215,7 +214,6 @@ export default function CompareManyChatPage() {
       </main>
 
       <EditorialFooter />
-      <FounderHelpPill />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { buildHelpGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Help Center",
   description:
-    "Plain-English guides for connecting Instagram, 3-field Playbooks, Reel scheduling, AI URL whitelist guardrails, Realtime Inbox, CLI, Remote MCP, and Docker self-hosting.",
+    "Plain-English guides for connecting Instagram, multi-step Automations, Reel scheduling, AI URL whitelist guardrails, Realtime Inbox, CLI, Remote MCP, and Docker self-hosting.",
   alternates: {
     canonical: "/help",
   },
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Help Center — InboxHog",
     description:
-      "Step-by-step setup guides for Meta Instagram OAuth, 3-field Comment-to-DM Playbooks, direct R2 Reel scheduling, CLI, and Remote MCP.",
+      "Step-by-step setup guides for Meta Instagram OAuth, multi-step Comment-to-DM Automations, direct R2 Reel scheduling, CLI, and Remote MCP.",
     images: [
       {
         url: "/brand/inboxhog-og.png",

@@ -543,7 +543,7 @@ export function DashboardShell({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#F2F4F7] text-[#0B0D12] lg:h-dvh lg:flex-row lg:overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F2F4F7] text-[#0B0D12] lg:flex-row">
       {navigating ? (
         <div
           aria-hidden="true"
@@ -562,6 +562,17 @@ export function DashboardShell({
         <SidebarBody
           mobileHeaderBrand={
             <InboxHogLogo size={22} wordmarkClassName="text-[1.05rem]" />
+          }
+          mobilePageTitle={getWorkspacePageLabel(activeRoute)}
+          mobileHeaderRight={
+            <button
+              type="button"
+              onClick={() => setActivityOpen(true)}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
+            >
+              <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span>Activity</span>
+            </button>
           }
         >
           <SidebarNavInner
@@ -585,7 +596,7 @@ export function DashboardShell({
         )}
       >
         {!isInboxRoute && (
-          <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[#EAECEF] bg-white px-5 sm:px-7">
+          <header className="hidden h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[#EAECEF] bg-white px-5 sm:px-7 lg:flex">
             <span className="font-display truncate text-sm font-semibold tracking-[-0.015em] text-[#0B0D12]">
               {getWorkspacePageLabel(activeRoute)}
             </span>
@@ -595,8 +606,7 @@ export function DashboardShell({
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
             >
               <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              <span className="hidden sm:inline">Scheduled activity</span>
-              <span className="sm:hidden">Activity</span>
+              <span>Scheduled activity</span>
             </button>
           </header>
         )}
@@ -607,13 +617,66 @@ export function DashboardShell({
         )}
         <main
           className={cn(
-            "min-h-0 min-w-0 flex-1",
-            isInboxRoute ? "overflow-hidden" : "overflow-y-auto p-5 sm:p-7 lg:p-8"
+            "min-h-0 min-w-0 flex-1 overscroll-contain",
+            isInboxRoute ? "overflow-hidden" : "overflow-y-auto p-4 pb-6 sm:p-6 lg:p-8"
           )}
         >
           {children}
         </main>
       </div>
+
+      {/* Native Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="grid shrink-0 grid-cols-5 border-t border-[#E4E7EC] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      >
+        {[
+          { href: "/dashboard", label: "Home", icon: House },
+          { href: "/dashboard/schedule", label: "Automations", icon: FilmSlate },
+          { href: "/dashboard/inbox", label: "Inbox", icon: ChatCircleDots },
+          { href: "/dashboard/leads", label: "Contacts", icon: Users },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active =
+            tab.href === "/dashboard"
+              ? activeRoute === "/dashboard"
+              : activeRoute.startsWith(tab.href);
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              prefetch={true}
+              aria-current={active ? "page" : undefined}
+              onClick={(e) => handleNavigate(e, tab.href)}
+              className={cn(
+                "relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 px-1 text-[10.5px] font-medium transition-colors",
+                active ? "font-semibold text-[#1D4ED8]" : "text-[#667085] active:text-[#0B0D12]"
+              )}
+            >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 h-0.5 w-8 rounded-full bg-[#1D4ED8]"
+                />
+              )}
+              <Icon className="h-[20px] w-[20px]" weight={active ? "fill" : "regular"} />
+              <span className="max-w-full truncate">{tab.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          aria-expanded={mobileOpen}
+          className={cn(
+            "relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 px-1 text-[10.5px] font-medium transition-colors",
+            mobileOpen ? "font-semibold text-[#1D4ED8]" : "text-[#667085] active:text-[#0B0D12]"
+          )}
+        >
+          <SquaresFour className="h-[20px] w-[20px]" weight={mobileOpen ? "fill" : "regular"} />
+          <span>More</span>
+        </button>
+      </nav>
 
       <ScheduledActivityDrawer
         open={activityOpen}

@@ -81,7 +81,7 @@ const SHARED_FEATURE_ROWS: Array<{
     agency: { isIncluded: true },
   },
   {
-    name: "3-field Comment-to-DM Automations",
+    name: "Custom multi-step Comment-to-DM flows",
     starter: { isIncluded: true },
     pro: { isIncluded: true },
     agency: { isIncluded: true },

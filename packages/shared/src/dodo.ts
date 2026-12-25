@@ -29,7 +29,7 @@ export const DODO_PLANS: ReadonlyArray<DodoPlanDefinition> = [
     features: [
       "Unlimited contacts & captured leads",
       "Visual Reel scheduler + HD upload",
-      "3-field Automations with Draft & Approve default",
+      "Custom multi-step Automations with Draft & Approve default",
       "Signed CSV/JSON lead export",
     ],
   },

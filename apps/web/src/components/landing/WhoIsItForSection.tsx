@@ -31,9 +31,9 @@ const PERSONAS = [
     role: "Builders & Automation Teams",
     title: "Operate Instagram directly from your AI agents & workflows.",
     points: [
-      "Remote OAuth 2.1 MCP server (/api/mcp)",
-      "Zero-config npx inboxhog terminal CLI",
-      "Signed webhooks for n8n, Make & Zapier",
+      "Connect Claude & ChatGPT directly to Instagram",
+      "Automate Reels & DMs from your terminal or scripts",
+      "Instant lead sync to n8n, Make & Zapier",
     ],
   },
 ] as const;
@@ -90,7 +90,7 @@ export function WhoIsItForSection() {
                 <ul className="mt-5 flex-1 space-y-2.5 border-t border-[#F1F5F9] pt-5 text-sm text-[#475569]">
                   {persona.points.map((pt) => (
                     <li key={pt} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+                      <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
                         <Check className="h-3 w-3" weight="bold" />
                       </span>
                       <span className="leading-snug">{pt}</span>

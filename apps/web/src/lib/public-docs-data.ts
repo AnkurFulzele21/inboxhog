@@ -29,12 +29,12 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         category: "Start",
         title: "Getting started",
         summary:
-          "Sign in, connect your Instagram Professional account, launch your first 3-field Playbook, and watch leads land in your Inbox.",
+          "Sign in, connect your Instagram Professional account, launch your first multi-step Automation, and watch leads land in your Inbox.",
         readTime: "3 min",
         steps: [
           "Sign in with Google or email at /login — InboxHog automatically creates your workspace.",
           "Open Settings and click Connect Instagram Account (free Creator or Business account required by Meta).",
-          "Go to Playbooks & Reels, fill the 3 fields (Trigger & Keywords, AI Goal & Approved Links, Safety Mode), and save.",
+          "Go to Automations & Reels, build your custom multi-step flow (trigger keywords, buttons, follow check, AI Goal & Approved Links, Safety Mode), and save.",
           "Keep new Playbooks in Draft & Approve while testing, then flip to Auto-Send whenever you're ready.",
         ],
         body: [
@@ -65,12 +65,12 @@ export const HELP_CATEGORIES: HelpCategory[] = [
   },
   {
     id: "automation",
-    title: "Playbooks & Reels",
+    title: "Automations & Reels",
     articles: [
       {
         id: "playbooks",
-        category: "Playbooks & Reels",
-        title: "3-field Playbooks",
+        category: "Automations & Reels",
+        title: "Multi-step Automations",
         summary:
           "Replace complex node canvases with 3 clear inputs: Trigger keywords, AI closer goal + approved links, and Draft vs Auto-Send.",
         readTime: "3 min",
@@ -82,7 +82,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
       },
       {
         id: "reel-scheduler",
-        category: "Playbooks & Reels",
+        category: "Automations & Reels",
         title: "Scheduling Reels with R2",
         summary:
           "Upload MP4 Reels directly to Cloudflare R2 (zero egress fees), attach a Playbook, and let Upstash QStash publish on schedule.",
@@ -96,7 +96,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
       },
       {
         id: "ai-closer-guardrails",
-        category: "Playbooks & Reels",
+        category: "Automations & Reels",
         title: "AI Closer & URL whitelist",
         summary:
           "How InboxHog prevents hallucinations, blocks prompt-injection links, and supports your own Gemini, OpenAI, or Anthropic key.",
@@ -109,7 +109,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
       },
       {
         id: "draft-vs-auto",
-        category: "Playbooks & Reels",
+        category: "Automations & Reels",
         title: "Draft & Approve vs Auto-Send",
         summary:
           "Every new Playbook defaults to Draft & Approve so you can review the first replies before turning on full autopilot.",
@@ -352,7 +352,7 @@ export const API_ENDPOINT_GROUPS: ApiEndpointGroup[] = [
   {
     id: "playbooks",
     title: "Playbooks",
-    summary: "3-field Comment-to-DM + AI Closer automation playbooks.",
+    summary: "Multi-step Comment-to-DM + AI Closer automations.",
     endpoints: [
       {
         id: "list-playbooks",
@@ -375,7 +375,7 @@ export const API_ENDPOINT_GROUPS: ApiEndpointGroup[] = [
         path: "/api/v1/playbooks",
         title: "Create or update playbook",
         description:
-          "Creates a new 3-field Playbook (or updates one if id is passed). Defaults to draft_approve for safe rollout.",
+          "Creates a new multi-step Automation (or updates one if id is passed). Defaults to draft_approve for safe rollout.",
         scope: "playbooks:write",
         mcpTool: "create_or_update_playbook",
         safetyTag: "Mutates config",
@@ -558,7 +558,7 @@ export const API_ENDPOINT_GROUPS: ApiEndpointGroup[] = [
 
 export const MCP_TOOLS_REFERENCE = [
   { name: "list_playbooks", scope: "playbooks:write / inbox:read", desc: "Inspect all active Playbooks and approved links." },
-  { name: "create_or_update_playbook", scope: "playbooks:write", desc: "Create or update a 3-field Playbook (defaults to draft_approve)." },
+  { name: "create_or_update_playbook", scope: "playbooks:write", desc: "Create or update a multi-step Automation (defaults to draft_approve)." },
   { name: "schedule_instagram_reel", scope: "reels:write", desc: "Schedule an uploaded R2 MP4 Reel with an optional Playbook." },
   { name: "list_inbox_conversations", scope: "inbox:read", desc: "List DM threads and highlight pending AI drafts." },
   { name: "approve_or_send_dm", scope: "inbox:write", desc: "Approve a draft or send a manual DM inside the Meta window." },
@@ -625,7 +625,7 @@ export const COMPETITOR_COMPARISONS: CompetitorComparison[] = [
     switchSteps: [
       "Export your contact list from ManyChat as CSV.",
       "Connect your Instagram Professional account in InboxHog Settings.",
-      "Recreate your top 1–3 keyword triggers as 3-field Playbooks (start in Draft & Approve).",
+      "Recreate your top 1–3 keyword triggers as multi-step Automations (start in Draft & Approve).",
     ],
   },
   {
@@ -709,7 +709,7 @@ export const COMPETITOR_COMPARISONS: CompetitorComparison[] = [
     switchSteps: [
       "Connect Instagram inside InboxHog Settings.",
       "Copy your keyword + DM reply into a new Playbook.",
-      "Schedule your next Reel directly from Playbooks & Reels with the funnel attached.",
+      "Schedule your next Reel directly from Automations & Reels with the funnel attached.",
     ],
   },
   {
@@ -729,7 +729,7 @@ export const COMPETITOR_COMPARISONS: CompetitorComparison[] = [
     hasButtonCards: true,
     switchSteps: [
       "Connect Instagram once inside InboxHog.",
-      "Upload your next Reel MP4 in Playbooks & Reels and attach its Playbook on the same screen.",
+      "Upload your next Reel MP4 in Automations & Reels and attach its automation on the same screen.",
       "Cancel duplicate tools once your first scheduled Reel captures leads end-to-end.",
     ],
   },

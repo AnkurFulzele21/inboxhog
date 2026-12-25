@@ -539,8 +539,8 @@ export function LeadsCrmClient({
 
       {/* Single Minimal Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="relative w-full sm:w-auto">
             <MagnifyingGlass className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#8A94A6]" />
             <input
               type="search"
@@ -548,7 +548,7 @@ export function LeadsCrmClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search contacts…"
-              className="h-9 w-52 rounded-full border border-[#EAECEF] bg-white pl-8 pr-3 text-base text-[#0B0D12] placeholder:text-[#8A94A6] focus:border-[#1D4ED8] focus:outline-none sm:text-xs"
+              className="h-9 w-full rounded-full border border-[#EAECEF] bg-white pl-8 pr-3 text-[16px] text-[#0B0D12] placeholder:text-[#8A94A6] focus:border-[#1D4ED8] focus:outline-none sm:w-52 sm:text-xs"
             />
           </div>
 
@@ -684,9 +684,77 @@ export function LeadsCrmClient({
         </div>
       )}
 
-      {/* Calm Minimalist Data Table */}
+      {/* Calm Minimalist Data Table (Desktop) + Native Card List (Mobile) */}
       <div className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
-        <div className="overflow-x-auto">
+        {/* Mobile Card List (zero horizontal scroll) */}
+        <div className="divide-y divide-[#F2F4F7] md:hidden">
+          {filtered.length === 0 ? (
+            <p className="px-5 py-12 text-center text-xs text-[#667085]">
+              {leads.length === 0 ? "No contacts yet." : "No matching contacts."}
+            </p>
+          ) : (
+            filtered.map((lead) => {
+              const assigned = tagsByLeadId.get(lead.id) ?? [];
+              const isPaused = Boolean(lead.automations_paused);
+              const isUnsub = lead.status === "unsubscribed";
+              const stateLabel = isUnsub ? "Unsubscribed" : isPaused ? "Paused" : "Active";
+              return (
+                <div
+                  key={lead.id}
+                  onClick={() => openInspector(lead)}
+                  className="flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors active:bg-[#F8FAFC]"
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={`Select @${lead.ig_handle}`}
+                    checked={selectedIds.has(lead.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => toggleSelect(lead.id)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#1D4ED8]"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#0B0D12]">
+                          @{lead.ig_handle}
+                        </p>
+                        {lead.email && (
+                          <p className="truncate text-xs text-[#667085]">{lead.email}</p>
+                        )}
+                      </div>
+                      <span className="shrink-0 whitespace-nowrap rounded-full border border-[#EAECEF] bg-[#F8FAFC] px-2 py-0.5 text-[10.5px] font-medium text-[#475469]">
+                        {stateLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 font-medium capitalize text-[#344054]">
+                          <span className={cn("h-1.5 w-1.5 rounded-full", intentDot(lead.intent))} />
+                          {lead.intent}
+                        </span>
+                        {assigned.slice(0, 2).map((t) => (
+                          <span
+                            key={t.id}
+                            className="rounded-full border border-[#EAECEF] bg-[#F8F9FA] px-2 py-0.5 text-[10px] font-medium text-[#344054]"
+                          >
+                            {t.name}
+                          </span>
+                        ))}
+                      </div>
+                      <span className="whitespace-nowrap text-[#667085] tabular-nums">
+                        {formatUtcDate(lead.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[680px] text-left text-xs">
             <thead>
               <tr className="border-b border-[#EAECEF] bg-[#FAFAFB] font-medium text-[#667085]">

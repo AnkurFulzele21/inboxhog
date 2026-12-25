@@ -11,6 +11,95 @@ import { cn } from "@/lib/utils";
 
 type VolumeKey = "c500" | "c5000" | "c25000";
 
+function CompetitorBrandIcon({ id }: { id: string }) {
+  const frame =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white shadow-[0_2px_6px_rgba(11,13,18,0.05)]";
+
+  switch (id) {
+    case "manychat":
+      return (
+        <span className={frame} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <path
+              d="M4 17V7l4.2 5.2L12.4 7l3.6 5.2V17"
+              stroke="#0B0D12"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="19" cy="14" r="2.6" fill="#0084FF" />
+          </svg>
+        </span>
+      );
+    case "linkdm":
+      return (
+        <span className={frame} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <path
+              d="M10 14a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 1 0-5.66-5.66L11.5 6.84"
+              stroke="#5B21B6"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M14 10a4 4 0 0 0-5.66 0l-2.83 2.83a4 4 0 1 0 5.66 5.66l1.33-1.33"
+              stroke="#0B0D12"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      );
+    case "instantdm":
+      return (
+        <span className={frame} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <path
+              d="M13 3L5.5 13h5.2L10 21l8.5-10h-5.2L13 3z"
+              fill="#0284C7"
+              stroke="#0284C7"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      );
+    case "inro":
+      return (
+        <span className={frame} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <rect x="4" y="6" width="16" height="12" rx="6" stroke="#0B0D12" strokeWidth="2" />
+            <circle cx="9.5" cy="12" r="1.8" fill="#1D4ED8" />
+            <circle cx="14.5" cy="12" r="1.8" fill="#1D4ED8" />
+          </svg>
+        </span>
+      );
+    case "creatorflow":
+      return (
+        <span className={frame} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <path
+              d="M4 8.5c2.2-2.2 4.8-2.2 7 0s4.8 2.2 7 0M4 15.5c2.2-2.2 4.8-2.2 7 0s4.8 2.2 7 0"
+              stroke="#0B0D12"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <circle cx="19" cy="12" r="1.6" fill="#1D4ED8" />
+          </svg>
+        </span>
+      );
+    default:
+      return (
+        <span className={frame} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <rect x="4" y="10" width="12" height="10" rx="2.5" stroke="#475569" strokeWidth="1.8" />
+            <rect x="8" y="4" width="12" height="10" rx="2.5" fill="white" stroke="#0B0D12" strokeWidth="1.8" />
+          </svg>
+        </span>
+      );
+  }
+}
+
 const VOLUME_LABELS: Array<{ key: VolumeKey; label: string }> = [
   { key: "c500", label: "500 contacts" },
   { key: "c5000", label: "5,000 contacts" },
@@ -117,7 +206,7 @@ export function ComparePageClient() {
                 return (
                   <div
                     key={row.name}
-                    className="grid grid-cols-[140px_minmax(0,1fr)_56px] items-center gap-3 text-xs sm:grid-cols-[175px_minmax(0,1fr)_100px_56px]"
+                    className="grid grid-cols-[118px_minmax(0,1fr)_46px] items-center gap-2.5 text-xs sm:grid-cols-[175px_minmax(0,1fr)_100px_56px] sm:gap-3"
                   >
                     <span
                       className={cn(
@@ -171,12 +260,7 @@ export function ComparePageClient() {
               >
                 <div>
                   <div className="flex items-center gap-3">
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
-                      style={{ backgroundColor: comp.accentHex }}
-                    >
-                      {comp.shortBadge}
-                    </span>
+                    <CompetitorBrandIcon id={comp.id} />
                     <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
                       InboxHog vs {comp.name}
                     </h2>
@@ -299,10 +383,10 @@ export function ComparePageClient() {
                     {[
                       { label: "Open-source & Docker self-host", ih: true, other: selected.hasOpenSource },
                       { label: "CLI + SKILL.md + Remote MCP", ih: true, other: selected.hasMcpCli },
-                      { label: "Built-in Reel scheduler (R2)", ih: true, other: selected.hasReelScheduler },
+                      { label: "Built-in Reel scheduler", ih: true, other: selected.hasReelScheduler },
                       { label: "AI Closer w/ URL whitelist", ih: "Yes", other: selected.hasAiCloser },
-                      { label: "Follow Gate (Wave 2 roadmap)", ih: false, other: selected.hasFollowGate },
-                      { label: "Clickable DM button cards (Wave 2)", ih: false, other: selected.hasButtonCards },
+                      { label: "Follow-Gate check", ih: true, other: selected.hasFollowGate },
+                      { label: "Interactive DM button cards", ih: true, other: selected.hasButtonCards },
                     ].map((r) => (
                       <tr key={r.label}>
                         <td className="py-2.5 pr-4 text-[#344054]">{r.label}</td>
@@ -319,7 +403,7 @@ export function ComparePageClient() {
                           {typeof r.other === "string" ? (
                             <span className="font-mono text-xs text-[#525866]">{r.other}</span>
                           ) : r.other ? (
-                            <Check className="mx-auto h-4 w-4 text-emerald-600" weight="bold" />
+                            <Check className="mx-auto h-4 w-4 text-[#475569]" weight="bold" />
                           ) : (
                             <Minus className="mx-auto h-4 w-4 text-[#98A2B3]" />
                           )}

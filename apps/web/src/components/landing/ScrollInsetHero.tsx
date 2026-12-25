@@ -107,7 +107,7 @@ const KEYWORD_PRESETS: KeywordPreset[] = [
   },
   {
     keyword: "TEMPLATE",
-    publicReply: "Sent our 3-field Automation template right over!",
+    publicReply: "Sent our multi-step Automation template right over!",
     dmText: "Here is the exact Reel-to-DM Automation template we use on launch videos.",
     approvedUrl: "https://yourbrand.com/checklist",
   },
@@ -356,7 +356,7 @@ const HERO_AGENTS = [
           >
             <div className="flex items-center justify-between">
               <span className="h-3.5 w-24 rounded-full bg-[#1D4ED8]/50" />
-              <span className="h-6 w-14 rounded-full bg-[#10B981]/50" />
+              <span className="h-6 w-14 rounded-full bg-[#60A5FA]/50" />
             </div>
             <div className="mt-3.5 h-3.5 w-48 rounded-full bg-[#94A3B8]/45" />
           </motion.div>
@@ -380,13 +380,13 @@ const HERO_AGENTS = [
 
         {/* Top Editorial Header */}
         <div className="relative z-10 mx-auto max-w-5xl px-1 text-center sm:px-6">
-          <h1 className="font-display mx-auto mt-1 max-w-[960px] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-2 sm:text-[3.05rem] lg:text-[4.05rem]">
+          <h1 className="font-display mx-auto mt-1 max-w-[960px] text-[1.85rem] font-semibold leading-[1.1] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-2 sm:text-[3.05rem] lg:text-[4.05rem]">
             Run your Instagram{" "}
             <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
               Reels &amp; DMs
             </span>{" "}
             on autopilot with{" "}
-            <span className="mt-1 inline-flex min-w-[200px] items-center justify-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF]/95 px-4 py-0.5 align-baseline font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8] shadow-[0_6px_22px_-8px_rgba(29,78,216,0.28)] sm:min-w-[240px]">
+            <span className="mt-1 inline-flex min-w-[155px] items-center justify-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF]/95 px-3 py-0.5 align-baseline font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8] shadow-[0_6px_22px_-8px_rgba(29,78,216,0.28)] sm:min-w-[240px] sm:px-4">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={HERO_AGENTS[agentIdx]}
@@ -401,28 +401,28 @@ const HERO_AGENTS = [
             </span>
           </h1>
 
-          <p className="mx-auto mt-4 max-w-[660px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.1rem]">
-            Schedule Reels, trigger instant Comment-to-DM flows, and let AI qualify and close inbound leads around the clock — with Draft &amp; Approve safety and unlimited contacts.
+          <p className="mx-auto mt-3.5 max-w-[640px] text-[0.94rem] leading-[1.52] text-[#475569] sm:mt-5 sm:text-[1.08rem]">
+            Schedule Reels, automate Comment-to-DM flows, and turn inbound DMs into leads around the clock — with unlimited contacts.
           </p>
 
-          <div className="mx-auto mt-6 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
+          <div className="mx-auto mt-5 flex flex-row flex-wrap items-center justify-center gap-2 sm:mt-7 sm:gap-3">
             <Link
               href="/login?mode=signup"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-[0.95rem] font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.24)] transition-all hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.24)] transition-all hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] sm:h-12 sm:gap-2 sm:px-6 sm:text-[0.95rem]"
             >
               <span>Start 7-day free trial</span>
-              <ArrowRight className="h-4 w-4" weight="bold" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" weight="bold" />
             </Link>
             <a
               href="#pricing"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-5 text-[0.95rem] font-medium text-[#0B0D12] shadow-[0_2px_8px_rgba(11,13,18,0.04)] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-4 text-xs font-medium text-[#0B0D12] shadow-[0_2px_8px_rgba(11,13,18,0.04)] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] sm:h-12 sm:px-5 sm:text-[0.95rem]"
             >
               See pricing
             </a>
           </div>
 
-          <p className="mt-3 text-xs font-medium text-[#64748B]">
-            7-day free trial · Web Studio, CLI &amp; Remote MCP · Cancel anytime
+          <p className="mt-3 text-[11px] font-medium text-[#64748B] sm:text-xs">
+            7-day free trial · Instant setup · Cancel anytime
           </p>
         </div>
 
@@ -515,7 +515,7 @@ const HERO_AGENTS = [
                 </div>
 
                 <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 font-mono text-[11px] text-[#475569] sm:px-3.5 sm:text-xs">
-                  <LockKey className="h-3 w-3 shrink-0 text-[#047857]" weight="fill" />
+                  <LockKey className="h-3 w-3 shrink-0 text-[#1D4ED8]" weight="fill" />
                   <span className="truncate">{currentTab.url}</span>
                 </div>
 
@@ -572,8 +572,8 @@ const HERO_AGENTS = [
                         <p className="truncate font-mono text-[11px] font-semibold text-[#0B0D12]">
                           @creator.studio
                         </p>
-                        <p className="flex items-center gap-1 text-[10px] font-medium text-[#047857]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" />
+                        <p className="flex items-center gap-1 text-[10px] font-medium text-[#1D4ED8]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
                           Meta API Live
                         </p>
                       </div>
@@ -639,7 +639,7 @@ const HERO_AGENTS = [
                           </div>
 
                           {simulated && (
-                            <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs font-medium text-[#047857]">
+                            <div className="flex items-center gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 py-2 text-xs font-medium text-[#1E40AF]">
                               <Check className="h-3.5 w-3.5 shrink-0" weight="bold" />
                               <span>
                                 Caught <span className="font-mono font-semibold">@alex.dev</span> comment{" "}
@@ -687,12 +687,12 @@ const HERO_AGENTS = [
                                 {activePreset.publicReply}
                               </p>
                             </div>
-                            <div className="rounded-xl bg-[#0F1117] p-3.5 text-white">
-                              <div className="flex items-center justify-between text-[11px] font-semibold text-[#93C5FD]">
+                            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3.5 text-[#0B0D12]">
+                              <div className="flex items-center justify-between text-[11px] font-semibold text-[#1D4ED8]">
                                 <span>Private DM preview</span>
                                 <span>{safetyMode === "draft" ? "Review" : "Auto-send"}</span>
                               </div>
-                              <p className="mt-2 text-xs leading-relaxed text-[#E2E8F0]">
+                              <p className="mt-2 text-xs leading-relaxed text-[#1E293B]">
                                 {activePreset.dmText}
                               </p>
                             </div>
@@ -707,7 +707,7 @@ const HERO_AGENTS = [
                                 {activePreset.approvedUrl}
                               </p>
                             </div>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8]">
                               <ShieldCheck className="h-3.5 w-3.5" weight="fill" />
                               Whitelist enforced
                             </span>
@@ -827,7 +827,7 @@ const HERO_AGENTS = [
                               </p>
                               {scheduled ? (
                                 <div className="flex items-center gap-2">
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#047857]">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]">
                                     <Check className="h-3.5 w-3.5" weight="bold" />
                                     Scheduled for {selectedDay}, {selectedTime}
                                   </span>
@@ -959,7 +959,7 @@ const HERO_AGENTS = [
                                     "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold",
                                     draftApproved
                                       ? "bg-white/20 text-white"
-                                      : "bg-[#ECFDF5] text-[#047857]"
+                                      : "bg-white text-[#1D4ED8] border border-[#BFDBFE]"
                                   )}
                                 >
                                   <ShieldCheck className="h-3 w-3" weight="fill" />
@@ -1008,7 +1008,7 @@ const HERO_AGENTS = [
                               Leads CRM &rsaquo; <span className="tabular-nums">1,284 contacts</span>
                             </p>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[10px] font-semibold text-[#047857]">
+                              <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[10px] font-semibold text-[#1D4ED8]">
                                 $0 viral overage
                               </span>
                               <button
@@ -1018,8 +1018,8 @@ const HERO_AGENTS = [
                               >
                                 {csvExported ? (
                                   <>
-                                    <Check className="h-3 w-3 text-[#047857]" weight="bold" />
-                                    <span className="text-[#047857]">Exported formula-safe CSV</span>
+                                    <Check className="h-3 w-3 text-[#1D4ED8]" weight="bold" />
+                                    <span className="text-[#1D4ED8]">Exported CSV</span>
                                   </>
                                 ) : (
                                   <span>Export CSV</span>
@@ -1121,17 +1121,17 @@ const HERO_AGENTS = [
                                 </p>
                               </div>
                             </div>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#047857]">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
                               <ShieldCheck className="h-3.5 w-3.5" weight="fill" />
-                              OAuth 2.1 · Zero API keys in chat
+                              No API keys in chat
                             </span>
                           </div>
 
-                          <div className="space-y-3">
-                            <div className="rounded-xl border border-[#E4E7EC] bg-[#0B132B] p-4 text-white">
+                          <div className="min-w-0 space-y-3">
+                            <div className="max-w-full min-w-0 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4 text-[#0B0D12]">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs font-semibold text-[#93C5FD]">
-                                  Remote MCP (Claude · ChatGPT · Antigravity)
+                                <p className="text-xs font-semibold text-[#1D4ED8]">
+                                  AI Assistants (Claude · ChatGPT · Antigravity)
                                 </p>
                                 <button
                                   type="button"
@@ -1141,11 +1141,11 @@ const HERO_AGENTS = [
                                       "claude mcp add inboxhog --transport http https://inboxhog.com/api/mcp"
                                     )
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-white/20"
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-white px-3 py-1 text-xs font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]/50"
                                 >
                                   {copiedCmd === "mcp" ? (
                                     <>
-                                      <Check className="h-3.5 w-3.5 text-[#34D399]" weight="bold" />
+                                      <Check className="h-3.5 w-3.5 text-[#1D4ED8]" weight="bold" />
                                       Copied
                                     </>
                                   ) : (
@@ -1156,12 +1156,12 @@ const HERO_AGENTS = [
                                   )}
                                 </button>
                               </div>
-                              <pre className="mt-2.5 overflow-x-auto font-mono text-[12.5px] leading-relaxed text-[#E2E8F0]">
+                              <pre className="mt-2.5 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-white/80 p-2.5 font-mono text-[12px] leading-relaxed text-[#0B0D12] sm:whitespace-pre sm:break-normal">
                                 <code>claude mcp add inboxhog --transport http https://inboxhog.com/api/mcp</code>
                               </pre>
                             </div>
 
-                            <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
+                            <div className="max-w-full min-w-0 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-xs font-semibold text-[#334155]">
                                   CLI (Zero-dependency npm package)
@@ -1173,7 +1173,7 @@ const HERO_AGENTS = [
                                 >
                                   {copiedCmd === "cli" ? (
                                     <>
-                                      <Check className="h-3.5 w-3.5 text-[#047857]" weight="bold" />
+                                      <Check className="h-3.5 w-3.5 text-[#1D4ED8]" weight="bold" />
                                       Copied
                                     </>
                                   ) : (
@@ -1184,7 +1184,7 @@ const HERO_AGENTS = [
                                   )}
                                 </button>
                               </div>
-                              <pre className="mt-2 overflow-x-auto font-mono text-[13px] font-medium text-[#0B0D12]">
+                              <pre className="mt-2 max-w-full overflow-x-auto font-mono text-[13px] font-medium text-[#0B0D12]">
                                 <code>npx inboxhog login</code>
                               </pre>
                             </div>

@@ -9,7 +9,6 @@ import { WhoIsItForSection } from "@/components/landing/WhoIsItForSection";
 import { SeeInActionSection } from "@/components/landing/SeeInActionSection";
 import { HowItWorksThreeSteps } from "@/components/landing/HowItWorksThreeSteps";
 import { SafetyAndOutcomeBento } from "@/components/landing/SafetyAndOutcomeBento";
-import { DeveloperAgentBand } from "@/components/landing/DeveloperAgentBand";
 import { PricingSection } from "@/components/landing/PricingSection";
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
@@ -27,7 +26,6 @@ export function LandingPageClient() {
             <SeeInActionSection />
             <HowItWorksThreeSteps />
             <SafetyAndOutcomeBento />
-            <DeveloperAgentBand />
             <div
               style={{
                 background:
