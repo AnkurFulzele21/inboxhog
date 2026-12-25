@@ -2,7 +2,7 @@
 
 ![InboxHog Banner](./docs/assets/inboxhog-banner.png)
 
-**Turn every Instagram Reel into closed DM leads — open-source, self-hostable, and built for AI agents.**
+**The agentic Instagram scheduling & inbound DM platform — open-source, self-hostable, and built for AI agents.**
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white)
@@ -21,7 +21,7 @@
 > Click the preview above to watch the 30-second live product walkthrough at [inboxhog.com/videos/inboxhog-demo.mp4](https://inboxhog.com/videos/inboxhog-demo.mp4).
 
 What happens in the loop:
-1. Schedule an Instagram Reel (direct-to-R2 upload) with a 3-field Playbook attached.
+1. Schedule an Instagram Reel (direct-to-R2 upload) with a multi-step Automation attached.
 2. A viewer comments your keyword → InboxHog posts a rotated public reply + Private Reply DM (3–15s anti-ban jitter).
 3. Your AI Closer qualifies the lead (strictly link-allowlisted, prompt-injection guarded), captures their email in `/dashboard/leads`, and pauses itself immediately if you reply manually.
 
@@ -29,7 +29,7 @@ What happens in the loop:
 
 ## Why Creators & Builders Use InboxHog
 
-- **Replace flowchart spaghetti with 3-field Automations:** Trigger & keywords, AI closer goal + approved links, and `draft_approve` vs `auto_send` safety mode.
+- **Replace flowchart spaghetti with multi-step Automations:** Keyword triggers, stacked button & Follow-Gate steps, AI closer goal + approved links, and `draft_approve` vs `auto_send` safety mode.
 - **Instagram Platform API (Unified Login ready):** Supports Meta's Unified Login (`META_LOGIN_CONFIG_ID`) and legacy Instagram Business Login.
 - **Agent-First from day one:** Control everything from the web dashboard, a zero-dependency OAuth 2.1 CLI (`inboxhog@0.2.1`), or Claude/ChatGPT via Remote Streamable HTTP MCP (`/api/mcp`).
 - **Self-Host Cloud MCP Proxy:** Keep your own Docker instance private on your VPS while pairing Claude/ChatGPT over InboxHog's encrypted, SSRF-hardened Cloud Proxy.
@@ -48,7 +48,7 @@ npx inboxhog login --url https://inboxhog.com
 npx inboxhog whoami
 npx inboxhog logout
 
-# List existing Automations or create a 3-field Comment-to-DM Automation
+# List existing Automations or create a multi-step Comment-to-DM Automation
 npx inboxhog playbooks:list --json
 npx inboxhog playbooks:create --keyword GUIDE --offer https://yourbrand.com/guide --mode draft_approve --json
 
@@ -76,10 +76,10 @@ RFC 8414 & RFC 9728 discovery metadata (`/.well-known/oauth-authorization-server
 
 | MCP Tool | Scope | What It Does |
 |---|---|---|
-| `list_playbooks` | `playbooks:write` or `inbox:read` | List workspace Playbooks |
-| `create_or_update_playbook` | `playbooks:write` | Create or update a 3-field Playbook |
+| `list_playbooks` | `playbooks:write` or `inbox:read` | List workspace Automations |
+| `create_or_update_playbook` | `playbooks:write` | Create or update a multi-step Automation |
 | `presign_media_upload` | `reels:write` | Request a short-lived signed PUT URL to upload an MP4 Reel |
-| `schedule_instagram_reel` | `reels:write` | Schedule an uploaded MP4 Reel with an optional Playbook |
+| `schedule_instagram_reel` | `reels:write` | Schedule an uploaded MP4 Reel with an optional Automation |
 | `list_inbox_conversations` | `inbox:read` | Read live DM threads & pending drafts |
 | `approve_or_send_dm` | `inbox:write` | Approve an AI draft or send a manual DM |
 | `list_leads` | `leads:read` | List captured Instagram leads (filter by intent or search) |
@@ -96,20 +96,10 @@ cp .env.example .env
 # Generate encryption key: openssl rand -hex 32
 # Fill Supabase, Meta, Upstash QStash, Cloudflare R2, and 1 AI provider key.
 
-# 2. Run all 13 SQL migrations in order in Supabase SQL Editor:
-#    supabase/migrations/0001_initial_schema.sql
-#    supabase/migrations/0002_enable_realtime.sql
-#    supabase/migrations/0003_oauth_agent_tables.sql
-#    supabase/migrations/0004_workspace_api_keys.sql
-#    supabase/migrations/0005_company_saas_os.sql
-#    supabase/migrations/0006_usage_quotas.sql
-#    supabase/migrations/0007_meta_compliance.sql
-#    supabase/migrations/0008_realtime_and_indexes.sql
-#    supabase/migrations/0009_reel_scheduler_options.sql
-#    supabase/migrations/0010_automation_interactive_buttons.sql
-#    supabase/migrations/0011_audit_logs_billing_guard.sql
-#    supabase/migrations/0012_meta_compliance_phase2.sql
-#    supabase/migrations/0013_subscription_event_ordering.sql
+# 2. Paste ONE file in Supabase SQL Editor to bootstrap the full schema:
+#    supabase/schema_all.sql   (bundles migrations 0001–0013 in exact order)
+#
+#    Upgrading an existing instance? Run only the new files from supabase/migrations/0001–0013.
 
 # 3. Build and start on port 3005
 docker compose up -d --build

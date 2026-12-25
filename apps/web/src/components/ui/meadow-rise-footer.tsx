@@ -821,7 +821,7 @@ const MRF_CSS = `
   display: inline-block;
   transform: translate3d(0, 108%, 0) rotate(4deg);
   transform-origin: 0 100%;
-  transition: transform 1150ms cubic-bezier(.16, 1, .3, 1);
+  transition: transform 480ms cubic-bezier(.16, 1, .3, 1);
   transition-delay: calc(var(--d, 0) * 1ms);
 }
 .mrf-acc .mrf-wi {
@@ -833,9 +833,9 @@ const MRF_CSS = `
   padding-right: 0.04em;
   transform: translate3d(-0.08em, 0, 0) skewX(-10deg);
   clip-path: inset(-20% 100% -30% -5%);
-  filter: blur(6px);
-  opacity: 0.2;
-  transition: clip-path 1400ms cubic-bezier(.65, 0, .25, 1), transform 1600ms cubic-bezier(.16, 1, .3, 1), filter 1100ms ease, opacity 900ms ease;
+  filter: blur(4px);
+  opacity: 0.25;
+  transition: clip-path 560ms cubic-bezier(.65, 0, .25, 1), transform 560ms cubic-bezier(.16, 1, .3, 1), filter 420ms ease, opacity 380ms ease;
   transition-delay: calc(var(--d, 0) * 1ms);
 }
 .mrf-in .mrf-wi { transform: none; }
@@ -850,9 +850,9 @@ const MRF_CSS = `
 }
 .mrf-r {
   opacity: 0;
-  transform: translate3d(0, 14px, 0);
-  filter: blur(4px);
-  transition: opacity 900ms ease, transform 1100ms cubic-bezier(.16, 1, .3, 1), filter 900ms ease;
+  transform: translate3d(0, 10px, 0);
+  filter: blur(2px);
+  transition: opacity 380ms ease, transform 440ms cubic-bezier(.16, 1, .3, 1), filter 340ms ease;
   transition-delay: calc(var(--d, 0) * 1ms);
 }
 .mrf-in .mrf-r { opacity: 1; transform: none; filter: blur(0); }
@@ -950,7 +950,7 @@ const MRF_CSS = `
   stroke-linejoin: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 2400ms cubic-bezier(.45, 0, .2, 1);
+  transition: stroke-dashoffset 750ms cubic-bezier(.45, 0, .2, 1);
   transition-delay: calc(var(--d, 0) * 1ms);
 }
 .mrf-botany .mrf-draw { vector-effect: non-scaling-stroke; stroke-width: 1.15; }
@@ -1191,7 +1191,7 @@ const MRF_CSS = `
   background: var(--mrf-line);
   transform: scaleX(0);
   transform-origin: 0 50%;
-  transition: transform 1800ms cubic-bezier(.65, 0, .25, 1) 1500ms;
+  transition: transform 520ms cubic-bezier(.65, 0, .25, 1) 180ms;
 }
 .mrf-in .mrf-rule { transform: none; }
 .mrf-bottom p { margin: 0; }
@@ -1360,7 +1360,7 @@ export default function MeadowRiseFooter({
       let minC = Infinity
       for (let x = -MX; x <= W + MX; x += 3) minC = Math.min(minC, mrfCrestAt(spec, x, W, H))
       const top = Math.floor(minC - 4)
-      const s = Math.min(window.devicePixelRatio || 1, spec.q > 0.5 ? 1.25 : 1)
+      const s = Math.min(window.devicePixelRatio || 1, spec.q > 0.7 ? 1.15 : 0.85)
       const w = Math.ceil((W + MX * 2) * s)
       const h = Math.ceil((SH - top) * s)
       const c = document.createElement("canvas")
@@ -1388,7 +1388,7 @@ export default function MeadowRiseFooter({
           building++
           continue
         }
-        const next = Math.min(job.w, job.col + 40)
+        const next = Math.min(job.w, job.col + 180)
         mrfPaintLayer(job.img.data, job.w, job.h, job.o, job.col, next)
         job.col = next
         if (job.col >= job.w) {
@@ -1447,7 +1447,7 @@ export default function MeadowRiseFooter({
 
       const ox = W * ((night ? 0.84 : 0.7) + px * 0.3)
       const oy = H * (night ? 0.1 : 0.14) + py * H * 0.08
-      const dawn = dt < 0 ? 0 : mrfSmooth(0, 1600, dt)
+      const dawn = dt < 0 ? 0 : mrfSmooth(0, 420, dt)
       if (night) {
         for (let i = 0; i < stars.length; i += 4) {
           const tw = reduced ? 0.8 : 0.55 + 0.45 * Math.sin(now * 0.0013 + stars[i + 3])
@@ -1495,7 +1495,7 @@ export default function MeadowRiseFooter({
       for (let i = 0; i < (dt < 0 ? 0 : n); i++) {
         const L = layers[i]
         if (!L) continue
-        const e = dt < 0 ? 0 : mrfEase((dt - 150 - i * 120) / 1700)
+        const e = dt < 0 ? 0 : mrfEase((dt - i * 30) / 520)
         const rise = (1 - e) * H * (0.2 + 0.07 * i)
         const sy = par * (10 + i * 22)
         const lx = -px * (2 + i * 5)
@@ -1507,7 +1507,7 @@ export default function MeadowRiseFooter({
           const speed = (i === 1 ? 7 : 11) * o.drift
           const off = reduced ? 0 : ((now * speed) / 1000) % bw
           const y = H * specs[i + 1].base - bh * 0.62 + rise * 0.6 + sy
-          ctx.globalAlpha = o.mist * (i === 1 ? 0.9 : 0.65) * (dt < 0 ? 0 : mrfSmooth(900, 2600, dt))
+          ctx.globalAlpha = o.mist * (i === 1 ? 0.9 : 0.65) * (dt < 0 ? 0 : mrfSmooth(120, 560, dt))
           ctx.drawImage(mistC, -off + lx * 1.4, y, bw, bh)
           ctx.drawImage(mistC, bw - off + lx * 1.4, y, bw, bh)
           ctx.globalAlpha = 1
@@ -1522,7 +1522,7 @@ export default function MeadowRiseFooter({
       ctx.fillRect(0, 0, W, SH)
       ctx.globalCompositeOperation = "source-over"
 
-      const fog = dt < 0 ? 1 : 1 - mrfSmooth(100, 2100, dt)
+      const fog = dt < 0 ? 1 : 1 - mrfSmooth(0, 380, dt)
       if (fog > 0) {
         const f = ctx.createLinearGradient(0, 0, 0, SH)
         f.addColorStop(0, css(sky0, fog))
@@ -1543,8 +1543,8 @@ export default function MeadowRiseFooter({
       raf = 0
       const o = opts.current
       const busy = building < n
-      if (busy) work(revealAt.current === null ? 14 : visible ? 8 : 6)
-      if (revealAt.current === null && seenAt !== null && building >= n && (reduced || now - seenAt > 650)) {
+      if (busy) work(28)
+      if (revealAt.current === null && seenAt !== null && building >= n) {
         revealAt.current = reduced ? -1e9 : now
         setInView(true)
       }
@@ -1559,13 +1559,13 @@ export default function MeadowRiseFooter({
       const live = o.interactive && !reduced
       px += ((live ? tx : 0) - px) * 0.06
       py += ((live ? ty : 0) - py) * 0.06
-      k += (kT - k) * 0.1
+      k += (kT - k) * 0.14
       if (Math.abs(k - kSet) > 0.0008) {
         kSet = k
         root.style.setProperty("--mrf-k", k.toFixed(4))
       }
       const easing = Math.abs((live ? tx : 0) - px) > 0.001 || Math.abs((live ? ty : 0) - py) > 0.001 || Math.abs(kT - k) > 0.001
-      const intro = (revealAt.current === null && seenAt !== null) || (revealAt.current !== null && now - revealAt.current < 3000)
+      const intro = (revealAt.current === null && seenAt !== null) || (revealAt.current !== null && now - revealAt.current < 800)
       const ambient = !reduced && ((o.mist > 0 && o.drift > 0) || night)
       if (busy || intro || easing || now - last > 33) {
         draw(now)
@@ -1610,10 +1610,13 @@ export default function MeadowRiseFooter({
         const e = entries[0]
         if (!e) return
         visible = e.isIntersecting
-        if (e.isIntersecting && e.intersectionRatio >= 0.12 && seenAt === null) seenAt = performance.now()
+        if (e.isIntersecting && seenAt === null) {
+          seenAt = performance.now()
+          setInView(true)
+        }
         if (visible) wake()
       },
-      { threshold: [0, 0.12, 0.3] },
+      { rootMargin: "450px 0px", threshold: 0 },
     )
     io.observe(root)
     wake()
@@ -1711,7 +1714,7 @@ export default function MeadowRiseFooter({
           {lines.map((words, li) => (
             <span className="mrf-line" key={li}>
               {words.map((w, wi) => {
-                const d = (w.accent ? 900 : 520) + wordIndex++ * 75
+                const d = (w.accent ? 120 : 40) + wordIndex++ * 28
                 return (
                   <React.Fragment key={wi}>
                     {wi > 0 ? " " : null}
@@ -1727,12 +1730,12 @@ export default function MeadowRiseFooter({
           ))}
         </h2>
         {subheading ? (
-          <p className="mrf-sub mrf-r" style={{ "--d": 1150 } as React.CSSProperties}>
+          <p className="mrf-sub mrf-r" style={{ "--d": 150 } as React.CSSProperties}>
             {subheading}
           </p>
         ) : null}
         {cta ? (
-          <div className="mrf-cta-wrap mrf-r" style={{ "--d": 1300 } as React.CSSProperties}>
+          <div className="mrf-cta-wrap mrf-r" style={{ "--d": 180 } as React.CSSProperties}>
             <a className="mrf-cta" href={cta.href || "#"} onPointerMove={onCtaMove} onPointerLeave={onCtaLeave}>
               <span>{cta.label}</span>
               <span className="mrf-cta-arrow">
@@ -1749,9 +1752,9 @@ export default function MeadowRiseFooter({
           <svg className="mrf-botany" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
             {flowers.map((f, i) => (
               <g key={i} className="mrf-stem" style={{ transformOrigin: f.x + "px 420px", "--sd": i * 1.7 } as React.CSSProperties}>
-                <path className="mrf-draw" d={f.stem} pathLength={1} style={{ "--d": 1400 + f.order * 900 } as React.CSSProperties} />
+                <path className="mrf-draw" d={f.stem} pathLength={1} style={{ "--d": 180 + f.order * 240 } as React.CSSProperties} />
                 {f.parts.map((d, j) => (
-                  <path key={j} className="mrf-draw" d={d} pathLength={1} style={{ "--d": 2100 + f.order * 900 + j * 90 } as React.CSSProperties} />
+                  <path key={j} className="mrf-draw" d={d} pathLength={1} style={{ "--d": 320 + f.order * 240 + j * 25 } as React.CSSProperties} />
                 ))}
               </g>
             ))}
@@ -1761,17 +1764,17 @@ export default function MeadowRiseFooter({
         <div className="mrf-wrap">
           <div className="mrf-grid">
             <div className="mrf-brand">
-              <a className="mrf-logo mrf-r" href={brandHref} style={{ "--d": 1250 } as React.CSSProperties}>
+              <a className="mrf-logo mrf-r" href={brandHref} style={{ "--d": 120 } as React.CSSProperties}>
                 {logo ?? <PetalMark />}
                 <span>{name}</span>
               </a>
               {tagline ? (
-                <p className="mrf-tag mrf-r" style={{ "--d": 1380 } as React.CSSProperties}>
+                <p className="mrf-tag mrf-r" style={{ "--d": 150 } as React.CSSProperties}>
                   {tagline}
                 </p>
               ) : null}
               {newsletter ? (
-                <form className="mrf-form mrf-r" style={{ "--d": 1500 } as React.CSSProperties} data-state={formState} onSubmit={submit} noValidate>
+                <form className="mrf-form mrf-r" style={{ "--d": 180 } as React.CSSProperties} data-state={formState} onSubmit={submit} noValidate>
                   <label className="mrf-sr" htmlFor={inputId}>
                     Email address
                   </label>
@@ -1818,12 +1821,12 @@ export default function MeadowRiseFooter({
             <nav className="mrf-cols" aria-label="Footer">
               {columns.map((col, ci) => (
                 <div className="mrf-col" key={col.title + ci}>
-                  <h3 className="mrf-r" style={{ "--d": 1300 + ci * 90 } as React.CSSProperties}>
+                  <h3 className="mrf-r" style={{ "--d": 140 + ci * 30 } as React.CSSProperties}>
                     {col.title}
                   </h3>
                   <ul>
                     {col.links.map((l, li) => (
-                      <li key={l.label + li} className="mrf-r" style={{ "--d": 1380 + ci * 90 + li * 55 } as React.CSSProperties}>
+                      <li key={l.label + li} className="mrf-r" style={{ "--d": 160 + ci * 30 + li * 20 } as React.CSSProperties}>
                         <a className="mrf-link" href={l.href || "#"}>
                           {l.label}
                         </a>
@@ -1835,13 +1838,13 @@ export default function MeadowRiseFooter({
               {socials.length ? (
                 <div className="mrf-col">
                   {socialTitle ? (
-                    <h3 className="mrf-r" style={{ "--d": 1300 + columns.length * 90 } as React.CSSProperties}>
+                    <h3 className="mrf-r" style={{ "--d": 140 + columns.length * 30 } as React.CSSProperties}>
                       {socialTitle}
                     </h3>
                   ) : null}
                   <ul className="mrf-social">
                     {socials.map((s, i) => (
-                      <li key={s.icon + i} className="mrf-r" style={{ "--d": 1400 + columns.length * 90 + i * 60 } as React.CSSProperties}>
+                      <li key={s.icon + i} className="mrf-r" style={{ "--d": 180 + i * 25 } as React.CSSProperties}>
                         <a className="mrf-icon" href={s.href || "#"} aria-label={s.label || SOCIAL_NAMES[s.icon]}>
                           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
                             {SOCIAL_ICONS[s.icon]}
@@ -1859,11 +1862,11 @@ export default function MeadowRiseFooter({
 
           <div className="mrf-bottom">
             <span className="mrf-rule" aria-hidden="true" />
-            <p className="mrf-r" style={{ "--d": 1700 } as React.CSSProperties}>
+            <p className="mrf-r" style={{ "--d": 200 } as React.CSSProperties}>
               {line}
             </p>
             {legal.length ? (
-              <ul className="mrf-legal mrf-r" style={{ "--d": 1800 } as React.CSSProperties}>
+              <ul className="mrf-legal mrf-r" style={{ "--d": 230 } as React.CSSProperties}>
                 {legal.map((l, i) => (
                   <li key={l.label + i}>
                     <a className="mrf-link" href={l.href || "#"}>

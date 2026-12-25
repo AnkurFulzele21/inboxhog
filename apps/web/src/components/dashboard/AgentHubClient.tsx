@@ -313,7 +313,7 @@ export function AgentHubClient({
     : "";
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Editorial Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -357,7 +357,7 @@ export function AgentHubClient({
       <div
         role="tablist"
         aria-label="Agent connection sections"
-        className="inline-flex flex-wrap rounded-full border border-[#EAECEF] bg-white p-0.5 text-xs font-medium"
+        className="no-scrollbar flex w-fit max-w-full flex-nowrap items-center overflow-x-auto rounded-full border border-[#EAECEF] bg-white p-0.5 text-xs font-medium"
       >
         {(
           [
@@ -374,7 +374,7 @@ export function AgentHubClient({
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={cn(
-              "rounded-full px-3.5 py-1.5 transition-all tabular-nums",
+              "shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 transition-all tabular-nums",
               tab === item.id
                 ? "bg-[#0B0D12] text-white"
                 : "text-[#525866] hover:text-[#0B0D12]"
@@ -444,18 +444,18 @@ export function AgentHubClient({
 
       {/* Tab 1: Quick Connect */}
       {tab === "connect" && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {quickConnectCards.map((card) => {
             const Icon = card.icon;
             const copied = copiedId === card.id;
             return (
               <div
                 key={card.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-[#EAECEF] bg-white p-5 transition-colors hover:border-[#D0D5DD]"
+                className="flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[#EAECEF] bg-white p-5 transition-colors hover:border-[#D0D5DD]"
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
                       <Icon className="h-4 w-4" weight="duotone" />
                     </span>
                     <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
@@ -467,7 +467,7 @@ export function AgentHubClient({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 rounded-xl border border-[#EAECEF] bg-[#F8F9FB] px-3 py-2">
+                <div className="flex min-w-0 items-center gap-2 rounded-xl border border-[#EAECEF] bg-[#F8F9FB] px-3 py-2">
                   <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-xs text-[#0B0D12]">
                     {card.command}
                   </code>
