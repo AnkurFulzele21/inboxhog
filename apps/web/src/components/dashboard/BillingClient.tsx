@@ -214,7 +214,7 @@ export function BillingClient({
     const amountLabel = matchedPlan
       ? currentProvider === "razorpay"
         ? `₹${matchedPlan.monthlyPriceInr.toLocaleString("en-IN")}/mo`
-        : `$${(matchedPlan.monthlyPriceUsd * 0.8).toFixed(2)}/mo`
+        : `$${matchedPlan.monthlyPriceUsd}/mo`
       : "Pending confirmation";
     return {
       id: "checkout-success-ticket",
@@ -1040,7 +1040,9 @@ export function BillingClient({
                 subheading={
                   isSuccessModal
                     ? "Your InboxHog payment is confirmed"
-                    : "Issued by Buildkar Media"
+                    : /dodo/i.test(displayedTicket.provider)
+                      ? "Processed by Dodo Payments (Merchant of Record)"
+                      : "Issued by Buildkar Media"
                 }
                 celebrate={isSuccessModal}
                 onClose={() => {

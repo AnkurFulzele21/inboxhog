@@ -131,6 +131,7 @@ export function TicketConfirmationCard({
   const prefersReducedMotion = Boolean(useReducedMotion());
   const confettiRef = useRef<ConfettiRef>(null);
   const [copied, setCopied] = useState(false);
+  const isDodo = /dodo/i.test(provider);
 
   useEffect(() => {
     if (!celebrate || prefersReducedMotion) return;
@@ -342,7 +343,9 @@ export function TicketConfirmationCard({
             </div>
 
             <p className="mt-2.5 border-t border-[#EAECEF] pt-2 text-[10px] leading-relaxed text-[#667085]">
-              Buildkar Media · GSTIN 27AILPF1568M1ZU · UDYAM-MH-10-0032909 · support@inboxhog.com
+              {isDodo
+                ? "Merchant of Record: Dodo Payments (collects & remits applicable sales tax/VAT/GST). Product & support by Buildkar Media · support@inboxhog.com"
+                : "Issued by Buildkar Media · GSTIN 27AILPF1568M1ZU · UDYAM-MH-10-0032909 · support@inboxhog.com"}
             </p>
           </div>
         </motion.div>

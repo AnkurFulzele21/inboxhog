@@ -7,7 +7,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)
-![npm](https://img.shields.io/badge/npm-inboxhog@0.2.1-CB3837?style=flat-square&logo=npm&logoColor=white)
+![npm](https://img.shields.io/badge/npm-inboxhog@0.2.2-CB3837?style=flat-square&logo=npm&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-OAuth_2.1_+_PKCE-1D4ED8?style=flat-square)
 
 [Cloud (`inboxhog.com`)](https://inboxhog.com) · [npm (`inboxhog`)](https://www.npmjs.com/package/inboxhog) · [Quick Start](#docker-compose-quickstart) · [CLI (`npx inboxhog`)](#agent-cli) · [Remote MCP](#remote-mcp-claude--chatgpt) · [Skill (`SKILL.md`)](./skills/inboxhog/SKILL.md) · [Self-Host Guide](./docs/SELF_HOSTING_META_SETUP.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md)
@@ -31,12 +31,12 @@ What happens in the loop:
 
 - **Replace flowchart spaghetti with multi-step Automations:** Keyword triggers, stacked button & Follow-Gate steps, AI closer goal + approved links, and `draft_approve` vs `auto_send` safety mode.
 - **Instagram Platform API (Unified Login ready):** Supports Meta's Unified Login (`META_LOGIN_CONFIG_ID`) and legacy Instagram Business Login.
-- **Agent-First from day one:** Control everything from the web dashboard, a zero-dependency OAuth 2.1 CLI (`inboxhog@0.2.1`), or Claude/ChatGPT via Remote Streamable HTTP MCP (`/api/mcp`).
+- **Agent-First from day one:** Control everything from the web dashboard, a zero-dependency OAuth 2.1 CLI (`inboxhog@0.2.2`), or Claude/ChatGPT via Remote Streamable HTTP MCP (`/api/mcp`).
 - **Self-Host Cloud MCP Proxy:** Keep your own Docker instance private on your VPS while pairing Claude/ChatGPT over InboxHog's encrypted, SSRF-hardened Cloud Proxy.
 
 ---
 
-## Agent CLI (`inboxhog@0.2.1`)
+## Agent CLI (`inboxhog@0.2.2`)
 
 Zero raw API keys leaked into LLM context — browser OAuth 2.1 + PKCE stores credentials atomically at `~/.inboxhog/credentials.json` (`0600`).
 
@@ -97,9 +97,9 @@ cp .env.example .env
 # Fill Supabase, Meta, Upstash QStash, Cloudflare R2, and 1 AI provider key.
 
 # 2. Paste ONE file in Supabase SQL Editor to bootstrap the full schema:
-#    supabase/schema_all.sql   (bundles migrations 0001–0013 in exact order)
+#    supabase/schema_all.sql   (bundles migrations 0001–0014 in exact order)
 #
-#    Upgrading an existing instance? Run only the new files from supabase/migrations/0001–0013.
+#    Upgrading an existing instance? Run only the new files from supabase/migrations/0001–0014.
 
 # 3. Build and start on port 3005
 docker compose up -d --build
@@ -133,9 +133,9 @@ See [`docs/DEPLOY_TEMPLATES.md`](./docs/DEPLOY_TEMPLATES.md) for step-by-step de
 |---|---|---|
 | `apps/web` | `@inboxhog/web` | Next.js 16 Dashboard, Meta/Billing Webhooks, QStash Workers, OAuth 2.1 + `/api/mcp` |
 | `packages/shared` | `@inboxhog/shared` | Zod schemas, AES-256-GCM vault, SSRF guards, R2 SigV4, rate limiter, CSV exporter |
-| `packages/cli` | `inboxhog` | Zero-dependency OAuth 2.1 CLI (`v0.2.1`) |
+| `packages/cli` | `inboxhog` | Zero-dependency OAuth 2.1 CLI (`v0.2.2`) |
 | `skills/inboxhog` | `SKILL.md` | Installable workflow skill for OpenClaw, Claude Code, Cursor & Antigravity |
-| `supabase/migrations` | SQL | `0001`–`0013` schema/RLS, Realtime, OAuth 2.1, quotas, Meta compliance & webhook event ordering |
+| `supabase/migrations` | SQL | `0001`–`0014` schema/RLS, column grants, Realtime, OAuth 2.1, quotas, Meta compliance & webhook event ordering |
 
 ---
 

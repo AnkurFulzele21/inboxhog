@@ -152,6 +152,24 @@ export function ComparePageClient() {
                 Calculate my plan
               </Link>
             </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-[#667085]">Deep dives:</span>
+              <Link
+                href="/compare/manychat"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              >
+                InboxHog vs ManyChat
+                <ArrowRight className="h-3 w-3" weight="bold" />
+              </Link>
+              <Link
+                href="/compare/postiz"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              >
+                InboxHog vs Postiz
+                <ArrowRight className="h-3 w-3" weight="bold" />
+              </Link>
+            </div>
           </div>
 
           {/* Right Cost Bar Card */}
@@ -245,17 +263,34 @@ export function ComparePageClient() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelected(comp);
-                        setSelectedMode("compare");
-                      }}
-                      className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
-                    >
-                      Compare
-                      <ArrowRight className="h-3.5 w-3.5" weight="bold" />
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelected(comp);
+                          setSelectedMode("compare");
+                        }}
+                        className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                      >
+                        Compare
+                        <ArrowRight className="h-3.5 w-3.5" weight="bold" />
+                      </button>
+                      {comp.id === "manychat" ? (
+                        <Link
+                          href="/compare/manychat"
+                          className="text-[#525866] hover:text-[#1D4ED8] hover:underline"
+                        >
+                          Full page
+                        </Link>
+                      ) : comp.id === "stack" ? (
+                        <Link
+                          href="/compare/postiz"
+                          className="text-[#525866] hover:text-[#1D4ED8] hover:underline"
+                        >
+                          vs Postiz
+                        </Link>
+                      ) : null}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -390,6 +425,14 @@ export function ComparePageClient() {
             )}
 
             <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-[#E4E7EC] pt-4">
+              {selected.id === "manychat" ? (
+                <Link
+                  href="/compare/manychat"
+                  className="mr-auto rounded-xl px-2 py-2 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Open full ManyChat breakdown →
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setSelected(null)}

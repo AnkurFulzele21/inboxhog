@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyDodoWebhookSignature } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendOperationalAlertEmail } from "@/lib/email";
-import { trackServerRevenueEvent } from "@/lib/server-analytics";
+import {
+  sanitizeDatafastVisitorId,
+  trackServerRevenueEvent,
+} from "@/lib/server-analytics";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const MAX_BODY_BYTES = 262_144;
@@ -78,6 +81,7 @@ const DodoPayloadSchema = z.object({
       metadata: z
         .object({
           workspace_id: z.string().optional(),
+          datafast_visitor_id: z.string().max(128).optional(),
         })
         .optional(),
     })
@@ -450,6 +454,9 @@ export async function POST(request: NextRequest) {
         plan: effectivePlan ?? undefined,
         provider: "dodo_payments",
         currency: "USD",
+        datafastVisitorId: sanitizeDatafastVisitorId(
+          parsed.data.data?.metadata?.datafast_visitor_id
+        ),
       });
     }
 

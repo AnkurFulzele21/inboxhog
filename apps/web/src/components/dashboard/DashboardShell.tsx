@@ -290,13 +290,17 @@ function SidebarNavInner({
                   <SquaresFour className="h-3.5 w-3.5" />
                   Manage accounts
                 </Link>
-                <a
-                  href="/api/auth/meta/connect"
+                <Link
+                  href="/dashboard/accounts"
+                  onClick={(e) => {
+                    setAcctMenuOpen(false);
+                    onNavigate(e, "/dashboard/accounts");
+                  }}
                   className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
                 >
                   <Plus className="h-3.5 w-3.5" weight="bold" />
                   Add Instagram account
-                </a>
+                </Link>
               </div>
             </div>
           )}

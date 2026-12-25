@@ -11,6 +11,7 @@ import {
   enforceRateLimitByKey,
   rateLimitJsonResponse,
 } from "@/lib/rate-limit";
+import { extractDatafastVisitorId } from "@/lib/server-analytics";
 
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
@@ -171,6 +172,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const datafastVisitorId = extractDatafastVisitorId(request);
+
   try {
     const requestCheckout = async (withCoupon: boolean) => {
       const response = await fetch(`${getDodoBaseUrl()}/checkouts`, {
@@ -194,6 +197,7 @@ export async function POST(request: NextRequest) {
             workspace_id: context.workspaceId,
             user_id: context.userId,
             cycle: effectiveCycle,
+            ...(datafastVisitorId ? { datafast_visitor_id: datafastVisitorId } : {}),
           },
         }),
         signal: AbortSignal.timeout(15_000),

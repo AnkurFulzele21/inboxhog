@@ -424,8 +424,8 @@ function ClaudeDemoWindow({
 }
 
 /* ───────────────────── 3. Via CLI & Terminal — Authentic macOS Terminal / Claude Code ───────────────────── */
-const CLI_CMD_1 = "npx inboxhog reels:schedule --video ./launch.mp4 --keyword GUIDE";
-const CLI_CMD_2 = "npx inboxhog leads:export --intent hot";
+const CLI_CMD_1 = 'npx inboxhog reels:schedule --video ./launch.mp4 --caption "Comment GUIDE" --at 2026-12-26T18:00:00Z';
+const CLI_CMD_2 = "npx inboxhog leads:export --intent hot --format csv";
 
 function CliDemoWindow({
   inView,
@@ -509,7 +509,7 @@ function CliDemoWindow({
         {/* Claude Code / CLI Welcome Box */}
         <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#D97757]/35 bg-[#1C1B1A] px-3 py-2 text-[9.5px] sm:grid-cols-[1fr_auto]">
           <div className="min-w-0">
-            <p className="font-semibold text-[#EFECE6]">InboxHog CLI v0.2.1</p>
+            <p className="font-semibold text-[#EFECE6]">InboxHog CLI v0.2.2</p>
             <p className="truncate text-[#A6A39B]">Remote OAuth 2.1 · @ankur_mp4</p>
           </div>
           <div className="hidden border-l border-white/10 pl-3 text-[#9E9A92] sm:block">
@@ -737,10 +737,10 @@ function AiStudioDemoWindow({
 /* ───────────────────── 5. Automate Everything — Authentic Postman-Style API Client ───────────────────── */
 const API_JSON_LINES: Array<{ num: number; keyPart?: string; valPart?: string; raw?: string }> = [
   { num: 1, raw: "{" },
-  { num: 2, keyPart: '  "account":', valPart: ' "@ankur_mp4",' },
-  { num: 3, keyPart: '  "video":', valPart: ' "reel-launch.mp4",' },
-  { num: 4, keyPart: '  "keyword":', valPart: ' "GUIDE",' },
-  { num: 5, keyPart: '  "followGate":', valPart: " true" },
+  { num: 2, keyPart: '  "mediaObjectKey":', valPart: ' "reels/ws/launch.mp4",' },
+  { num: 3, keyPart: '  "caption":', valPart: ' "Comment GUIDE for the link",' },
+  { num: 4, keyPart: '  "scheduledFor":', valPart: ' "2026-12-26T18:00:00Z",' },
+  { num: 5, keyPart: '  "playbookId":', valPart: ' "7f3a1c2e-8b4d-4e9a-9c12"' },
   { num: 6, raw: "}" },
 ];
 
@@ -872,12 +872,12 @@ function ApiBuilderWindow({
             <div className="mb-1.5 flex items-center justify-between text-[9.5px]">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 font-mono font-semibold text-[#E5E5E7]">
                 <CalendarBlank className="h-2.5 w-2.5 text-[#93C5FD]" weight="fill" />
-                200 OK · 142ms
+                201 Created · 142ms
               </span>
               <span className="font-mono text-[#9A9AA0]">JSON</span>
             </div>
             <pre className="overflow-hidden whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-[#E5E5E7]">
-              {`{"success": true, "message": "Reel scheduled & GUIDE automation active"}`}
+              {`{"post": {"id": "d9e1...", "status": "scheduled"}}`}
             </pre>
           </motion.div>
         )}

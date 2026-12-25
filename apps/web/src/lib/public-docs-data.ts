@@ -234,13 +234,13 @@ export const HELP_CATEGORIES: HelpCategory[] = [
       {
         id: "plans-billing",
         category: "Account & Billing",
-        title: "Plans, 7-day trial & VIBE20",
+        title: "Plans, 7-day trial & billing",
         summary:
-          "Flat monthly tiers (Starter $29, Pro $79, Agency $199) with unlimited contacts, 7-day trial, and 20% off with VIBE20.",
+          "Flat monthly or yearly tiers (Starter $29, Pro $79, Agency $199 — save 20% billed yearly) with unlimited contacts and a 7-day free trial.",
         readTime: "2 min",
         body: [
           "Unlike contact-tax tools that raise your bill when a Reel goes viral, InboxHog charges flat tiers with unlimited contacts and keyword triggers.",
-          "Payments run through Dodo Payments (Merchant of Record) supporting global cards, India UPI, and automated GST/VAT invoices.",
+          "Global USD cards run through Dodo Payments (Merchant of Record) with automated VAT/sales tax invoices; India INR, UPI, and domestic cards run through Razorpay with GST-compliant Buildkar Media receipts.",
         ],
         relatedHref: { label: "Calculate My Plan", href: "/pricing" },
       },
@@ -277,7 +277,7 @@ export const HELP_POPULAR_QUESTIONS = [
     id: "q-stranger-connect",
     question: "Can my clients connect their Instagram account in 1 click?",
     answer:
-      "Once an InboxHog Cloud app passes Meta Business Verification, Tech Provider verification, and App Review (Advanced Access), any Instagram Professional account connects in 1 click. In self-hosted Dev Mode, invited Instagram Tester accounts connect immediately.",
+      "Once an InboxHog Cloud app passes Meta Business Verification and App Review (Advanced Access), any Instagram Professional account connects in 1 click. In self-hosted Dev Mode, invited Instagram Tester accounts connect immediately.",
     articleId: "connect-instagram",
   },
   {
@@ -559,9 +559,11 @@ export const API_ENDPOINT_GROUPS: ApiEndpointGroup[] = [
 export const MCP_TOOLS_REFERENCE = [
   { name: "list_playbooks", scope: "playbooks:write / inbox:read", desc: "Inspect all active Playbooks and approved links." },
   { name: "create_or_update_playbook", scope: "playbooks:write", desc: "Create or update a multi-step Automation (defaults to draft_approve)." },
+  { name: "presign_media_upload", scope: "reels:write", desc: "Request a short-lived signed PUT URL to upload a vertical MP4 Reel (up to 100 MB)." },
   { name: "schedule_instagram_reel", scope: "reels:write", desc: "Schedule an uploaded R2 MP4 Reel with an optional Playbook." },
   { name: "list_inbox_conversations", scope: "inbox:read", desc: "List DM threads and highlight pending AI drafts." },
   { name: "approve_or_send_dm", scope: "inbox:write", desc: "Approve a draft or send a manual DM inside the Meta window." },
+  { name: "list_leads", scope: "leads:read", desc: "List captured Instagram leads filtered by intent (hot, warm, cold) or search query." },
   { name: "get_daily_lead_report", scope: "stats:read", desc: "Summarize daily inbound caught, DMs sent, emails, and hot leads." },
 ];
 
@@ -749,7 +751,7 @@ export const SEARCH_INDEX: SearchEntry[] = [
   { id: "pg-docs", group: "API & MCP", title: "Getting started (REST API & MCP)", subtitle: "Create an ih_live_ key and run your first request", href: "/docs#getting-started" },
   { id: "pg-auth", group: "API & MCP", title: "Authentication & OAuth 2.1", subtitle: "Static X-API-Key, Bearer tokens & PKCE", href: "/docs#authentication" },
   { id: "pg-errors", group: "API & MCP", title: "Errors & Rate Limits", subtitle: "HTTP status codes and anti-ban DM caps", href: "/docs#errors" },
-  { id: "pg-mcp", group: "API & MCP", title: "Remote MCP Server (/api/mcp)", subtitle: "6 Streamable HTTP tools + Cloud Proxy", href: "/docs#mcp" },
+  { id: "pg-mcp", group: "API & MCP", title: "Remote MCP Server (/api/mcp)", subtitle: "8 Streamable HTTP tools + Cloud Proxy", href: "/docs#mcp" },
   { id: "pg-cli", group: "API & MCP", title: "CLI (npx inboxhog) & SKILL.md", subtitle: "Operate InboxHog from coding agents", href: "/docs#cli" },
   { id: "pg-webhooks", group: "API & MCP", title: "Outgoing Signed Webhooks", subtitle: "lead.captured, lead.hot, HMAC verification", href: "/docs#webhooks" },
   { id: "pg-selfhost", group: "API & MCP", title: "Docker Self-Hosting (AGPL-3.0)", subtitle: "One-command docker compose up + Meta setup", href: "/docs#self-hosting" },

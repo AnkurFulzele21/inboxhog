@@ -49,12 +49,14 @@ Never paste or request raw API tokens in chat — authenticate once via browser 
 Point any OAuth 2.1-capable MCP client to:
 `https://inboxhog.com/api/mcp`
 
-Available tools (6):
+Available tools (8):
 - `list_playbooks`
 - `create_or_update_playbook`
+- `presign_media_upload`
 - `schedule_instagram_reel`
 - `list_inbox_conversations`
 - `approve_or_send_dm`
+- `list_leads`
 - `get_daily_lead_report`
 
 During OAuth consent, choose **Connect InboxHog Cloud** or **Use my self-hosted instance** to relay calls through the encrypted Cloud MCP Proxy.

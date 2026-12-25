@@ -2,7 +2,7 @@
 
 Deploy your self-hosted **InboxHog** (`GNU AGPL-3.0-only`) instance in minutes on **Coolify**, **Railway**, **Elestio**, or **Vercel**.
 
-> Before deploying, copy [`.env.example`](../.env.example) and run the 3 SQL migrations in Supabase (`0001_initial_schema.sql`, `0002_enable_realtime.sql`, `0003_oauth_agent_tables.sql`). See [`docs/SELF_HOSTING_META_SETUP.md`](./SELF_HOSTING_META_SETUP.md) for the Meta Developer App walkthrough.
+> Before deploying, copy [`.env.example`](../.env.example) and paste [`supabase/schema_all.sql`](../supabase/schema_all.sql) in Supabase SQL Editor (bundles migrations `0001`–`0014` in exact order). See [`docs/SELF_HOSTING_META_SETUP.md`](./SELF_HOSTING_META_SETUP.md) for the Meta Developer App walkthrough.
 
 ---
 

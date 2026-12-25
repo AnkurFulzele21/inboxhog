@@ -4,12 +4,12 @@ This guide walks any developer through connecting their own free Meta Developer 
 
 ---
 
-## Step 1 — Run the 3 Supabase Migrations
+## Step 1 — Bootstrap the Supabase Schema (1-Paste)
 
-In your Supabase project → **SQL Editor**, run these files in order:
-1. [`supabase/migrations/0001_initial_schema.sql`](../supabase/migrations/0001_initial_schema.sql) (schema, RLS, composite tenant FKs)
-2. [`supabase/migrations/0002_enable_realtime.sql`](../supabase/migrations/0002_enable_realtime.sql) (Realtime push for `/dashboard/inbox`)
-3. [`supabase/migrations/0003_oauth_agent_tables.sql`](../supabase/migrations/0003_oauth_agent_tables.sql) (OAuth 2.1 + PKCE + DCR + agent tokens)
+In your Supabase project → **SQL Editor**, paste and run ONE file:
+- [`supabase/schema_all.sql`](../supabase/schema_all.sql) (bundles migrations `0001`–`0014` in exact order: schema, strict RLS & column grants, Realtime for `/dashboard/inbox`, OAuth 2.1 + PKCE + DCR + agent tokens, usage quotas, Meta compliance, and billing event ordering).
+
+> Upgrading an existing instance? Run only the new files from `supabase/migrations/0001`–`0014`.
 
 In **Authentication → URL Configuration**, add your redirect URL:
 ```text
@@ -86,4 +86,4 @@ npm run doctor
 curl -fsS https://<your-domain>/api/health
 ```
 
-Then connect your Instagram account in `/dashboard/settings`, create a 3-field Playbook in `/dashboard/schedule`, and leave a test keyword comment from a separate IG account.
+Then connect your Instagram account in `/dashboard/accounts`, create a multi-step Automation in `/dashboard/schedule`, and leave a test keyword comment from a separate IG account.

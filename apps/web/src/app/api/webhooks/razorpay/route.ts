@@ -8,7 +8,10 @@ import {
 } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendOperationalAlertEmail } from "@/lib/email";
-import { trackServerRevenueEvent } from "@/lib/server-analytics";
+import {
+  sanitizeDatafastVisitorId,
+  trackServerRevenueEvent,
+} from "@/lib/server-analytics";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const MAX_BODY_BYTES = 262_144;
@@ -429,6 +432,9 @@ export async function POST(request: NextRequest) {
         plan: effectivePlan ?? undefined,
         provider: "razorpay",
         currency: "INR",
+        datafastVisitorId: sanitizeDatafastVisitorId(
+          entity.notes?.datafast_visitor_id
+        ),
       });
     }
 

@@ -10,6 +10,7 @@ import {
   enforceRateLimitByKey,
   rateLimitJsonResponse,
 } from "@/lib/rate-limit";
+import { extractDatafastVisitorId } from "@/lib/server-analytics";
 
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
@@ -140,6 +141,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const datafastVisitorId = extractDatafastVisitorId(request);
   const basicAuth = Buffer.from(`${keyId}:${keySecret}`, "utf8").toString("base64");
 
   try {
@@ -160,6 +162,7 @@ export async function POST(request: NextRequest) {
           user_id: context.userId,
           plan: parsed.data.plan,
           cycle: effectiveCycle,
+          ...(datafastVisitorId ? { datafast_visitor_id: datafastVisitorId } : {}),
         },
       }),
       signal: AbortSignal.timeout(15_000),

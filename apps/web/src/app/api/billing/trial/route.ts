@@ -15,7 +15,10 @@ import {
   rateLimitJsonResponse,
 } from "@/lib/rate-limit";
 import { sendFounderWelcomeEmail } from "@/lib/email";
-import { trackServerRevenueEvent } from "@/lib/server-analytics";
+import {
+  extractDatafastVisitorId,
+  trackServerRevenueEvent,
+} from "@/lib/server-analytics";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -195,11 +198,13 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const datafastVisitorId = extractDatafastVisitorId(request);
   void trackServerRevenueEvent({
     event: "trial_started",
     workspaceId: context.workspaceId,
     plan: parsed.data.plan,
     provider: "inboxhog_trial",
+    datafastVisitorId,
   });
   if (context.email) {
     void sendFounderWelcomeEmail({ to: context.email, trigger: "trial" });

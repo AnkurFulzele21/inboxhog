@@ -1,3 +1,17 @@
+const DATAFAST_VISITOR_ID_RE = /^[A-Za-z0-9_-]{4,128}$/;
+
+export function sanitizeDatafastVisitorId(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return DATAFAST_VISITOR_ID_RE.test(trimmed) ? trimmed : undefined;
+}
+
+export function extractDatafastVisitorId(request: {
+  cookies: { get(name: string): { value: string } | undefined };
+}): string | undefined {
+  return sanitizeDatafastVisitorId(request.cookies.get("datafast_visitor_id")?.value);
+}
+
 export interface ServerRevenueEventInput {
   event: "trial_started" | "subscription_paid";
   workspaceId: string;
@@ -5,6 +19,7 @@ export interface ServerRevenueEventInput {
   provider?: string;
   currency?: string;
   amount?: number;
+  datafastVisitorId?: string;
 }
 
 /**
@@ -43,7 +58,8 @@ export async function trackServerRevenueEvent(
   }
 
   const datafastKey = process.env.DATAFAST_API_KEY?.trim() ?? "";
-  if (datafastKey) {
+  const datafastVisitorId = sanitizeDatafastVisitorId(input.datafastVisitorId);
+  if (datafastKey && datafastVisitorId) {
     tasks.push(
       fetch("https://datafa.st/api/v1/goals", {
         method: "POST",
@@ -52,6 +68,7 @@ export async function trackServerRevenueEvent(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          datafast_visitor_id: datafastVisitorId,
           name: input.event,
           metadata: {
             workspace_id: input.workspaceId,

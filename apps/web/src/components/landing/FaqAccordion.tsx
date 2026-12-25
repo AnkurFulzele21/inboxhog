@@ -3,34 +3,8 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { CaretDown } from "@phosphor-icons/react";
+import { HOME_FAQS } from "@/lib/seo-schema";
 import { cn } from "@/lib/utils";
-
-const FAQS = [
-  {
-    q: "What is InboxHog and what does it automate?",
-    a: "InboxHog is an agentic Instagram scheduling and inbound DM platform built on the Instagram Platform API. Schedule Reels on a visual calendar, build custom multi-step Comment-to-DM automations with optional Follow-Gate checks, capture emails, qualify leads with a safe AI Closer, and operate everything from Web Studio, CLI, or Claude & ChatGPT over Remote MCP.",
-  },
-  {
-    q: "How do you keep AI replies safe and on-brand?",
-    a: "Every new automation defaults to Draft & Approve mode. Even in Auto-Send mode, a strict approved-URL whitelist blocks any link not explicitly added by you, manual replies pause AI automatically, and Meta's 24-hour messaging window is always enforced.",
-  },
-  {
-    q: "Which Instagram accounts can I connect?",
-    a: "Any Instagram Professional account (Creator or Business) connects cleanly through Instagram / Meta Login in about 90 seconds, with instant account switching and one-click disconnect anytime.",
-  },
-  {
-    q: "How do Claude, ChatGPT, and Antigravity connect securely?",
-    a: "No API keys ever need to be pasted into chat. Both our Remote MCP endpoint (/api/mcp) and the npx inboxhog CLI use browser OAuth 2.1 with PKCE and revocable scoped sessions.",
-  },
-  {
-    q: "Are contacts really unlimited on every plan?",
-    a: "Yes. Store unlimited leads and emails across Starter, Pro, and Agency with flat monthly or yearly billing — export clean CSV or JSON anytime with zero lock-in.",
-  },
-  {
-    q: "Can I self-host InboxHog on my own server?",
-    a: "Yes. For engineering teams that prefer running their own infrastructure, InboxHog's source code is available under GNU AGPL-3.0 with Docker Compose setup instructions in our API docs.",
-  },
-] as const;
 
 /**
  * Rounded #F7F8FA accordion with all answers kept in the SSR DOM via CSS grid-rows
@@ -49,7 +23,7 @@ export function FaqAccordion() {
 
         <div className="mt-8 grid items-center gap-8 sm:mt-12 lg:grid-cols-12">
           <div className="space-y-2.5 sm:space-y-3 lg:col-span-9">
-            {FAQS.map((item, idx) => {
+            {HOME_FAQS.map((item, idx) => {
               const isOpen = openIndex === idx;
               return (
                 <div

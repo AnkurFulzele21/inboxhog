@@ -28,8 +28,10 @@ const TIERS: Record<
     igLimit: number;
     dmQuota: number;
     reelsQuota: number;
+    aiQuota: number;
     aiIncluded: boolean;
     mcpIncluded: boolean;
+    apiWebhooksIncluded: boolean;
     summary: string;
   }
 > = {
@@ -44,9 +46,11 @@ const TIERS: Record<
     igLimit: 1,
     dmQuota: 5000,
     reelsQuota: 300,
-    aiIncluded: false,
-    mcpIncluded: false,
-    summary: "Solo creator turning Reels into inbound DM leads.",
+    aiQuota: 250,
+    aiIncluded: true,
+    mcpIncluded: true,
+    apiWebhooksIncluded: false,
+    summary: "Solo creators & indie builders automating Reels with AI Closer, CLI & Remote MCP.",
   },
   pro: {
     name: "Pro",
@@ -59,8 +63,10 @@ const TIERS: Record<
     igLimit: 5,
     dmQuota: 50000,
     reelsQuota: 750,
+    aiQuota: 2500,
     aiIncluded: true,
     mcpIncluded: true,
+    apiWebhooksIncluded: true,
     summary: "Growing brands running AI Closer, CLI & Remote MCP.",
   },
   agency: {
@@ -74,8 +80,10 @@ const TIERS: Record<
     igLimit: 25,
     dmQuota: 200000,
     reelsQuota: 2500,
+    aiQuota: 10000,
     aiIncluded: true,
     mcpIncluded: true,
+    apiWebhooksIncluded: true,
     summary: "Studios managing creator portfolios and client agents.",
   },
 };
@@ -88,7 +96,7 @@ export function PricingCalculatorClient() {
   const [igAccounts, setIgAccounts] = useState(1);
   const [reelsPerMonth, setReelsPerMonth] = useState(20);
   const [dmLeads, setDmLeads] = useState(3000);
-  const [needsAiAndMcp, setNeedsAiAndMcp] = useState(true);
+  const [needsApiAndWebhooks, setNeedsApiAndWebhooks] = useState(false);
 
   const handlePlanSelect = (planId: string, cycle: BillingCycle) => {
     trackAnalyticsEvent("plan_selected", { plan: planId, cycle, source: "pricing" });
@@ -99,11 +107,11 @@ export function PricingCalculatorClient() {
 
   const recommendedId: TierId = useMemo(() => {
     if (igAccounts > 5 || dmLeads > 50000 || reelsPerMonth > 750) return "agency";
-    if (igAccounts > 1 || dmLeads > 5000 || reelsPerMonth > 300 || needsAiAndMcp) {
+    if (igAccounts > 1 || dmLeads > 5000 || reelsPerMonth > 300 || needsApiAndWebhooks) {
       return "pro";
     }
     return "starter";
-  }, [igAccounts, dmLeads, reelsPerMonth, needsAiAndMcp]);
+  }, [igAccounts, dmLeads, reelsPerMonth, needsApiAndWebhooks]);
 
   const tier = TIERS[recommendedId];
   const isAnnual = billingCycle === "annually";
@@ -253,16 +261,16 @@ export function PricingCalculatorClient() {
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] p-3.5 transition-colors hover:bg-[#EFF6FF]/50">
                 <input
                   type="checkbox"
-                  checked={needsAiAndMcp}
-                  onChange={(e) => setNeedsAiAndMcp(e.target.checked)}
+                  checked={needsApiAndWebhooks}
+                  onChange={(e) => setNeedsApiAndWebhooks(e.target.checked)}
                   className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
                 />
                 <span className="text-xs leading-relaxed text-[#344054]">
                   <strong className="font-semibold text-[#0B0D12]">
-                    Include AI Closer, CLI &amp; Remote MCP
+                    Include REST API keys &amp; n8n / Make / Zapier webhooks
                   </strong>
                   <br />
-                  Automated lead qualification, n8n webhooks &amp; ChatGPT/Claude tools.
+                  Static ih_live_ keys &amp; signed outbound webhooks (Pro+). AI Closer, CLI &amp; Remote MCP are included on Starter.
                 </span>
               </label>
 
@@ -409,10 +417,14 @@ export function PricingCalculatorClient() {
                     <CheckCircle className="h-3.5 w-3.5" weight="fill" />
                     Unlimited contacts
                   </span>
-                  {tier.aiIncluded ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-1 font-medium text-[#1D4ED8]">
+                    <CheckCircle className="h-3.5 w-3.5" weight="fill" />
+                    AI Closer ({tier.aiQuota.toLocaleString()}/mo) + MCP &amp; CLI
+                  </span>
+                  {tier.apiWebhooksIncluded ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-1 font-medium text-[#1D4ED8]">
                       <CheckCircle className="h-3.5 w-3.5" weight="fill" />
-                      AI Closer + Remote MCP
+                      REST API + Webhooks
                     </span>
                   ) : null}
                 </div>
