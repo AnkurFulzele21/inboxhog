@@ -17,7 +17,10 @@ export async function GET() {
   try {
     const admin = createSupabaseAdminClient();
     const usage = await getWorkspacePlanAndUsage(admin, context.workspaceId);
-    return NextResponse.json(usage, { status: 200, headers: NO_STORE });
+    return NextResponse.json(
+      { ...usage, hasActiveAccess: context.hasActiveAccess },
+      { status: 200, headers: NO_STORE }
+    );
   } catch {
     return NextResponse.json(
       { error: "Failed to load usage metrics." },

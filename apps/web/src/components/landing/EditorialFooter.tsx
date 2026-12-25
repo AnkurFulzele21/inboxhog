@@ -92,7 +92,7 @@ export function EditorialFooter() {
               ]
             : []),
         ]}
-        copyright="© 2026 Buildkar Media (UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) · InboxHog is operated by Buildkar Media and is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram. · GNU AGPL-3.0"
+        copyright="© 2026 Buildkar Media (GSTIN 27AILPF1568M1ZU · UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) · InboxHog is operated by Buildkar Media and is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram. · GNU AGPL-3.0"
         legal={[
           { label: "Privacy Policy", href: "/privacy" },
           { label: "Terms", href: "/terms" },

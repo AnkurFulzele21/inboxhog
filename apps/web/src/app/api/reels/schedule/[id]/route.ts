@@ -6,6 +6,8 @@ import {
 } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 import {
   cancelQstashJob,
   getCanonicalAppUrl,
@@ -59,6 +61,16 @@ export async function PATCH(
   const { authenticated, context } = await getActiveWorkspaceContext();
   if (!authenticated || !context) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const accessError = await requireWorkspaceAccessResponse(
+    createSupabaseAdminClient(),
+    context.workspaceId,
+    "reel_scheduler",
+    context.email
+  );
+  if (accessError) {
+    return accessError;
   }
 
   const { id } = await routeCtx.params;
@@ -185,8 +197,9 @@ export async function PATCH(
   let nextQstashMessageId = existing.qstash_message_id ?? null;
   let newlyEnqueuedMessageId: string | null = null;
   if (timeChanged) {
+    // Use a tiny 2s delay on Publish Now so the DB qstash_message_id update commits first.
     const delaySeconds = isPublishNow
-      ? 0
+      ? 2
       : Math.max(0, Math.floor((nextScheduledMs - Date.now()) / 1000));
     try {
       const job = await publishQstashJob({

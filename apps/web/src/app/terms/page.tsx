@@ -7,7 +7,7 @@ import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Terms of Service governing InboxHog Cloud (Buildkar Media, UDYAM-MH-10-0032909), Meta Platform compliance, billing & auto-renewal, GNU AGPL-3.0-only licensing, and Indian law.",
+    "Terms of Service governing InboxHog Cloud (Buildkar Media, GSTIN 27AILPF1568M1ZU, UDYAM-MH-10-0032909), Meta Platform compliance, billing & auto-renewal, GNU AGPL-3.0-only licensing, and Indian law.",
   alternates: { canonical: "/terms" },
   openGraph: {
     type: "website",

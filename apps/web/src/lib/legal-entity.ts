@@ -116,30 +116,32 @@ function phoneToTelHref(phone: string): string {
 
 /**
  * Verified operator identity derived from Buildkar Media's official Government of India
- * MSME Udyam Registration Certificate (UDYAM-MH-10-0032909).
+ * MSME Udyam Registration Certificate (UDYAM-MH-10-0032909) and Form GST REG-06
+ * Registration Certificate (GSTIN 27AILPF1568M1ZU, issued 25/12/2026).
  * Optional NEXT_PUBLIC_BUSINESS_* env vars allow updating fields without code changes.
  */
 export function getBusinessIdentity(): BusinessIdentity {
   const registeredAddress =
     process.env.NEXT_PUBLIC_BUSINESS_ADDRESS?.trim() ||
-    "Kannamwar Nagar, Chamorshi Road, Gadchiroli, Maharashtra 442605, India";
+    "Kannamwar Nagar, Chamorshi Road, Near Savidhan Chowk, Gadchiroli, Maharashtra 442605, India";
   const supportPhone =
     process.env.NEXT_PUBLIC_BUSINESS_PHONE?.trim() || "+91 9130593679";
   const udyamId =
     process.env.NEXT_PUBLIC_BUSINESS_UDYAM_ID?.trim() || "UDYAM-MH-10-0032909";
-  const gstin = process.env.NEXT_PUBLIC_BUSINESS_GSTIN?.trim() || null;
+  const gstin =
+    process.env.NEXT_PUBLIC_BUSINESS_GSTIN?.trim() || "27AILPF1568M1ZU";
 
   return {
     productName: "InboxHog",
     siteUrl: "https://inboxhog.com",
     legalName: "Buildkar Media",
-    entityType: "Micro Enterprise (Sole Proprietorship · MSME Registered)",
+    entityType: "Micro Enterprise (Sole Proprietorship · MSME & GST Registered)",
     udyamId,
     gstin,
     proprietor: "Ankur Fulzele",
     grievanceOfficer: "Ankur Fulzele",
     nicActivity: "62011 — Computer programming activities (Services)",
-    streetAddress: "Kannamwar Nagar, Chamorshi Road",
+    streetAddress: "Kannamwar Nagar, Chamorshi Road, Near Savidhan Chowk",
     city: "Gadchiroli",
     state: "Maharashtra",
     postalCode: "442605",

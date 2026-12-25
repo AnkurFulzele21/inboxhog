@@ -110,7 +110,13 @@ export default async function BillingPage(props: {
     }
 
     // Only build verifiable receipts from the server-managed subscriptions table (never forgeable audit_logs!).
-    if (isAdmin && currentPlan !== "free" && subRes.data) {
+    // Exclude unpaid no-card trials so they never display a fabricated paid receipt.
+    if (
+      isAdmin &&
+      currentPlan !== "free" &&
+      currentProvider !== "inboxhog_trial" &&
+      subRes.data
+    ) {
       const planDefMap = new Map(DODO_PLANS.map((p) => [p.id, p]));
       const planDef = planDefMap.get(currentPlan as "starter" | "pro" | "agency");
       receipts = [

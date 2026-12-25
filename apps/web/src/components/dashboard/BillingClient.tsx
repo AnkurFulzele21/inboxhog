@@ -511,9 +511,11 @@ export function BillingClient({
               <span className="font-medium text-[#0B0D12]">
                 {currentPlan === "free"
                   ? "No card required"
-                  : currentProvider === "razorpay"
-                    ? "Razorpay"
-                    : "Dodo Payments"}
+                  : currentProvider === "inboxhog_trial"
+                    ? "7-day free trial (no card)"
+                    : currentProvider === "razorpay"
+                      ? "Razorpay"
+                      : "Dodo Payments"}
               </span>
             </p>
             {periodEnd && (
@@ -648,7 +650,10 @@ export function BillingClient({
 
         <div className="grid gap-5 md:grid-cols-3">
           {plans.map((plan) => {
-            const isCurrent = currentPlan === plan.id;
+            const isCurrent =
+              currentPlan === plan.id &&
+              currentProvider !== "inboxhog_trial" &&
+              currentStatus === "active";
             const isHighlighted = selectedPlan
               ? plan.id === selectedPlan
               : plan.id === "pro";

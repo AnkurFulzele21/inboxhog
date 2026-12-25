@@ -17,6 +17,7 @@ import {
 import { InstagramPhonePreview } from "./InstagramPhonePreview";
 import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
 import { TicketConfirmationCard } from "@/components/ui/ticket-confirmation-card";
+import { clearPendingCheckout } from "@/lib/checkout-recovery";
 import { isTopOverlay, popOverlay, pushOverlay } from "@/components/ui/overlay-stack";
 import type {
   BillingInvoiceDetails,
@@ -104,6 +105,12 @@ export function OnboardingFlowClient({
     checkoutSuccess && Boolean(confirmationReceipt)
   );
   const ticketOverlayIdRef = useRef(Symbol("onboarding-ticket-overlay"));
+
+  useEffect(() => {
+    if (checkoutSuccess) {
+      clearPendingCheckout();
+    }
+  }, [checkoutSuccess]);
 
   useEffect(() => {
     if (!showReceiptTicket) return;

@@ -7,7 +7,7 @@ import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How InboxHog (Buildkar Media, UDYAM-MH-10-0032909) collects, encrypts, processes, retains, and deletes Instagram Platform API and workspace data under GDPR, CCPA/CPRA, and India's DPDP Act 2023.",
+    "How InboxHog (Buildkar Media, GSTIN 27AILPF1568M1ZU, UDYAM-MH-10-0032909) collects, encrypts, processes, retains, and deletes Instagram Platform API and workspace data under GDPR, CCPA/CPRA, and India's DPDP Act 2023.",
   alternates: { canonical: "/privacy" },
   openGraph: {
     type: "website",

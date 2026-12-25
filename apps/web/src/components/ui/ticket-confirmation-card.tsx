@@ -342,7 +342,7 @@ export function TicketConfirmationCard({
             </div>
 
             <p className="mt-2.5 border-t border-[#EAECEF] pt-2 text-[10px] leading-relaxed text-[#667085]">
-              Buildkar Media · UDYAM-MH-10-0032909 · support@inboxhog.com
+              Buildkar Media · GSTIN 27AILPF1568M1ZU · UDYAM-MH-10-0032909 · support@inboxhog.com
             </p>
           </div>
         </motion.div>

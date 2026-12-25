@@ -14,9 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function SubscribePage(props: {
-  searchParams: Promise<{ plan?: string; cycle?: string; reason?: string }>;
+  searchParams: Promise<{ plan?: string; cycle?: string; reason?: string; checkout?: string }>;
 }) {
   const searchParams = await props.searchParams;
+  const checkoutSuccess = searchParams.checkout === "success";
   const rawPlan = (searchParams.plan ?? "").trim().toLowerCase();
   const selectedPlan =
     rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency"
@@ -37,6 +38,9 @@ export default async function SubscribePage(props: {
   }
 
   if (context?.hasActiveAccess) {
+    if (checkoutSuccess) {
+      redirect("/dashboard/onboarding?checkout=success");
+    }
     if (selectedPlan) {
       redirect(`/dashboard/billing?plan=${selectedPlan}&cycle=${initialCycle}`);
     }
@@ -81,6 +85,7 @@ export default async function SubscribePage(props: {
       userEmail={context?.email ?? userEmail ?? ""}
       workspaceName={context?.workspaceName ?? "your workspace"}
       isAdmin={!context || context.role === "owner" || context.role === "admin"}
+      checkoutSuccess={checkoutSuccess}
     />
   );
 }

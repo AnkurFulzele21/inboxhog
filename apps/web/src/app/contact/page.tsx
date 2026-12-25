@@ -7,7 +7,7 @@ import { buildContactGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Verified support, billing, privacy, Grievance Officer, registered address, phone, and MSME Udyam registration details for InboxHog Cloud (Buildkar Media).",
+    "Verified support, billing, privacy, Grievance Officer, registered address, phone, GSTIN, and MSME Udyam registration details for InboxHog Cloud (Buildkar Media).",
   alternates: { canonical: "/contact" },
   openGraph: {
     type: "website",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Contact Us — InboxHog",
     description:
-      "Reach Buildkar Media (UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) for support, billing, privacy, or security inquiries.",
+      "Reach Buildkar Media (GSTIN 27AILPF1568M1ZU · UDYAM-MH-10-0032909 · Gadchiroli, Maharashtra, India) for support, billing, privacy, or security inquiries.",
     images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "Contact InboxHog Support" }],
   },
   twitter: {

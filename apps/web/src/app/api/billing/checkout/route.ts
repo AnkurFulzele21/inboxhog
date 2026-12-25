@@ -181,9 +181,11 @@ export async function POST(request: NextRequest) {
             ? { customer_id: subRes.data.external_customer_id }
             : { email: emailCheck.data },
           ...(withCoupon ? { discount_code: DODO_LAUNCH_COUPON } : {}),
-          return_url: needsOnboarding
-            ? `${canonicalOrigin}/dashboard/onboarding?checkout=success`
-            : `${canonicalOrigin}/dashboard/billing?checkout=success`,
+          return_url: !context.hasActiveAccess
+            ? `${canonicalOrigin}/subscribe?checkout=success`
+            : needsOnboarding
+              ? `${canonicalOrigin}/dashboard/onboarding?checkout=success`
+              : `${canonicalOrigin}/dashboard/billing?checkout=success`,
           metadata: {
             workspace_id: context.workspaceId,
             user_id: context.userId,

@@ -160,11 +160,33 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid postId." }, { status: 400 });
   }
 
+const PUBLISH_LOCK_PREFIX = "__publishing_meta__:";
+const PUBLISH_LOCK_TTL_MS = 120_000;
+
+function isExpiredPublishLock(errorMessage: string | null | undefined): boolean {
+  if (!errorMessage) return false;
+  if (!errorMessage.startsWith(PUBLISH_LOCK_PREFIX)) return false;
+  const ts = Number(errorMessage.slice(PUBLISH_LOCK_PREFIX.length));
+  return Number.isFinite(ts) && Date.now() - ts > PUBLISH_LOCK_TTL_MS;
+}
+
+async function retryDbWrite<T extends { error: { message?: string } | null }>(
+  fn: () => PromiseLike<T>,
+  attempts = 3
+): Promise<T> {
+  let last = await fn();
+  for (let i = 1; i < attempts && last.error; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250 * i));
+    last = await fn();
+  }
+  return last;
+}
+
   const admin = createSupabaseAdminClient();
   const fullPostRes = await admin
     .from("scheduled_posts")
     .select(
-      "id, workspace_id, social_account_id, media_object_key, cover_object_key, publish_options, qstash_message_id, caption, status, container_id, external_media_id"
+      "id, workspace_id, social_account_id, media_object_key, cover_object_key, publish_options, qstash_message_id, caption, status, container_id, external_media_id, error_message, updated_at"
     )
     .eq("id", postId)
     .maybeSingle();
@@ -181,6 +203,8 @@ export async function POST(request: NextRequest) {
     status: string;
     container_id: string | null;
     external_media_id: string | null;
+    error_message?: string | null;
+    updated_at?: string | null;
   } | null = null;
 
   if (
@@ -190,7 +214,7 @@ export async function POST(request: NextRequest) {
     const basePostRes = await admin
       .from("scheduled_posts")
       .select(
-        "id, workspace_id, social_account_id, media_object_key, qstash_message_id, caption, status, container_id, external_media_id"
+        "id, workspace_id, social_account_id, media_object_key, qstash_message_id, caption, status, container_id, external_media_id, error_message"
       )
       .eq("id", postId)
       .maybeSingle();
@@ -221,9 +245,25 @@ export async function POST(request: NextRequest) {
     post.qstash_message_id &&
     incomingQstashMsgId !== post.qstash_message_id
   ) {
+    const updatedMs = post.updated_at ? Date.parse(post.updated_at) : NaN;
+    if (
+      post.status === "scheduled" &&
+      Number.isFinite(updatedMs) &&
+      Date.now() - updatedMs < 6_000
+    ) {
+      return NextResponse.json(
+        { error: "Reschedule commit still settling; retrying." },
+        { status: 409, headers: { "Retry-After": "3" } }
+      );
+    }
     return NextResponse.json({ ok: true, action: "stale_rescheduled_job" });
   }
-  if (stage === "poll" && expectedContainerId && post.container_id !== expectedContainerId) {
+  if (
+    stage === "poll" &&
+    expectedContainerId &&
+    post.container_id &&
+    post.container_id !== expectedContainerId
+  ) {
     return NextResponse.json({ ok: true, action: "stale_poll_job" });
   }
 
@@ -390,15 +430,18 @@ export async function POST(request: NextRequest) {
         throw createErr;
       }
 
-      const saveContainer = await admin
-        .from("scheduled_posts")
-        .update({ container_id: containerId })
-        .eq("id", post.id);
+      const saveContainer = await retryDbWrite(() =>
+        admin
+          .from("scheduled_posts")
+          .update({ container_id: containerId })
+          .eq("id", post.id)
+          .eq("workspace_id", post.workspace_id)
+      );
 
       if (saveContainer.error) {
-        return NextResponse.json(
-          { error: "Failed to persist container_id; retrying." },
-          { status: 500 }
+        console.error(
+          "[publish-reel] saveContainer failed after retries; proceeding with poll backfill:",
+          saveContainer.error.message
         );
       }
 
@@ -421,7 +464,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Stage 2: Poll container status and publish when FINISHED ──────────────
-    const containerId = post.container_id;
+    const containerId = post.container_id ?? expectedContainerId;
     if (!containerId) {
       if (post.status === "scheduled" || post.status === "draft") {
         return NextResponse.json({ ok: true, action: "stale_poll_job" });
@@ -432,6 +475,16 @@ export async function POST(request: NextRequest) {
         message: "Missing Instagram container ID during polling.",
       });
       return NextResponse.json({ ok: true, action: "missing_container" });
+    }
+    if (!post.container_id && expectedContainerId) {
+      await retryDbWrite(() =>
+        admin
+          .from("scheduled_posts")
+          .update({ container_id: expectedContainerId })
+          .eq("id", post.id)
+          .eq("workspace_id", post.workspace_id)
+          .is("container_id", null)
+      );
     }
 
     const status = await getInstagramContainerStatus({
@@ -466,16 +519,21 @@ export async function POST(request: NextRequest) {
     }
 
     if (status.statusCode === "FINISHED") {
-      // Atomic publish claim prevents concurrent QStash poll workers from calling
-      // Meta media_publish twice without requiring a new post_status enum value.
-      const publishClaim = await admin
+      // Atomic publish claim with 120s TTL prevents concurrent Meta media_publish
+      // calls AND avoids permanent lockups on container restarts.
+      const lockValue = `${PUBLISH_LOCK_PREFIX}${Date.now()}`;
+      const canReclaimExpired = isExpiredPublishLock(post.error_message);
+      const claimQuery = admin
         .from("scheduled_posts")
-        .update({ error_message: "__publishing_meta__" })
+        .update({ error_message: lockValue })
         .eq("id", post.id)
+        .eq("workspace_id", post.workspace_id)
         .eq("status", "publishing")
-        .is("external_media_id", null)
-        .is("error_message", null)
-        .select("id");
+        .is("external_media_id", null);
+      const publishClaim = await (canReclaimExpired
+        ? claimQuery.eq("error_message", post.error_message as string)
+        : claimQuery.is("error_message", null)
+      ).select("id");
 
       if (publishClaim.error) {
         return NextResponse.json(
@@ -506,22 +564,26 @@ export async function POST(request: NextRequest) {
             .from("scheduled_posts")
             .update({ error_message: null })
             .eq("id", post.id)
+            .eq("workspace_id", post.workspace_id)
             .eq("status", "publishing")
-            .eq("error_message", "__publishing_meta__");
+            .eq("error_message", lockValue);
         }
         throw pubErr;
       }
 
-      const pubUpd = await admin
-        .from("scheduled_posts")
-        .update({
-          status: "published",
-          external_media_id: published.mediaId,
-          published_at: new Date().toISOString(),
-          error_message: null,
-        })
-        .eq("id", post.id)
-        .is("external_media_id", null);
+      const pubUpd = await retryDbWrite(() =>
+        admin
+          .from("scheduled_posts")
+          .update({
+            status: "published",
+            external_media_id: published.mediaId,
+            published_at: new Date().toISOString(),
+            error_message: null,
+          })
+          .eq("id", post.id)
+          .eq("workspace_id", post.workspace_id)
+          .is("external_media_id", null)
+      );
 
       if (pubUpd.error) {
         return NextResponse.json(

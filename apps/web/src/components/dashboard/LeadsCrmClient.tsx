@@ -505,6 +505,8 @@ export function LeadsCrmClient({
       sp.set("intent", intentFilter);
     } else if (intentFilter === "email") {
       sp.set("hasEmail", "true");
+    } else if (intentFilter === "paused") {
+      sp.set("paused", "true");
     } else if (intentFilter === "unsubscribed") {
       sp.set("status", "unsubscribed");
     }

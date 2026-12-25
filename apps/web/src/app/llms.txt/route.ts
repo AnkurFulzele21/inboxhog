@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 const LLMS_TXT = `# InboxHog
 
-> InboxHog is the agentic social media scheduling and inbound platform for Instagram Reels, DM automation, and AI lead closing, built on the Instagram Platform API (GNU AGPL-3.0-only). Operated by Buildkar Media (Micro Enterprise · UDYAM-MH-10-0032909 · Kannamwar Nagar, Chamorshi Road, Gadchiroli, Maharashtra 442605, India · support@inboxhog.com · +91 9130593679). Not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram.
+> InboxHog is the agentic social media scheduling and inbound platform for Instagram Reels, DM automation, and AI lead closing, built on the Instagram Platform API (GNU AGPL-3.0-only). Operated by Buildkar Media (Micro Enterprise · GSTIN 27AILPF1568M1ZU · UDYAM-MH-10-0032909 · Kannamwar Nagar, Chamorshi Road, Near Savidhan Chowk, Gadchiroli, Maharashtra 442605, India · support@inboxhog.com · +91 9130593679). Not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram.
 
 ## Core Links
 - Website: https://inboxhog.com

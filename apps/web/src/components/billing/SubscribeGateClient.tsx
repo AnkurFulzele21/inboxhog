@@ -17,6 +17,7 @@ import { StatusNotice } from "@/components/ui/status-notice";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
 import {
+  clearPendingCheckout,
   recordPendingCheckout,
   useCheckoutRecovery,
   type CheckoutRecoveryNotice,
@@ -39,6 +40,7 @@ interface SubscribeGateClientProps {
   userEmail: string;
   workspaceName: string;
   isAdmin: boolean;
+  checkoutSuccess?: boolean;
 }
 
 const FEATURE_MATRIX: Record<
@@ -90,6 +92,7 @@ export function SubscribeGateClient({
   userEmail,
   workspaceName,
   isAdmin,
+  checkoutSuccess = false,
 }: SubscribeGateClientProps) {
   const router = useRouter();
   const [currency, setCurrency] = useState<"usd" | "inr">("usd");
@@ -98,7 +101,49 @@ export function SubscribeGateClient({
   const [error, setError] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] =
     useState<CheckoutRecoveryNotice | null>(null);
+  const [activationState, setActivationState] = useState<
+    "idle" | "polling" | "delayed"
+  >(checkoutSuccess ? "polling" : "idle");
+  const [pollRun, setPollRun] = useState(0);
   const stallTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!checkoutSuccess) return;
+    clearPendingCheckout();
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 16;
+
+    setActivationState("polling");
+
+    const checkActivation = async () => {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const res = await fetch("/api/billing/usage", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as { hasActiveAccess?: boolean };
+          if (data.hasActiveAccess) {
+            window.location.assign("/dashboard/onboarding?checkout=success");
+            return;
+          }
+        }
+      } catch {
+        // Retry until attempts exhausted.
+      }
+      if (cancelled) return;
+      if (attempts >= maxAttempts) {
+        setActivationState("delayed");
+        return;
+      }
+      window.setTimeout(() => void checkActivation(), 1500);
+    };
+
+    void checkActivation();
+    return () => {
+      cancelled = true;
+    };
+  }, [checkoutSuccess, pollRun]);
 
   const clearStallTimer = useCallback(() => {
     if (stallTimerRef.current !== null) {
@@ -285,6 +330,41 @@ export function SubscribeGateClient({
       </header>
 
       <main className="mx-auto max-w-6xl px-5 py-12 md:py-16">
+        {checkoutSuccess && (
+          <div
+            role="status"
+            className="mx-auto mb-8 max-w-xl rounded-2xl border border-[#BFDBFE] bg-white p-6 text-center shadow-[0_14px_36px_-18px_rgba(29,78,216,0.22)]"
+          >
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#EFF6FF] ring-4 ring-[#DBEAFE]/70">
+              {activationState === "polling" ? (
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#1D4ED8] border-t-transparent" />
+              ) : (
+                <Check size={20} weight="bold" className="text-[#1D4ED8]" />
+              )}
+            </div>
+            <h2 className="font-display mt-3.5 text-lg font-semibold tracking-[-0.02em] text-[#0B0D12]">
+              {activationState === "polling"
+                ? "Confirming your payment…"
+                : "Still confirming with your payment provider"}
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#52607A]">
+              {activationState === "polling"
+                ? "We received your checkout return and are activating your workspace right now. This usually takes 2–5 seconds."
+                : "Your payment is processing — click below to check activation again, or email support@inboxhog.com if it takes longer than a minute."}
+            </p>
+            {activationState === "delayed" && (
+              <button
+                type="button"
+                onClick={() => setPollRun((n) => n + 1)}
+                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+              >
+                Check activation status
+                <ArrowRight size={13} weight="bold" />
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Header */}
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="font-sans mt-1 text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-5xl">

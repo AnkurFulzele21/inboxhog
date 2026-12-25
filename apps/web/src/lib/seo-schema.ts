@@ -46,18 +46,26 @@ export function buildOrganizationNode() {
     image: OG_IMAGE_URL,
     telephone: process.env.NEXT_PUBLIC_BUSINESS_PHONE?.trim() || "+91 9130593679",
     email: SUPPORT_EMAIL,
-    identifier: {
-      "@type": "PropertyValue",
-      name: "MSME Udyam Registration Number",
-      value: process.env.NEXT_PUBLIC_BUSINESS_UDYAM_ID?.trim() || "UDYAM-MH-10-0032909",
-    },
+    taxID: process.env.NEXT_PUBLIC_BUSINESS_GSTIN?.trim() || "27AILPF1568M1ZU",
+    identifier: [
+      {
+        "@type": "PropertyValue",
+        name: "MSME Udyam Registration Number",
+        value: process.env.NEXT_PUBLIC_BUSINESS_UDYAM_ID?.trim() || "UDYAM-MH-10-0032909",
+      },
+      {
+        "@type": "PropertyValue",
+        name: "GSTIN",
+        value: process.env.NEXT_PUBLIC_BUSINESS_GSTIN?.trim() || "27AILPF1568M1ZU",
+      },
+    ],
     founder: {
       "@type": "Person",
       name: "Ankur Fulzele",
     },
     address: {
       "@type": "PostalAddress",
-      streetAddress: "Kannamwar Nagar, Chamorshi Road",
+      streetAddress: "Kannamwar Nagar, Chamorshi Road, Near Savidhan Chowk",
       addressLocality: "Gadchiroli",
       addressRegion: "Maharashtra",
       postalCode: "442605",

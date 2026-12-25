@@ -353,6 +353,14 @@ export async function POST(request: NextRequest) {
         }
         ignoredReason = "unmapped_product_id";
       } else {
+        const resolvedCancelAtPeriodEnd =
+          cancelAtPeriodEnd !== undefined
+            ? cancelAtPeriodEnd
+            : existingRow?.provider === "inboxhog_trial" ||
+                eventType === "subscription.active" ||
+                eventType === "subscription.renewed"
+              ? false
+              : undefined;
         const baseUpsert: Record<string, unknown> = {
           workspace_id: workspaceId,
           provider: "dodo_payments",
@@ -360,8 +368,8 @@ export async function POST(request: NextRequest) {
           ...(nextStatus ? { status: nextStatus } : {}),
           ...(customerId ? { external_customer_id: customerId } : {}),
           ...(subId ? { external_subscription_id: subId } : {}),
-          ...(cancelAtPeriodEnd !== undefined
-            ? { cancel_at_period_end: cancelAtPeriodEnd }
+          ...(resolvedCancelAtPeriodEnd !== undefined
+            ? { cancel_at_period_end: resolvedCancelAtPeriodEnd }
             : {}),
           ...(currentPeriodEnd ? { current_period_end: currentPeriodEnd } : {}),
         };

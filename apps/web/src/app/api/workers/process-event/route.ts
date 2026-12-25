@@ -511,6 +511,29 @@ async function saveEventProgress(
   return true;
 }
 
+/**
+ * Releases the in-flight webhook_events processing lease when returning a retryable
+ * error so QStash's next retry can reclaim immediately instead of stalling/dropping.
+ */
+async function releaseEventLease(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  webhookEventId: string | null | undefined
+): Promise<void> {
+  if (!webhookEventId) return;
+  try {
+    const { error } = await admin
+      .from("webhook_events")
+      .update({ processing_started_at: null })
+      .eq("id", webhookEventId)
+      .is("processed_at", null);
+    if (error && !isMissingColumnError(error)) {
+      console.error("[process-event] failed to release lease:", error.message);
+    }
+  } catch {
+    // Non-fatal best-effort release.
+  }
+}
+
 export async function POST(request: NextRequest) {
   const startedAt = performance.now();
   const timingHeader = () => ({
@@ -615,7 +638,8 @@ export async function POST(request: NextRequest) {
     );
   }
   if (webhookEventId) {
-    // Soft atomic lease via Stage 4 column (gracefully skipped pre-0008).
+    // Atomic processing lease via Stage 4 column (gracefully skipped only pre-0008).
+    // Hydrate progress from the RETURNING payload so lease takeovers never read stale state.
     const leaseCutoffIso = new Date(Date.now() - 60_000).toISOString();
     const leaseRes = await admin
       .from("webhook_events")
@@ -623,15 +647,27 @@ export async function POST(request: NextRequest) {
       .eq("id", webhookEventId)
       .is("processed_at", null)
       .or(`processing_started_at.is.null,processing_started_at.lt.${leaseCutoffIso}`)
-      .select("id");
-    if (!leaseRes.error && (!leaseRes.data || leaseRes.data.length === 0)) {
+      .select("id, payload");
+    if (leaseRes.error) {
+      if (!isMissingColumnError(leaseRes.error)) {
+        return NextResponse.json(
+          { error: "Failed to acquire event processing lease." },
+          { status: 500, headers: timingHeader() }
+        );
+      }
+      if (evRow.data?.payload && typeof evRow.data.payload === "object") {
+        progress = { ...(evRow.data.payload as WebhookProgressPayload) };
+      }
+    } else if (!leaseRes.data || leaseRes.data.length === 0) {
+      // Return retryable 409 (NOT 200 OK) so QStash retries if the current holder fails.
       return NextResponse.json(
-        { ok: true, action: "in_flight_duplicate" },
-        { headers: timingHeader() }
+        { ok: false, action: "in_flight_duplicate" },
+        { status: 409, headers: { ...timingHeader(), "Retry-After": "5" } }
       );
+    } else if (leaseRes.data[0]?.payload && typeof leaseRes.data[0].payload === "object") {
+      progress = { ...(leaseRes.data[0].payload as WebhookProgressPayload) };
     }
-  }
-  if (evRow.data?.payload && typeof evRow.data.payload === "object") {
+  } else if (evRow.data?.payload && typeof evRow.data.payload === "object") {
     progress = { ...(evRow.data.payload as WebhookProgressPayload) };
   }
 
@@ -728,10 +764,13 @@ export async function POST(request: NextRequest) {
           const ageMs = row.created_at
             ? nowMs - new Date(row.created_at).getTime()
             : Infinity;
+          const rowBody = (row.body ?? "").trim();
           if (
             ageMs <= 30_000 &&
             echoBody.length > 0 &&
-            (row.body ?? "").trim() === echoBody
+            rowBody.length > 0 &&
+            (rowBody === echoBody ||
+              (rowBody.length >= 8 && echoBody.startsWith(rowBody)))
           ) {
             return true;
           }
@@ -900,11 +939,12 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    const matched = matchPlaybook(
-      event,
-      playbooks,
-      boundPlaybookId
-    ) as FullPlaybookRow | null;
+    // Parse IH_* postback BEFORE matchPlaybook so a catch-all dm_inbound playbook
+    // never overwrites the active conversation's playbookId on button taps.
+    const postbackActionEarly = parseInteractivePostbackAction(event);
+    const matched = postbackActionEarly
+      ? null
+      : (matchPlaybook(event, playbooks, boundPlaybookId) as FullPlaybookRow | null);
 
     // Check whether this contact sent an actual DM/story message within 24h (comments do NOT open the 24h DM window!)
     let hadOpenDmWindow = false;
@@ -929,11 +969,13 @@ export async function POST(request: NextRequest) {
           .order("created_at", { ascending: false })
           .limit(10);
         if (!priorDm.error && priorDm.data) {
+          // Inbound DMs store raw Meta MIDs (not numeric comment IDs or evt:comment:*)
           hadOpenDmWindow = priorDm.data.some(
             (m) =>
               typeof m.external_message_id === "string" &&
-              (m.external_message_id.startsWith("msg:") ||
-                m.external_message_id.startsWith("postback:"))
+              m.external_message_id.length > 0 &&
+              !/^\d{12,}$/.test(m.external_message_id) &&
+              !m.external_message_id.startsWith("evt:comment:")
           );
         }
       }
@@ -945,7 +987,7 @@ export async function POST(request: NextRequest) {
       event,
       eventInboundIso,
       preview,
-      playbookId: matched?.id ?? null,
+      playbookId: postbackActionEarly?.playbookId ?? matched?.id ?? null,
       sourcePostId,
       incrementUnread: false,
     });
@@ -1007,6 +1049,7 @@ export async function POST(request: NextRequest) {
         (leadByConvRes.error && !isMissingColumnError(leadByConvRes.error)) ||
         (leadByHandleRes.error && !isMissingColumnError(leadByHandleRes.error))
       ) {
+        await releaseEventLease(admin, webhookEventId);
         return NextResponse.json(
           { error: "Failed to verify contact automation status." },
           { status: 500, headers: timingHeader() }
@@ -1220,6 +1263,7 @@ export async function POST(request: NextRequest) {
         : [{ data: null, error: null }, { data: null, error: null }];
 
     if (historyRes.error) {
+      await releaseEventLease(admin, webhookEventId);
       return NextResponse.json(
         { error: "Failed to load conversation history." },
         { status: 500, headers: timingHeader() }
@@ -1232,7 +1276,7 @@ export async function POST(request: NextRequest) {
       .reverse();
 
     // ── Interactive Button Postback & Follow-Gate Verification Branch ─────────
-    const postbackAction = parseInteractivePostbackAction(event);
+    const postbackAction = postbackActionEarly;
     const activeSteps = activePlaybook ? resolveFlowSteps(activePlaybook) : [];
     const lastOutbound = [...priorTurns]
       .reverse()
@@ -1648,6 +1692,7 @@ export async function POST(request: NextRequest) {
                   .update({
                     delivery_state: "sent",
                     external_message_id: dmRes.messageId ?? pbPlaceholderExtId,
+                    ...(dmRes.mode === "plain_text" ? { body: outFallback } : {}),
                   })
                   .eq("id", placeholderRes.id)
                   .eq("workspace_id", account.workspace_id)
@@ -1656,6 +1701,7 @@ export async function POST(request: NextRequest) {
                   .update({
                     delivery_state: "sent",
                     external_message_id: dmRes.messageId ?? pbPlaceholderExtId,
+                    ...(dmRes.mode === "plain_text" ? { body: outFallback } : {}),
                   })
                   .eq("workspace_id", account.workspace_id)
                   .eq("conversation_id", conv.id)
@@ -1682,6 +1728,7 @@ export async function POST(request: NextRequest) {
             maxDailyDms,
           });
           if (chainOutcome.retryable) {
+            await releaseEventLease(admin, webhookEventId);
             return NextResponse.json(
               { error: "Retryable Meta API failure on follow-up question." },
               { status: 500, headers: timingHeader() }
@@ -1702,6 +1749,7 @@ export async function POST(request: NextRequest) {
           error: err,
         });
         if (err instanceof MetaApiError && err.isRetryable) {
+          await releaseEventLease(admin, webhookEventId);
           return NextResponse.json(
             { error: "Retryable Meta API failure." },
             { status: 500, headers: timingHeader() }
@@ -1733,10 +1781,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const isNewKeywordDmMatch = Boolean(
+      matched &&
+        matched.triggerType === "dm_inbound" &&
+        matched.triggerKeywords.length > 0 &&
+        matched.id !== conv.existingPlaybookId
+    );
     const isAiFollowUp =
       event.eventType === "dm_inbound" &&
       Boolean(activePlaybook?.aiCloserGoal) &&
-      priorTurns.length > 0;
+      priorTurns.length > 0 &&
+      !isNewKeywordDmMatch;
 
     if (!activePlaybook || conv.aiPaused) {
       await markProcessed(admin, webhookEventId);
@@ -1752,6 +1807,7 @@ export async function POST(request: NextRequest) {
     // ── Phase 3 Branch: AI Closer on Follow-Up DMs ────────────────────────────
     if (isAiFollowUp) {
       if (wsRes.error) {
+        await releaseEventLease(admin, webhookEventId);
         return NextResponse.json(
           { error: "Failed to verify workspace AI configuration." },
           { status: 500, headers: timingHeader() }
@@ -1785,22 +1841,43 @@ export async function POST(request: NextRequest) {
       }
 
       let discloseAiAssistant = false;
+      let knowledgeBaseText = "";
       try {
-        const skillsRes = await admin
-          .from("ai_skills_config")
-          .select("disclose_ai_assistant")
-          .eq("workspace_id", account.workspace_id)
-          .maybeSingle();
+        const [skillsRes, kbRes] = await Promise.all([
+          admin
+            .from("ai_skills_config")
+            .select("disclose_ai_assistant")
+            .eq("workspace_id", account.workspace_id)
+            .maybeSingle(),
+          admin
+            .from("ai_knowledge_sources")
+            .select("title, content")
+            .eq("workspace_id", account.workspace_id)
+            .eq("is_active", true)
+            .limit(10),
+        ]);
         if (!skillsRes.error && skillsRes.data?.disclose_ai_assistant === true) {
           discloseAiAssistant = true;
         }
+        if (!kbRes.error && Array.isArray(kbRes.data)) {
+          knowledgeBaseText = kbRes.data
+            .filter(
+              (s): s is { title: string; content: string } =>
+                typeof s.content === "string" && s.content.trim().length > 0
+            )
+            .map((s) => `[${s.title}]: ${s.content.slice(0, 320)}`)
+            .join("\n")
+            .slice(0, 1800);
+        }
       } catch {
         discloseAiAssistant = false;
+        knowledgeBaseText = "";
       }
 
       // Use the actual event timestamp so delayed/replayed webhooks cannot bypass 24h window.
       const aiResult = await runAiCloser({
         aiCloserGoal: activePlaybook.aiCloserGoal,
+        knowledgeBaseText: knowledgeBaseText || undefined,
         approvedLinks: activePlaybook.approvedLinks,
         history: priorTurns.map((m) => ({
           direction: m.direction as "inbound" | "outbound",
@@ -1906,6 +1983,20 @@ export async function POST(request: NextRequest) {
               provider: aiResult.provider,
               unauthorized_urls: guardrail.unauthorizedUrls ?? [],
             },
+          });
+        }
+        if (guardrail.reason === "model_requested_human") {
+          await admin
+            .from("conversations")
+            .update({ ai_paused: true })
+            .eq("id", conv.id)
+            .eq("workspace_id", account.workspace_id);
+          await admin.from("audit_logs").insert({
+            workspace_id: account.workspace_id,
+            action: "conversation.ai_paused_by_model",
+            resource_type: "conversation",
+            resource_id: conv.id,
+            metadata: { provider: aiResult.provider },
           });
         }
         await markProcessed(admin, webhookEventId);
@@ -2097,6 +2188,7 @@ export async function POST(request: NextRequest) {
           error: err,
         });
         if (err instanceof MetaApiError && err.isRetryable) {
+          await releaseEventLease(admin, webhookEventId);
           return NextResponse.json(
             { error: "Retryable Meta API failure." },
             { status: 500, headers: timingHeader() }
@@ -2524,6 +2616,7 @@ export async function POST(request: NextRequest) {
                 .update({
                   delivery_state: "sent",
                   external_message_id: dmRes.messageId ?? openingPlaceholderExtId,
+                  ...(dmRes.mode === "plain_text" ? { body: safeFallbackText } : {}),
                 })
                 .eq("id", placeholderRes.id)
                 .eq("workspace_id", account.workspace_id)
@@ -2532,6 +2625,7 @@ export async function POST(request: NextRequest) {
                 .update({
                   delivery_state: "sent",
                   external_message_id: dmRes.messageId ?? openingPlaceholderExtId,
+                  ...(dmRes.mode === "plain_text" ? { body: safeFallbackText } : {}),
                 })
                 .eq("workspace_id", account.workspace_id)
                 .eq("conversation_id", conv.id)
@@ -2572,6 +2666,7 @@ export async function POST(request: NextRequest) {
           maxDailyDms,
         });
         if (chainOutcome.retryable) {
+          await releaseEventLease(admin, webhookEventId);
           return NextResponse.json(
             { error: "Retryable Meta API failure on follow-up question." },
             { status: 500, headers: timingHeader() }
@@ -2592,6 +2687,7 @@ export async function POST(request: NextRequest) {
         error: err,
       });
       if (err instanceof MetaApiError && err.isRetryable) {
+        await releaseEventLease(admin, webhookEventId);
         return NextResponse.json(
           { error: "Retryable Meta API failure." },
           { status: 500, headers: timingHeader() }
@@ -2632,6 +2728,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, action: "failed_permanent" });
     }
   } catch {
+    await releaseEventLease(admin, webhookEventId);
     return NextResponse.json(
       { error: "Worker processing error; retrying." },
       { status: 500 }

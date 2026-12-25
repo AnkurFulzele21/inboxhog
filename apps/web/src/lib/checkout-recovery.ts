@@ -143,11 +143,14 @@ export function useCheckoutRecovery({
   noticeRef.current = onNotice;
 
   useEffect(() => {
+    let isSuccessPage = false;
+
     const handleRecoveredAttempt = (
       reason: "user_aborted" | "payment_failed",
       forceReset: boolean,
       minElapsedMs = 800
     ) => {
+      if (isSuccessPage) return;
       const attempt = readPendingCheckout();
       if (!attempt) {
         if (forceReset) resetRef.current();
@@ -171,10 +174,16 @@ export function useCheckoutRecovery({
       noticeRef.current(buildNotice(attempt.provider, reason));
     };
 
-    // 1. Check explicit query flags returned from gateway (?checkout=cancelled|failed)
+    // 1. Check explicit query flags returned from gateway (?checkout=success|cancelled|failed)
     try {
       const url = new URL(window.location.href);
       const status = url.searchParams.get("checkout");
+      if (status === "success") {
+        isSuccessPage = true;
+        clearPendingCheckout();
+        resetRef.current();
+        return;
+      }
       if (status === "cancelled" || status === "failed") {
         const reason = status === "failed" ? "payment_failed" : "user_aborted";
         const attempt = readPendingCheckout();

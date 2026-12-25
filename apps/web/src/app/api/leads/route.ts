@@ -32,7 +32,12 @@ const PatchLeadSchema = z.object({
 });
 
 function escapeLikePattern(raw: string): string {
-  return raw.replace(/[\\%_*(),."]/g, "").slice(0, 100);
+  // Preserve "." and "_" so email domains and Instagram handles match accurately.
+  // Escape literal "_" for SQL LIKE and strip PostgREST .or() control delimiters and "%".
+  return raw
+    .replace(/[%(),*"\\]/g, "")
+    .replace(/_/g, "\\_")
+    .slice(0, 100);
 }
 
 function isMissingColumn(
@@ -58,6 +63,7 @@ export async function GET(request: NextRequest) {
   const statusParam = params.get("status")?.trim() ?? "";
   const tagIdParam = params.get("tagId")?.trim() ?? "";
   const hasEmailParam = params.get("hasEmail")?.trim().toLowerCase() === "true";
+  const pausedParam = params.get("paused")?.trim().toLowerCase() === "true";
   const queryParam = escapeLikePattern(params.get("q")?.trim() ?? "");
   const format = params.get("format")?.trim().toLowerCase() ?? "json";
 
@@ -109,12 +115,15 @@ export async function GET(request: NextRequest) {
     if (hasEmailParam) {
       q = q.not("email", "is", null).neq("email", "");
     }
+    if (includeStatusFilter && pausedParam) {
+      q = q.eq("automations_paused", true);
+    }
     if (tagFilteredIds) {
       q = q.in("id", tagFilteredIds);
     }
     if (queryParam) {
       q = q.or(
-        `ig_handle.ilike.%${queryParam}%,full_name.ilike.%${queryParam}%,email.ilike.%${queryParam}%,notes.ilike.%${queryParam}%`
+        `ig_handle.ilike."%${queryParam}%",full_name.ilike."%${queryParam}%",email.ilike."%${queryParam}%",notes.ilike."%${queryParam}%"`
       );
     }
     return q;
@@ -197,6 +206,12 @@ export async function POST(request: NextRequest) {
     .replace(/^@+/, "")
     .trim()
     .toLowerCase();
+  if (!normalizedHandle) {
+    return NextResponse.json(
+      { error: "Instagram handle cannot be empty." },
+      { status: 400, headers: NO_STORE }
+    );
+  }
   const supabase = await createSupabaseServerClient();
 
   if (parsed.data.sourcePostId) {
