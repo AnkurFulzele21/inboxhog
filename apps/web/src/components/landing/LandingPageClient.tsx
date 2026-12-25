@@ -4,12 +4,12 @@ import { MotionConfig } from "motion/react";
 import { SmoothScrollProvider } from "@/components/landing/SmoothScrollProvider";
 import { FloatingNav } from "@/components/landing/FloatingNav";
 import { ScrollInsetHero } from "@/components/landing/ScrollInsetHero";
-import { ProductVideoShowcase } from "@/components/landing/ProductVideoShowcase";
 import { WhoIsItForSection } from "@/components/landing/WhoIsItForSection";
 import { SeeInActionSection } from "@/components/landing/SeeInActionSection";
 import { HowItWorksThreeSteps } from "@/components/landing/HowItWorksThreeSteps";
 import { SafetyAndOutcomeBento } from "@/components/landing/SafetyAndOutcomeBento";
 import { PricingSection } from "@/components/landing/PricingSection";
+import { PreFaqCtaBanner } from "@/components/landing/PreFaqCtaBanner";
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
 
@@ -21,7 +21,6 @@ export function LandingPageClient() {
           <FloatingNav />
           <main>
             <ScrollInsetHero />
-            <ProductVideoShowcase />
             <WhoIsItForSection />
             <SeeInActionSection />
             <HowItWorksThreeSteps />
@@ -34,6 +33,7 @@ export function LandingPageClient() {
             >
               <PricingSection />
             </div>
+            <PreFaqCtaBanner />
             <FaqAccordion />
           </main>
           <EditorialFooter />
