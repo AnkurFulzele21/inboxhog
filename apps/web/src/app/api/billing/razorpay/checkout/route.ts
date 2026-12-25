@@ -108,7 +108,9 @@ export async function POST(request: NextRequest) {
   }
 
   const blockedStatuses = new Set(["active", "trialing", "paused", "on_hold", "pending"]);
+  const isNoCardTrial = subRes.data?.provider === "inboxhog_trial";
   if (
+    !isNoCardTrial &&
     subRes.data?.external_subscription_id &&
     blockedStatuses.has((subRes.data.status ?? "").toLowerCase())
   ) {

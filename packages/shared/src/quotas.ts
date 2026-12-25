@@ -18,32 +18,38 @@ export interface PlanQuotaLimits {
   estimatedMonthlyAiCapUsd: number;
 }
 
+/**
+ * Option A paywall quotas aligned 1:1 with pricing-card.tsx:
+ * - "free" is unpaid/expired and has ZERO cloud execution quotas.
+ * - "starter" covers core DM automations & Reel scheduling (no AI/MCP/API).
+ * - "pro" & "agency" unlock AI Closer, Remote MCP, CLI, and REST API.
+ */
 export const PLAN_QUOTAS: Readonly<Record<PlanId, PlanQuotaLimits>> = {
   free: {
     plan: "free",
-    aiCallsPerMonth: 50,
-    dmsPerMonth: 500,
-    reelsPerMonth: 15,
-    apiRequestsPerMinute: 30,
-    apiRequestsPerMonth: 2_500,
-    maxIgAccounts: 1,
-    estimatedMonthlyAiCapUsd: 0.5,
+    aiCallsPerMonth: 0,
+    dmsPerMonth: 0,
+    reelsPerMonth: 0,
+    apiRequestsPerMinute: 0,
+    apiRequestsPerMonth: 0,
+    maxIgAccounts: 0,
+    estimatedMonthlyAiCapUsd: 0,
   },
   starter: {
     plan: "starter",
-    aiCallsPerMonth: 300,
+    aiCallsPerMonth: 0,
     dmsPerMonth: 5_000,
-    reelsPerMonth: 60,
-    apiRequestsPerMinute: 60,
-    apiRequestsPerMonth: 25_000,
+    reelsPerMonth: 300,
+    apiRequestsPerMinute: 0,
+    apiRequestsPerMonth: 0,
     maxIgAccounts: 1,
-    estimatedMonthlyAiCapUsd: 2.0,
+    estimatedMonthlyAiCapUsd: 0,
   },
   pro: {
     plan: "pro",
     aiCallsPerMonth: 2_500,
-    dmsPerMonth: 25_000,
-    reelsPerMonth: 300,
+    dmsPerMonth: 50_000,
+    reelsPerMonth: 750,
     apiRequestsPerMinute: 120,
     apiRequestsPerMonth: 150_000,
     maxIgAccounts: 5,
@@ -52,12 +58,39 @@ export const PLAN_QUOTAS: Readonly<Record<PlanId, PlanQuotaLimits>> = {
   agency: {
     plan: "agency",
     aiCallsPerMonth: 10_000,
-    dmsPerMonth: 100_000,
-    reelsPerMonth: 1_500,
+    dmsPerMonth: 200_000,
+    reelsPerMonth: 2_500,
     apiRequestsPerMinute: 300,
     apiRequestsPerMonth: 600_000,
     maxIgAccounts: 25,
     estimatedMonthlyAiCapUsd: 35.0,
+  },
+};
+
+/**
+ * Abuse-proof caps for one-time no-card 7-day trials.
+ * Keeps worst-case platform AI exposure < $0.05 per trial account.
+ */
+export const TRIAL_QUOTAS: Readonly<Record<"starter" | "pro", PlanQuotaLimits>> = {
+  starter: {
+    plan: "starter",
+    aiCallsPerMonth: 0,
+    dmsPerMonth: 150,
+    reelsPerMonth: 5,
+    apiRequestsPerMinute: 0,
+    apiRequestsPerMonth: 0,
+    maxIgAccounts: 1,
+    estimatedMonthlyAiCapUsd: 0,
+  },
+  pro: {
+    plan: "pro",
+    aiCallsPerMonth: 25,
+    dmsPerMonth: 250,
+    reelsPerMonth: 5,
+    apiRequestsPerMinute: 30,
+    apiRequestsPerMonth: 500,
+    maxIgAccounts: 1,
+    estimatedMonthlyAiCapUsd: 0.25,
   },
 };
 
@@ -71,6 +104,16 @@ export function normalizePlanId(raw: string | null | undefined): PlanId {
 
 export function getPlanQuotas(plan: string | null | undefined): PlanQuotaLimits {
   return PLAN_QUOTAS[normalizePlanId(plan)];
+}
+
+export function getEffectivePlanQuotas(
+  plan: PlanId,
+  isNoCardTrial = false
+): PlanQuotaLimits {
+  if (isNoCardTrial && (plan === "starter" || plan === "pro")) {
+    return TRIAL_QUOTAS[plan];
+  }
+  return PLAN_QUOTAS[plan];
 }
 
 /**

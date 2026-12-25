@@ -13,6 +13,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 
 const ApproveSchema = z.object({
   clientId: z.string().trim().min(1).max(128),
@@ -64,6 +65,14 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const entitlementErr = await requireWorkspaceAccessResponse(
+    admin,
+    context.workspaceId,
+    "mcp_server",
+    context.email
+  );
+  if (entitlementErr) return entitlementErr;
+
   const clientRes = await admin
     .from("oauth_clients")
     .select("client_id, redirect_uris")

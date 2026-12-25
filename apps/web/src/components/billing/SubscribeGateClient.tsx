@@ -1,0 +1,410 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, CreditCard, LockKey, SignOut, X } from "@phosphor-icons/react";
+import type { DodoPlanDefinition } from "@inboxhog/shared";
+import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
+import { StatusNotice } from "@/components/ui/status-notice";
+import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
+import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
+import { cn } from "@/lib/utils";
+
+interface SubscribeGateClientProps {
+  plans: ReadonlyArray<DodoPlanDefinition>;
+  launchCoupon: string;
+  dodoReady: boolean;
+  razorpayReady: boolean;
+  noCardTrialEnabled: boolean;
+  trialUsed: boolean;
+  trialExpired: boolean;
+  selectedPlan: "starter" | "pro" | "agency" | null;
+  userEmail: string;
+  workspaceName: string;
+  isAdmin: boolean;
+}
+
+const FEATURE_MATRIX: Record<
+  "starter" | "pro" | "agency",
+  Array<{ label: string; included: boolean }>
+> = {
+  starter: [
+    { label: "1 Instagram account · 5,000 DMs/mo", included: true },
+    { label: "300 scheduled Reels/mo + Follow-Gate", included: true },
+    { label: "Unlimited contacts & CSV/JSON export", included: true },
+    { label: "AI Closer (OpenAI / Anthropic / Gemini)", included: false },
+    { label: "Remote OAuth MCP Server & CLI", included: false },
+    { label: "Static ih_live_ API keys & webhooks", included: false },
+  ],
+  pro: [
+    { label: "5 Instagram accounts · 50,000 DMs/mo", included: true },
+    { label: "750 scheduled Reels/mo + Follow-Gate", included: true },
+    { label: "AI Closer (2,500 calls/mo included)", included: true },
+    { label: "Remote OAuth MCP Server (/api/mcp)", included: true },
+    { label: "npx inboxhog CLI & static API keys", included: true },
+    { label: "Signed webhooks (n8n, Zapier, Make)", included: true },
+  ],
+  agency: [
+    { label: "25 Instagram accounts · 200,000 DMs/mo", included: true },
+    { label: "2,500 scheduled Reels/mo + team roles", included: true },
+    { label: "AI Closer (10,000 calls/mo included)", included: true },
+    { label: "Remote OAuth MCP, CLI & API keys", included: true },
+    { label: "Encrypted BYO LLM API key", included: true },
+    { label: "Priority onboarding & support", included: true },
+  ],
+};
+
+export function SubscribeGateClient({
+  plans,
+  launchCoupon,
+  dodoReady,
+  razorpayReady,
+  noCardTrialEnabled,
+  trialUsed,
+  trialExpired,
+  selectedPlan,
+  userEmail,
+  workspaceName,
+  isAdmin,
+}: SubscribeGateClientProps) {
+  const router = useRouter();
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function startTrial(planId: "starter" | "pro") {
+    setError(null);
+    setBusyAction(`trial:${planId}`);
+    try {
+      const res = await fetch("/api/billing/trial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: planId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        redirectTo?: string;
+      };
+      if (!res.ok) {
+        setError(data.error || "Could not start your 7-day trial.");
+        setBusyAction(null);
+        return;
+      }
+      router.push(data.redirectTo || "/dashboard/onboarding");
+      router.refresh();
+    } catch {
+      setError("Network error starting your trial. Please try again.");
+      setBusyAction(null);
+    }
+  }
+
+  async function startDodoCheckout(planId: "starter" | "pro" | "agency") {
+    setError(null);
+    setBusyAction(`dodo:${planId}`);
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: planId, applyLaunchCoupon: true }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        checkoutUrl?: string;
+      };
+      if (!res.ok || !data.checkoutUrl) {
+        setError(data.error || "Could not launch checkout.");
+        setBusyAction(null);
+        return;
+      }
+      if (!isAllowedDodoRedirectUrl(data.checkoutUrl)) {
+        setError("Unexpected checkout redirect URL blocked.");
+        setBusyAction(null);
+        return;
+      }
+      window.location.assign(data.checkoutUrl);
+    } catch {
+      setError("Unable to reach checkout right now. Please try again.");
+      setBusyAction(null);
+    }
+  }
+
+  async function startRazorpayCheckout(planId: "starter" | "pro" | "agency") {
+    setError(null);
+    setBusyAction(`razorpay:${planId}`);
+    try {
+      const res = await fetch("/api/billing/razorpay/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: planId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        checkoutUrl?: string;
+      };
+      if (!res.ok || !data.checkoutUrl) {
+        setError(data.error || "Could not launch Razorpay checkout.");
+        setBusyAction(null);
+        return;
+      }
+      if (!isAllowedRazorpayRedirectUrl(data.checkoutUrl)) {
+        setError("Unexpected Razorpay redirect URL blocked.");
+        setBusyAction(null);
+        return;
+      }
+      window.location.assign(data.checkoutUrl);
+    } catch {
+      setError("Unable to reach Razorpay right now. Please try again.");
+      setBusyAction(null);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F4F8FF] text-[#0B0D12]">
+      {/* Minimal Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#E4ECFA] bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
+          <Link href="/" className="shrink-0">
+            <InboxHogLogo size={28} wordmarkClassName="text-[1.15rem]" />
+          </Link>
+          <div className="flex items-center gap-3">
+            <span className="hidden rounded-full border border-[#E4ECFA] bg-[#F4F8FF] px-3 py-1 text-xs font-medium text-[#52607A] sm:inline-flex">
+              {userEmail}
+            </span>
+            <form action="/auth/signout" method="post">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4ECFA] bg-white px-3 py-1.5 text-xs font-medium text-[#0B0D12] transition hover:bg-[#F4F8FF]"
+              >
+                <SignOut size={14} />
+                Sign out
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-5 py-12 md:py-16">
+        {/* Header */}
+        <div className="mx-auto max-w-2xl text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#D4E0FA] bg-white px-3.5 py-1 text-xs font-medium text-[#0132CD]">
+            <LockKey size={14} weight="bold" />
+            <span>
+              {trialExpired
+                ? "7-day trial ended"
+                : trialUsed
+                  ? "Subscription required"
+                  : "Step 1 of 2 · Activate workspace"}
+            </span>
+          </div>
+
+          <h1 className="mt-5 font-sans text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-5xl">
+            {trialExpired ? (
+              <>
+                Your trial ended.{" "}
+                <span className="font-serif font-normal italic text-[#0132CD]">
+                  Keep closing leads.
+                </span>
+              </>
+            ) : (
+              <>
+                Activate{" "}
+                <span className="font-serif font-normal italic text-[#0132CD]">
+                  {workspaceName}
+                </span>
+              </>
+            )}
+          </h1>
+
+          <p className="mt-3 text-sm leading-relaxed text-[#52607A] sm:text-base">
+            {trialExpired
+              ? "Choose a plan below to unlock your dashboard, Instagram automations, and Remote MCP again."
+              : "Start your 7-day trial or subscribe to unlock Instagram onboarding, Comment-to-DM automations, and Remote MCP."}
+            {dodoReady && (
+              <>
+                {" "}
+                Use launch code{" "}
+                <span className="font-mono text-xs font-semibold text-[#0132CD]">
+                  {launchCoupon}
+                </span>{" "}
+                at checkout for 20% off.
+              </>
+            )}
+          </p>
+        </div>
+
+        {!isAdmin && (
+          <div className="mx-auto mt-6 max-w-2xl">
+            <StatusNotice
+              tone="neutral"
+              title="Owner approval required"
+              message="Ask your workspace owner or admin to activate a trial or subscription for this workspace."
+            />
+          </div>
+        )}
+
+        {error && (
+          <div className="mx-auto mt-6 max-w-2xl">
+            <StatusNotice tone="error" title="Could not continue" message={error} />
+          </div>
+        )}
+
+        {/* 3 Plan Cards */}
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {plans.map((plan) => {
+            const isHighlighted = selectedPlan
+              ? plan.id === selectedPlan
+              : plan.id === "pro";
+            const canStartTrialHere =
+              !trialUsed &&
+              noCardTrialEnabled &&
+              (plan.id === "starter" || plan.id === "pro");
+            const features = FEATURE_MATRIX[plan.id];
+            const isBusy = busyAction !== null;
+
+            return (
+              <div
+                key={plan.id}
+                className={cn(
+                  "flex flex-col rounded-2xl border bg-white p-6 transition-shadow",
+                  isHighlighted
+                    ? "border-[#0132CD] shadow-[0_20px_50px_-24px_rgba(1,50,205,0.28)] ring-1 ring-[#0132CD]/15"
+                    : "border-[#E4ECFA] shadow-[0_12px_32px_-20px_rgba(11,13,18,0.08)]"
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-sans text-xl font-semibold tracking-tight text-[#0B0D12]">
+                      {plan.name}
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[#52607A]">
+                      {plan.summary}
+                    </p>
+                  </div>
+                  {plan.id === "pro" && (
+                    <span className="shrink-0 rounded-full bg-[#EBF1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0132CD]">
+                      Popular
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-5 flex items-baseline gap-1.5 border-b border-[#E4ECFA] pb-5">
+                  <span className="font-sans text-4xl font-semibold tracking-tight text-[#0B0D12] tabular-nums">
+                    ${plan.monthlyPriceUsd}
+                  </span>
+                  <span className="text-sm text-[#52607A]">/ month</span>
+                  <span className="ml-auto rounded-full bg-[#F4F8FF] px-2 py-0.5 text-[11px] font-medium text-[#52607A]">
+                    {plan.igAccountLimit}
+                  </span>
+                </div>
+
+                <ul className="mt-5 flex-1 space-y-2.5">
+                  {features.map((feat) => (
+                    <li
+                      key={feat.label}
+                      className="flex items-start gap-2.5 text-xs leading-snug"
+                    >
+                      {feat.included ? (
+                        <Check
+                          size={15}
+                          weight="bold"
+                          className="mt-0.5 shrink-0 text-[#0132CD]"
+                        />
+                      ) : (
+                        <X
+                          size={15}
+                          className="mt-0.5 shrink-0 text-[#98A2B3]"
+                        />
+                      )}
+                      <span
+                        className={
+                          feat.included ? "text-[#0B0D12]" : "text-[#98A2B3]"
+                        }
+                      >
+                        {feat.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-6 space-y-2.5">
+                  {canStartTrialHere && (
+                    <button
+                      type="button"
+                      disabled={!isAdmin || isBusy}
+                      onClick={() => void startTrial(plan.id as "starter" | "pro")}
+                      className={cn(
+                        "flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-55",
+                        isHighlighted
+                          ? "bg-[#0132CD] text-white hover:bg-[#1D4ED8]"
+                          : "bg-[#0B0D12] text-white hover:bg-[#1E2430]"
+                      )}
+                    >
+                      {busyAction === `trial:${plan.id}`
+                        ? "Activating trial..."
+                        : `Start 7-day ${plan.name} trial`}
+                      <ArrowRight size={15} weight="bold" />
+                    </button>
+                  )}
+
+                  {dodoReady && (
+                    <button
+                      type="button"
+                      disabled={!isAdmin || isBusy}
+                      onClick={() => void startDodoCheckout(plan.id)}
+                      className={cn(
+                        "flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-55",
+                        !canStartTrialHere && isHighlighted
+                          ? "border-[#0132CD] bg-[#0132CD] text-white hover:bg-[#1D4ED8]"
+                          : "border-[#D4E0FA] bg-[#F4F8FF] text-[#0B0D12] hover:bg-[#EBF1FF]"
+                      )}
+                    >
+                      <CreditCard size={15} />
+                      {busyAction === `dodo:${plan.id}`
+                        ? "Opening checkout..."
+                        : "Subscribe with card"}
+                    </button>
+                  )}
+
+                  {razorpayReady && (
+                    <button
+                      type="button"
+                      disabled={!isAdmin || isBusy}
+                      onClick={() => void startRazorpayCheckout(plan.id)}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4ECFA] bg-white px-4 py-2 text-xs font-medium text-[#0B0D12] transition hover:bg-[#F4F8FF] disabled:cursor-not-allowed disabled:opacity-55"
+                    >
+                      {busyAction === `razorpay:${plan.id}`
+                        ? "Opening Razorpay..."
+                        : "Pay with UPI / Card (Razorpay)"}
+                    </button>
+                  )}
+
+                  {!canStartTrialHere && !dodoReady && !razorpayReady && (
+                    <a
+                      href={`mailto:ankur@inboxhog.com?subject=${encodeURIComponent(`Activate InboxHog ${plan.name} Plan`)}`}
+                      className="flex w-full items-center justify-center rounded-xl border border-[#E4ECFA] bg-[#F4F8FF] px-4 py-2.5 text-xs font-medium text-[#0B0D12] transition hover:bg-[#EBF1FF]"
+                    >
+                      Contact support to activate
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Footer guidance */}
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#E4ECFA] bg-white px-6 py-4 text-center text-xs text-[#52607A] sm:flex-row sm:text-left">
+          <p>
+            One-time 7-day trial includes capped DM, Reel, and AI credits. No surprise charges — upgrade anytime inside Billing.
+          </p>
+          <p className="shrink-0">
+            Self-hosting via Docker?{" "}
+            <span className="font-mono text-[11px] font-medium text-[#0B0D12]">
+              INBOXHOG_SELF_HOSTED=true
+            </span>
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}

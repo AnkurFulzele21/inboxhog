@@ -14,7 +14,10 @@ import {
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { deleteR2Object } from "@/lib/r2";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { reserveMonthlyQuota } from "@/lib/usage-quotas";
+import {
+  requireWorkspaceAccessResponse,
+  reserveMonthlyQuota,
+} from "@/lib/usage-quotas";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const UUID_RE =
@@ -107,6 +110,14 @@ export async function POST(request: NextRequest) {
   if (!authenticated || !context) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
+
+  const entitlementErr = await requireWorkspaceAccessResponse(
+    createSupabaseAdminClient(),
+    context.workspaceId,
+    "reel_scheduler",
+    context.email
+  );
+  if (entitlementErr) return entitlementErr;
 
   const body = await readBoundedJson(request, 16_384);
   if (!body.ok) {

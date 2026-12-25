@@ -22,6 +22,12 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
+  if (context && !context.hasActiveAccess) {
+    const reason =
+      context.subscriptionStatus === "expired" ? "?reason=trial_expired" : "";
+    redirect(`/subscribe${reason}`);
+  }
+
   let accounts: ShellAccount[] = [];
   if (context) {
     const supabase = await createSupabaseServerClient();
@@ -54,7 +60,7 @@ export default async function DashboardLayout({
       userEmail={context?.email ?? userEmail ?? "Signed in"}
       userFullName={context?.userFullName ?? null}
       userAvatarUrl={context?.userAvatarUrl ?? null}
-      plan={context?.plan ?? "free"}
+      plan={context?.isTrialing ? `${context.plan}_trial` : (context?.plan ?? "free")}
       accounts={accounts}
       schemaMissing={schemaMissing}
     >

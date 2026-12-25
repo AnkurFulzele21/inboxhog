@@ -1,4 +1,9 @@
 import { cache } from "react";
+import {
+  resolveWorkspaceEntitlement,
+  type PlanId,
+  type SubscriptionRecordInput,
+} from "@inboxhog/shared";
 import { createSupabaseServerClient } from "./server";
 
 export interface WorkspaceContext {
@@ -11,7 +16,16 @@ export interface WorkspaceContext {
   workspaceId: string;
   workspaceName: string;
   role: string;
-  plan: string;
+  plan: PlanId;
+  rawPlan: PlanId;
+  subscriptionStatus: string;
+  subscriptionProvider: string;
+  hasActiveAccess: boolean;
+  isTrialing: boolean;
+  isNoCardTrial: boolean;
+  trialUsed: boolean;
+  trialEndsAt: string | null;
+  isBypassed: boolean;
 }
 
 /**
@@ -41,7 +55,9 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
 
   const membership = await supabase
     .from("workspace_members")
-    .select("workspace_id, role, workspaces(name, subscriptions(plan))")
+    .select(
+      "workspace_id, role, workspaces(name, subscriptions(plan, status, provider, cancel_at_period_end, current_period_end, external_subscription_id))"
+    )
     .eq("user_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -70,7 +86,10 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
 
   type WorkspaceJoin = {
     name?: string;
-    subscriptions?: { plan?: string } | Array<{ plan?: string }> | null;
+    subscriptions?:
+      | SubscriptionRecordInput
+      | SubscriptionRecordInput[]
+      | null;
   };
   const rawWs = membership.data.workspaces as
     | WorkspaceJoin
@@ -79,7 +98,11 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
   const wsObj = Array.isArray(rawWs) ? rawWs[0] : rawWs;
   const wsName = wsObj?.name;
   const rawSub = wsObj?.subscriptions;
-  const plan = Array.isArray(rawSub) ? rawSub[0]?.plan : rawSub?.plan;
+  const subObj = Array.isArray(rawSub) ? rawSub[0] : rawSub;
+
+  const entitlement = resolveWorkspaceEntitlement(subObj, {
+    email: user.email ?? null,
+  });
 
   const userMeta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const userFullName =
@@ -147,7 +170,16 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
       workspaceId: membership.data.workspace_id,
       workspaceName: wsName || "My Studio",
       role: membership.data.role,
-      plan: plan || "free",
+      plan: entitlement.effectivePlan,
+      rawPlan: entitlement.rawPlan,
+      subscriptionStatus: entitlement.status,
+      subscriptionProvider: entitlement.provider,
+      hasActiveAccess: entitlement.hasActiveAccess,
+      isTrialing: entitlement.isTrialing,
+      isNoCardTrial: entitlement.isNoCardTrial,
+      trialUsed: entitlement.trialUsed,
+      trialEndsAt: entitlement.trialEndsAt,
+      isBypassed: entitlement.isBypassed,
     },
   };
 });

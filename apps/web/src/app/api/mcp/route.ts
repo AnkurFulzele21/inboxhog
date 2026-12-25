@@ -355,7 +355,8 @@ export async function POST(request: NextRequest) {
   const quota = await enforceWorkspaceApiQuota(
     admin,
     auth.agent.workspaceId,
-    CORS_HEADERS
+    CORS_HEADERS,
+    { requiredFeature: "mcp_server" }
   );
   if (!quota.ok) return quota.response;
 

@@ -224,8 +224,10 @@ export async function POST(request: NextRequest) {
         }
         existingRow = existingWsRes.data;
 
-        // Refuse to overwrite an active/pending subscription bound to another ID or provider.
+        // Refuse to overwrite an active/pending paid subscription bound to another ID or provider.
+        // No-card InboxHog trials ("inboxhog_trial") are allowed to upgrade cleanly to Razorpay.
         if (
+          existingRow?.provider !== "inboxhog_trial" &&
           existingRow?.external_subscription_id &&
           existingRow.external_subscription_id !== entity.id &&
           PROTECTED_EXISTING_STATUSES.has((existingRow.status ?? "").toLowerCase())

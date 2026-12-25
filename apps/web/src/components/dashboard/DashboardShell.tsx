@@ -222,7 +222,9 @@ function SidebarNavInner({
                 </p>
                 <p className="flex items-center gap-1.5 text-[11px] font-medium capitalize text-[#525866]">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]" />
-                  {plan} plan
+                  {plan.endsWith("_trial")
+                    ? `${plan.replace(/_trial$/, "")} trial`
+                    : `${plan} plan`}
                 </p>
               </div>
               <CaretDown className="h-3.5 w-3.5 shrink-0 text-[#667085]" />

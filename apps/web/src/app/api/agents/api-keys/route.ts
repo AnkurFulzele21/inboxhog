@@ -11,6 +11,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_ACTIVE_KEYS = 25;
@@ -81,6 +82,15 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const entitlementErr = await requireWorkspaceAccessResponse(
+    admin,
+    context.workspaceId,
+    "cli_and_api",
+    context.email,
+    NO_STORE
+  );
+  if (entitlementErr) return entitlementErr;
+
   const countRes = await admin
     .from("workspace_api_keys")
     .select("id", { count: "exact", head: true })

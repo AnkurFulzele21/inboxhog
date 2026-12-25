@@ -13,4 +13,5 @@ export * from "./oauth.js";
 export * from "./rate-limit.js";
 export * from "./turnstile.js";
 export * from "./quotas.js";
+export * from "./entitlements.js";
 export * from "./meta-compliance.js";

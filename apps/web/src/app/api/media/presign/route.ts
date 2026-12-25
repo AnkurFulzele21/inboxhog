@@ -8,6 +8,8 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { presignWorkspaceUpload } from "@/lib/r2";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 
 const PresignRequestSchema = z.object({
   mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES),
@@ -27,6 +29,14 @@ export async function POST(request: NextRequest) {
   if (!authenticated || !context) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
+
+  const entitlementErr = await requireWorkspaceAccessResponse(
+    createSupabaseAdminClient(),
+    context.workspaceId,
+    "reel_scheduler",
+    context.email
+  );
+  if (entitlementErr) return entitlementErr;
 
   const body = await readBoundedJson(request, 4_096);
   if (!body.ok) {

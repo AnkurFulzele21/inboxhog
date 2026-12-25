@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createSupabaseServerClient();
   const subRes = await supabase
     .from("subscriptions")
-    .select("external_customer_id, external_subscription_id, status")
+    .select("provider, external_customer_id, external_subscription_id, status")
     .eq("workspace_id", context.workspaceId)
     .maybeSingle();
 
@@ -105,7 +105,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const isNoCardTrial = subRes.data?.provider === "inboxhog_trial";
   if (
+    !isNoCardTrial &&
     subRes.data?.external_subscription_id &&
     (subRes.data.status === "active" || subRes.data.status === "trialing")
   ) {
@@ -132,7 +134,9 @@ export async function POST(request: NextRequest) {
             ? { customer_id: subRes.data.external_customer_id }
             : { email: emailCheck.data },
           ...(withCoupon ? { discount_code: DODO_LAUNCH_COUPON } : {}),
-          return_url: `${canonicalOrigin}/dashboard/billing?checkout=success`,
+          return_url: context.hasActiveAccess
+            ? `${canonicalOrigin}/dashboard/billing?checkout=success`
+            : `${canonicalOrigin}/dashboard/onboarding?checkout=success`,
           metadata: {
             workspace_id: context.workspaceId,
           },

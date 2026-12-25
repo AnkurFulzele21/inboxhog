@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
+  hasFeatureAccess,
   isAllowedRedirectUri,
   normalizeRequestedScopes,
 } from "@inboxhog/shared";
@@ -113,6 +114,72 @@ export default async function OAuthAuthorizePage(props: {
   const canManageProxies =
     context.role === "owner" || context.role === "admin";
   const isDynamicClient = clientId.startsWith("ih_dcr_");
+  const mcpEntitled = hasFeatureAccess(context.plan, "mcp_server");
+
+  if (!validationError && !mcpEntitled) {
+    return (
+      <div className="grid min-h-screen grid-cols-1 bg-white text-[#0B0D12] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+        <div className="flex min-h-screen flex-col justify-between px-6 py-7 sm:px-12">
+          <header>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
+            >
+              <InboxHogLogo size={28} wordmarkClassName="text-[1.2rem]" />
+            </Link>
+          </header>
+
+          <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-10">
+            <h1 className="font-editorial-serif text-[clamp(2.6rem,4.2vw,3.5rem)] font-normal leading-[1.04] tracking-[-0.025em] text-[#0B0D12]">
+              Upgrade to <span className="italic text-[#1D4ED8]">Pro</span>
+            </h1>
+            <p className="mt-4 text-[16px] leading-[1.6] text-[#475467]">
+              Connecting <strong>{clientName}</strong> via Remote OAuth MCP and CLI requires an active InboxHog <strong>Pro</strong> or <strong>Agency</strong> plan. Your workspace is currently on{" "}
+              <span className="font-medium capitalize">{context.plan}</span>.
+            </p>
+            <div className="mt-7 flex flex-col gap-3.5">
+              <Link
+                href="/subscribe?plan=pro"
+                className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF]"
+              >
+                {context.hasActiveAccess ? "View Pro & Agency plans" : "Start 7-day Pro trial"}
+              </Link>
+              <Link
+                href="/dashboard/billing"
+                className="inline-flex h-[52px] w-full items-center justify-center rounded-full border border-[#E4E7EC] bg-white px-6 text-[15px] font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FB]"
+              >
+                Manage billing
+              </Link>
+            </div>
+          </main>
+
+          <footer className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#667085]">
+            <span>Self-hosting via Docker?</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-[11px]">INBOXHOG_SELF_HOSTED=true</span>
+          </footer>
+        </div>
+
+        <div className="relative hidden flex-col justify-center overflow-hidden border-l border-[#E4E7EC] bg-gradient-to-b from-[#F4F8FF] via-[#EDF4FF] to-[#E3EEFF] px-12 py-12 lg:flex xl:px-16">
+          <img
+            src="/images/hero-cobalt-meadow.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] w-full object-cover opacity-[0.14] [mask-image:linear-gradient(to_top,rgba(0,0,0,0.85),transparent)]"
+          />
+          <div className="relative max-w-md">
+            <h2 className="font-editorial-serif text-[2.45rem] font-normal leading-[1.08] tracking-[-0.02em] text-[#0B0D12] xl:text-[2.85rem]">
+              Run your inbox from{" "}
+              <span className="italic text-[#1D4ED8]">any agent.</span>
+            </h2>
+            <p className="mt-3.5 text-[15px] leading-relaxed text-[#475467]">
+              Pro & Agency unlock Remote OAuth MCP (/api/mcp), npx inboxhog CLI, static API keys, signed webhooks, and AI Closer credits.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   let connectedAccounts: Array<{ id: string; handle: string }> = [];
   if (!validationError) {

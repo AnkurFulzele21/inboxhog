@@ -153,6 +153,20 @@ export async function POST(request: NextRequest) {
   });
 
   if (!aiQuota.allowed) {
+    if (aiQuota.reason === "plan_upgrade_required") {
+      return NextResponse.json(
+        {
+          error: "plan_upgrade_required",
+          error_description:
+            "AI Closer requires an active InboxHog Pro or Agency plan.",
+          required_plan: "pro",
+          current_plan: aiQuota.plan,
+          upgrade_url: "/subscribe?plan=pro",
+        },
+        { status: 402, headers: NO_STORE }
+      );
+    }
+
     const fallbackReply = matchedSource?.content?.trim()
       ? `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`
       : "Monthly AI quota reached. Upgrade your plan or add a BYO AI key in Settings to keep running live AI tests.";

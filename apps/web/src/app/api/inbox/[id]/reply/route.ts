@@ -21,7 +21,10 @@ import {
   handleMetaComplianceError,
   recordMetaUsageTelemetry,
 } from "@/lib/meta-compliance-runtime";
-import { reserveMonthlyQuota } from "@/lib/usage-quotas";
+import {
+  requireWorkspaceAccessResponse,
+  reserveMonthlyQuota,
+} from "@/lib/usage-quotas";
 import {
   MetaApiError,
   sendInstagramDirectMessage,
@@ -80,6 +83,14 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
+  const entitlementErr = await requireWorkspaceAccessResponse(
+    admin,
+    context.workspaceId,
+    "dm_automations",
+    context.email
+  );
+  if (entitlementErr) return entitlementErr;
+
   const convRes = await admin
     .from("conversations")
     .select(

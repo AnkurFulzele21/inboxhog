@@ -4,6 +4,8 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -95,6 +97,15 @@ export async function POST(request: NextRequest) {
       { status: 401, headers: NO_STORE }
     );
   }
+
+  const entitlementErr = await requireWorkspaceAccessResponse(
+    createSupabaseAdminClient(),
+    context.workspaceId,
+    "dm_automations",
+    context.email,
+    NO_STORE
+  );
+  if (entitlementErr) return entitlementErr;
 
   const body = await readBoundedJson(request, 65_536);
   if (!body.ok) {

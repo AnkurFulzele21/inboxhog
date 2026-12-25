@@ -5,23 +5,36 @@ import {
   currentUtcMonthKey,
   estimateAiCallCostMicroUsd,
   evaluateUsageThreshold,
+  getEffectivePlanQuotas,
   getGlobalDailyPlatformAiCap,
   getPlanQuotas,
   normalizePlanId,
 } from "./quotas.js";
 
 describe("quotas", () => {
-  it("normalizes plan IDs and returns expected quota tiers", () => {
+  it("normalizes plan IDs and returns Option A aligned quota tiers", () => {
     expect(normalizePlanId("PRO")).toBe("pro");
     expect(normalizePlanId("starter")).toBe("starter");
     expect(normalizePlanId("agency")).toBe("agency");
     expect(normalizePlanId("unknown")).toBe("free");
     expect(normalizePlanId(null)).toBe("free");
 
-    expect(getPlanQuotas("free").aiCallsPerMonth).toBe(50);
+    expect(getPlanQuotas("free").aiCallsPerMonth).toBe(0);
+    expect(getPlanQuotas("free").dmsPerMonth).toBe(0);
+    expect(getPlanQuotas("free").apiRequestsPerMonth).toBe(0);
     expect(getPlanQuotas("starter").dmsPerMonth).toBe(5_000);
+    expect(getPlanQuotas("starter").reelsPerMonth).toBe(300);
+    expect(getPlanQuotas("starter").aiCallsPerMonth).toBe(0);
+    expect(getPlanQuotas("pro").dmsPerMonth).toBe(50_000);
+    expect(getPlanQuotas("pro").reelsPerMonth).toBe(750);
     expect(getPlanQuotas("pro").apiRequestsPerMinute).toBe(120);
+    expect(getPlanQuotas("agency").dmsPerMonth).toBe(200_000);
     expect(getPlanQuotas("agency").maxIgAccounts).toBe(25);
+
+    expect(getEffectivePlanQuotas("pro", true).aiCallsPerMonth).toBe(25);
+    expect(getEffectivePlanQuotas("pro", true).dmsPerMonth).toBe(250);
+    expect(getEffectivePlanQuotas("starter", true).reelsPerMonth).toBe(5);
+    expect(getEffectivePlanQuotas("pro", false).aiCallsPerMonth).toBe(2_500);
   });
 
   it("clamps global daily platform AI cap", () => {

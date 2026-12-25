@@ -4,12 +4,18 @@ import {
   currentUtcDayKey,
   currentUtcMonthKey,
   estimateAiCallCostMicroUsd,
+  featureLabel,
+  getEffectivePlanQuotas,
   getGlobalDailyPlatformAiCap,
-  getPlanQuotas,
-  normalizePlanId,
+  hasFeatureAccess,
+  isCloudBillingEnforced,
+  minimumPlanForFeature,
+  resolveWorkspaceEntitlement,
+  type PlanFeature,
   type PlanId,
   type PlanQuotaLimits,
   type QuotaMetric,
+  type WorkspaceEntitlement,
 } from "@inboxhog/shared";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimitByKey } from "@/lib/rate-limit";
@@ -21,6 +27,7 @@ export interface WorkspaceUsageSnapshot {
   plan: PlanId;
   monthKey: string;
   hasByoKey: boolean;
+  isTrialing: boolean;
   migrationRequired: boolean;
   limits: PlanQuotaLimits;
   used: {
@@ -75,31 +82,84 @@ function isMissingRpcOrTableError(
   );
 }
 
-async function resolveWorkspacePlan(
+async function resolveOwnerEmailForBypass(
   admin: AdminClient,
   workspaceId: string
-): Promise<PlanId> {
+): Promise<string | null> {
+  if (!(process.env.OWNER_BYPASS_EMAILS ?? "").trim()) return null;
   try {
-    const { data } = await admin
-      .from("subscriptions")
-      .select("plan, status, cancel_at_period_end, current_period_end")
+    const owner = await admin
+      .from("workspace_members")
+      .select("user_id")
       .eq("workspace_id", workspaceId)
+      .eq("role", "owner")
+      .limit(1)
       .maybeSingle();
-    if (!data) return "free";
-    const status = (data.status ?? "").trim().toLowerCase();
-    if (status === "active" || status === "trialing") {
-      if (data.cancel_at_period_end && data.current_period_end) {
-        const endMs = Date.parse(data.current_period_end);
-        if (Number.isFinite(endMs) && endMs <= Date.now()) {
-          return "free";
-        }
-      }
-      return normalizePlanId(data.plan);
-    }
-    return "free";
+    if (!owner.data?.user_id) return null;
+    const userRes = await admin.auth.admin.getUserById(owner.data.user_id);
+    return userRes.data?.user?.email ?? null;
   } catch {
-    return "free";
+    return null;
   }
+}
+
+export async function resolveWorkspaceEntitlementAdmin(
+  admin: AdminClient,
+  workspaceId: string,
+  emailHint?: string | null
+): Promise<WorkspaceEntitlement> {
+  if (!isCloudBillingEnforced()) {
+    return resolveWorkspaceEntitlement(null, { email: emailHint ?? null });
+  }
+
+  try {
+    const [{ data }, ownerEmail] = await Promise.all([
+      admin
+        .from("subscriptions")
+        .select(
+          "plan, status, provider, cancel_at_period_end, current_period_end, external_subscription_id"
+        )
+        .eq("workspace_id", workspaceId)
+        .maybeSingle(),
+      emailHint ? Promise.resolve(emailHint) : resolveOwnerEmailForBypass(admin, workspaceId),
+    ]);
+
+    return resolveWorkspaceEntitlement(data, { email: ownerEmail });
+  } catch {
+    return resolveWorkspaceEntitlement(null, { email: emailHint ?? null });
+  }
+}
+
+export async function requireWorkspaceAccessResponse(
+  admin: AdminClient,
+  workspaceId: string,
+  feature: PlanFeature,
+  emailHint?: string | null,
+  extraHeaders?: Record<string, string>
+): Promise<NextResponse | null> {
+  const ent = await resolveWorkspaceEntitlementAdmin(admin, workspaceId, emailHint);
+  if (hasFeatureAccess(ent.effectivePlan, feature)) {
+    return null;
+  }
+  const requiredPlan = minimumPlanForFeature(feature);
+  const label = featureLabel(feature);
+  const planTitle = requiredPlan.charAt(0).toUpperCase() + requiredPlan.slice(1);
+  return NextResponse.json(
+    {
+      error: "plan_upgrade_required",
+      error_description: `${label} requires an active InboxHog ${planTitle} plan or higher. Activate a plan at /subscribe?plan=${requiredPlan}`,
+      required_plan: requiredPlan,
+      current_plan: ent.effectivePlan,
+      upgrade_url: `/subscribe?plan=${requiredPlan}`,
+    },
+    {
+      status: 402,
+      headers: {
+        ...extraHeaders,
+        "Cache-Control": "no-store",
+      },
+    }
+  );
 }
 
 async function notifyThresholdOwner(
@@ -141,8 +201,8 @@ export async function getWorkspacePlanAndUsage(
   workspaceId: string
 ): Promise<WorkspaceUsageSnapshot> {
   const monthKey = currentUtcMonthKey();
-  const [plan, wsRes, usageRes] = await Promise.all([
-    resolveWorkspacePlan(admin, workspaceId),
+  const [ent, wsRes, usageRes] = await Promise.all([
+    resolveWorkspaceEntitlementAdmin(admin, workspaceId),
     admin
       .from("workspaces")
       .select("byo_llm_key_enc")
@@ -163,11 +223,12 @@ export async function getWorkspacePlanAndUsage(
   const microUsd = Number(row?.ai_estimated_cost_microusd ?? 0);
 
   return {
-    plan,
+    plan: ent.effectivePlan,
     monthKey,
     hasByoKey: Boolean(wsRes.data?.byo_llm_key_enc),
+    isTrialing: ent.isTrialing,
     migrationRequired,
-    limits: getPlanQuotas(plan),
+    limits: getEffectivePlanQuotas(ent.effectivePlan, ent.isNoCardTrial),
     used: {
       aiCalls: row?.ai_calls_count ?? 0,
       byoAiCalls: row?.byo_ai_calls_count ?? 0,
@@ -193,8 +254,9 @@ export async function reserveMonthlyQuota(
   remaining: number;
   plan: PlanId;
 }> {
-  const plan = params.planHint ?? (await resolveWorkspacePlan(admin, params.workspaceId));
-  const quotas = getPlanQuotas(plan);
+  const ent = await resolveWorkspaceEntitlementAdmin(admin, params.workspaceId);
+  const plan = ent.effectivePlan;
+  const quotas = getEffectivePlanQuotas(plan, ent.isNoCardTrial);
   const monthKey = currentUtcMonthKey();
   const limit =
     params.metric === "dms_sent"
@@ -202,6 +264,11 @@ export async function reserveMonthlyQuota(
       : params.metric === "reels_scheduled"
         ? quotas.reelsPerMonth
         : quotas.apiRequestsPerMonth;
+
+  // Fail closed when unpaid, expired, or plan does not include this capability.
+  if (limit <= 0) {
+    return { allowed: false, used: 0, limit: 0, remaining: 0, plan };
+  }
 
   const { data, error } = await admin.rpc("consume_workspace_quota", {
     p_workspace_id: params.workspaceId,
@@ -226,7 +293,6 @@ export async function reserveMonthlyQuota(
         plan,
       };
     }
-    // Fail closed on unexpected database errors for cost-bearing mutations.
     return { allowed: false, used: limit, limit, remaining: 0, plan };
   }
 
@@ -258,18 +324,43 @@ export async function reserveAiCallQuota(
   params: { workspaceId: string; isByo: boolean }
 ): Promise<{
   allowed: boolean;
-  reason?: "workspace_ai_quota_exceeded" | "global_daily_ai_cap_exceeded" | "quota_error";
+  reason?:
+    | "plan_upgrade_required"
+    | "workspace_ai_quota_exceeded"
+    | "global_daily_ai_cap_exceeded"
+    | "quota_error";
   used: number;
   limit: number;
   plan: PlanId;
 }> {
-  const plan = await resolveWorkspacePlan(admin, params.workspaceId);
-  const quotas = getPlanQuotas(plan);
+  const ent = await resolveWorkspaceEntitlementAdmin(admin, params.workspaceId);
+  const plan = ent.effectivePlan;
+  const quotas = getEffectivePlanQuotas(plan, ent.isNoCardTrial);
   const monthKey = currentUtcMonthKey();
   const dayKey = currentUtcDayKey();
 
-  // BYO key users pay their own LLM provider; still record usage count.
+  // Strict Option A feature gate: Free and Starter CANNOT invoke AI Closer (platform or BYO).
+  if (!hasFeatureAccess(plan, "ai_closer")) {
+    return {
+      allowed: false,
+      reason: "plan_upgrade_required",
+      used: 0,
+      limit: 0,
+      plan,
+    };
+  }
+
+  // BYO key users (Agency) pay their own LLM provider; still record usage count.
   if (params.isByo) {
+    if (!hasFeatureAccess(plan, "byo_llm_key")) {
+      return {
+        allowed: false,
+        reason: "plan_upgrade_required",
+        used: 0,
+        limit: 0,
+        plan,
+      };
+    }
     const { data, error } = await admin.rpc("consume_workspace_quota", {
       p_workspace_id: params.workspaceId,
       p_month_key: monthKey,
@@ -284,11 +375,21 @@ export async function reserveAiCallQuota(
     return { allowed: true, used: Number(row?.used ?? 0), limit: 0, plan };
   }
 
+  const wsLimit = quotas.aiCallsPerMonth;
+  if (wsLimit <= 0) {
+    return {
+      allowed: false,
+      reason: "plan_upgrade_required",
+      used: 0,
+      limit: 0,
+      plan,
+    };
+  }
+
   const globalCap = getGlobalDailyPlatformAiCap();
 
   // 1) Check per-workspace monthly AI call quota FIRST so an exhausted workspace
   //    can never drain the shared global daily platform cap.
-  const wsLimit = quotas.aiCallsPerMonth;
   const wsRes = await admin.rpc("consume_workspace_quota", {
     p_workspace_id: params.workspaceId,
     p_month_key: monthKey,
@@ -369,7 +470,7 @@ export async function reserveAiCallQuota(
         allowed: false,
         reason: "quota_error",
         used: 0,
-        limit: quotas.aiCallsPerMonth,
+        limit: wsLimit,
         plan,
       };
     }
@@ -421,18 +522,47 @@ export async function recordAiSpend(
 export async function enforceWorkspaceApiQuota(
   admin: AdminClient,
   workspaceId: string,
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string>,
+  opts?: { requiredFeature?: PlanFeature }
 ): Promise<
   | { ok: true; headers: Record<string, string>; plan: PlanId }
   | { ok: false; response: NextResponse }
 > {
-  const plan = await resolveWorkspacePlan(admin, workspaceId);
-  const quotas = getPlanQuotas(plan);
+  const requiredFeature: PlanFeature = opts?.requiredFeature ?? "cli_and_api";
+  const ent = await resolveWorkspaceEntitlementAdmin(admin, workspaceId);
+
+  if (!hasFeatureAccess(ent.effectivePlan, requiredFeature)) {
+    const requiredPlan = minimumPlanForFeature(requiredFeature);
+    const label = featureLabel(requiredFeature);
+    const planTitle = requiredPlan.charAt(0).toUpperCase() + requiredPlan.slice(1);
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: "plan_upgrade_required",
+          error_description: `${label} requires an active InboxHog ${planTitle} or Agency subscription. Activate a plan at https://inboxhog.com/subscribe?plan=${requiredPlan}`,
+          required_plan: requiredPlan,
+          current_plan: ent.effectivePlan,
+          upgrade_url: `/subscribe?plan=${requiredPlan}`,
+        },
+        {
+          status: 402,
+          headers: {
+            ...extraHeaders,
+            "Cache-Control": "no-store",
+          },
+        }
+      ),
+    };
+  }
+
+  const plan = ent.effectivePlan;
+  const quotas = getEffectivePlanQuotas(plan, ent.isNoCardTrial);
 
   const rpm = enforceRateLimitByKey(
     `api:ws:${workspaceId}`,
-    `api:v1:ws:${plan}`,
-    { windowMs: 60_000, maxRequests: quotas.apiRequestsPerMinute }
+    `api:v1:ws:${plan}${ent.isNoCardTrial ? ":trial" : ""}`,
+    { windowMs: 60_000, maxRequests: Math.max(1, quotas.apiRequestsPerMinute) }
   );
   if (!rpm.ok) {
     return {

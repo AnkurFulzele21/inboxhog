@@ -53,11 +53,15 @@ const SAFE_ERROR_MESSAGES: Record<string, string> = {
 };
 
 function getSafeNextPath(override?: string | null): string {
-  if (typeof window === "undefined") return "/dashboard";
+  if (typeof window === "undefined") return "/subscribe";
+  const sp = new URLSearchParams(window.location.search);
+  const rawPlan = (sp.get("plan") ?? "").trim().toLowerCase();
+  const defaultDest =
+    rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency"
+      ? `/subscribe?plan=${rawPlan}`
+      : "/subscribe";
   const raw =
-    override !== undefined
-      ? (override ?? "")
-      : (new URLSearchParams(window.location.search).get("next") ?? "");
+    override !== undefined ? (override ?? "") : (sp.get("next") ?? "");
   if (
     !raw ||
     raw.length > 500 ||
@@ -66,14 +70,14 @@ function getSafeNextPath(override?: string | null): string {
     raw.includes("\\") ||
     /[\u0000-\u001f]/.test(raw)
   ) {
-    return "/dashboard";
+    return defaultDest;
   }
   try {
     const resolved = new URL(raw, window.location.origin);
-    if (resolved.origin !== window.location.origin) return "/dashboard";
+    if (resolved.origin !== window.location.origin) return defaultDest;
     return `${resolved.pathname}${resolved.search}${resolved.hash}`;
   } catch {
-    return "/dashboard";
+    return defaultDest;
   }
 }
 
