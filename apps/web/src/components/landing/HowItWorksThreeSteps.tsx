@@ -58,7 +58,7 @@ const STEPS = [
     preview: (
       <div className="mt-6 flex items-center justify-between rounded-2xl border border-[#E4ECFA] bg-[#F4F8FF]/80 px-4 py-3.5">
         <div>
-          <p className="text-sm font-semibold text-[#0B0D12]">maya@studio.co</p>
+          <p className="text-sm font-semibold text-[#0B0D12]">lead@creatorstudio.co</p>
           <p className="text-xs text-[#525866]">Captured from Reel comment</p>
         </div>
         <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">

@@ -6,7 +6,7 @@ import { ArrowRight, Check, Copy } from "@phosphor-icons/react";
 import { AgentFlowBeam } from "@/components/landing/AgentFlowBeam";
 import { cn } from "@/lib/utils";
 
-type DevTab = "mcp" | "cli" | "rest" | "docker";
+type DevTab = "mcp" | "cli" | "rest" | "webhooks";
 
 const DEV_SNIPPETS: Record<
   DevTab,
@@ -30,11 +30,15 @@ npx inboxhog leads export --intent hot --format csv`,
     code: `curl "https://inboxhog.com/api/v1/stats/daily" \\
   -H "X-API-Key: ih_live_your_workspace_key"`,
   },
-  docker: {
-    label: "Self-Host Docker",
-    caption: "GNU AGPL-3.0 · Set INBOXHOG_SELF_HOSTED=true to unlock all features",
-    code: `git clone https://github.com/AnkurFulzele21/inboxhog
-cd inboxhog && docker compose up -d`,
+  webhooks: {
+    label: "Webhooks",
+    caption: "Signed lead.hot & lead.captured events for n8n, Make & Zapier",
+    code: `{
+  "event": "lead.hot",
+  "handle": "@creator_fan",
+  "email": "fan@example.com",
+  "keyword": "GUIDE"
+}`,
   },
 };
 
@@ -89,13 +93,13 @@ export function DeveloperAgentBand() {
             Developers &amp; AI agents
           </p>
           <h2 className="font-display mt-3 text-[2rem] font-semibold leading-[1.08] tracking-[-0.035em] text-white [text-wrap:balance] sm:text-[2.65rem]">
-            Built for developers,{" "}
+            Built for AI agents,{" "}
             <span className="font-editorial-serif font-normal italic text-[#93C5FD]">
-              AI agents &amp; self-hosters.
+              developers &amp; workflows.
             </span>
           </h2>
           <p className="mt-4 text-[1rem] leading-[1.6] text-[#CBD5E1]">
-            Prefer prompting Claude, wiring n8n webhooks, or running your own Docker stack? Connect via OAuth 2.1 Remote MCP, run our CLI, or deploy free under GNU AGPL-3.0.
+            Connect Claude, ChatGPT, or Antigravity over OAuth 2.1 Remote MCP, automate from your terminal with npx inboxhog, or trigger signed webhooks in n8n and Make.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -179,7 +183,7 @@ export function DeveloperAgentBand() {
 
           <div className="mt-5">
             <p className="text-xs font-medium text-[#94A3B8]">
-              8 Remote MCP tools included on Pro, Agency &amp; Self-Hosted
+              8 Remote MCP tools included on Pro &amp; Agency plans
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {MCP_TOOLS.map((tool) => (

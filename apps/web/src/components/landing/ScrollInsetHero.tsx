@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AnimatePresence,
@@ -207,6 +207,14 @@ export function ScrollInsetHero() {
   const stageRef = useRef<HTMLDivElement>(null);
 
   // Interactive tutorial tabs
+const HERO_AGENTS = [
+  "AI agents",
+  "Claude",
+  "ChatGPT",
+  "Antigravity",
+  "Web Studio",
+] as const;
+
   const [activeTab, setActiveTab] = useState<TabId>("playbooks");
 
   // Tab 1: Automations state
@@ -229,6 +237,15 @@ export function ScrollInsetHero() {
 
   // Tab 5: AI Agents state
   const [copiedCmd, setCopiedCmd] = useState<"mcp" | "cli" | null>(null);
+  const [agentIdx, setAgentIdx] = useState(0);
+
+  useEffect(() => {
+    if (prefersReducedMotion) return;
+    const id = window.setInterval(() => {
+      setAgentIdx((prev) => (prev + 1) % HERO_AGENTS.length);
+    }, 2600);
+    return () => window.clearInterval(id);
+  }, [prefersReducedMotion]);
 
   const handleCopyCommand = async (kind: "mcp" | "cli", value: string) => {
     try {
@@ -363,16 +380,29 @@ export function ScrollInsetHero() {
 
         {/* Top Editorial Header */}
         <div className="relative z-10 mx-auto max-w-5xl px-1 text-center sm:px-6">
-          <h1 className="font-display mx-auto mt-1 max-w-[960px] text-[2.1rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-2 sm:text-[3.05rem] lg:text-[4.05rem]">
-            The Agentic Social Media{" "}
+          <h1 className="font-display mx-auto mt-1 max-w-[960px] text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-2 sm:text-[3.05rem] lg:text-[4.05rem]">
+            Run your Instagram{" "}
             <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
-              Scheduling &amp; Inbound
+              Reels &amp; DMs
             </span>{" "}
-            Platform.
+            on autopilot with{" "}
+            <span className="mt-1 inline-flex min-w-[200px] items-center justify-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF]/95 px-4 py-0.5 align-baseline font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8] shadow-[0_6px_22px_-8px_rgba(29,78,216,0.28)] sm:min-w-[240px]">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={HERO_AGENTS[agentIdx]}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+                >
+                  {HERO_AGENTS[agentIdx]}
+                </motion.span>
+              </AnimatePresence>
+            </span>
           </h1>
 
           <p className="mx-auto mt-4 max-w-[660px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.1rem]">
-            Schedule Instagram Reels, run instant Comment-to-DM flows, and let AI agents qualify and close inbound leads around the clock — from our Web Studio, CLI, or Claude &amp; ChatGPT.
+            Schedule Reels, trigger instant Comment-to-DM flows, and let AI qualify and close inbound leads around the clock — with Draft &amp; Approve safety and unlimited contacts.
           </p>
 
           <div className="mx-auto mt-6 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
@@ -886,7 +916,7 @@ export function ScrollInsetHero() {
                               </span>
                             </div>
                             <p className="mt-2 text-sm leading-relaxed text-[#334155]">
-                              &ldquo;Does InboxHog work with Claude MCP and Docker self-hosting?&rdquo;
+                              &ldquo;Can you send me the 3-step Reel checklist and booking link?&rdquo;
                             </p>
                           </div>
 
@@ -937,7 +967,7 @@ export function ScrollInsetHero() {
                                 </span>
                               </div>
                               <p className="mt-2 text-sm leading-relaxed">
-                                Yes! Connect Claude Desktop over Remote MCP (/api/mcp) and self-host free with Docker Compose: https://inboxhog.com/docs
+                                Here is the 3-step checklist you asked for: https://yourbrand.com/guide — drop your email if you want our launch calendar too!
                               </p>
                               <div className="mt-3 flex flex-wrap items-center gap-2">
                                 {!draftApproved ? (

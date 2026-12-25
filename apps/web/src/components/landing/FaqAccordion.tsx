@@ -7,28 +7,28 @@ import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
-    q: "What makes InboxHog different from Postiz and ManyChat?",
-    a: "Postiz focuses on outbound scheduling alone, while ManyChat locks you into a 40-box node canvas with contact-based bills that spike when a Reel goes viral. InboxHog unifies both worlds in one agentic platform: schedule Reels, run 3-field Comment-to-DM Automations, close inbound leads with Draft & Approve AI, and control everything from Web Studio, CLI, or Remote MCP at flat pricing.",
+    q: "What is InboxHog and what does it automate?",
+    a: "InboxHog is an agentic Instagram scheduling and inbound DM platform built on the Instagram Platform API. Schedule Reels on a visual calendar, attach 3-field Comment-to-DM automations with optional Follow-Gate checks, capture emails, qualify leads with a safe AI Closer, and operate everything from Web Studio, CLI, or Claude & ChatGPT over Remote MCP.",
   },
   {
-    q: "Can I self-host InboxHog for free?",
-    a: "Yes. InboxHog is licensed under GNU AGPL-3.0. Run it with Docker Compose using your own Meta Developer App, Postgres database, queue worker, object storage bucket, and LLM key.",
-  },
-  {
-    q: "How do you prevent the AI from sending bad links or spam?",
-    a: "Every new automation defaults to Draft & Approve mode. Even in Auto-Send mode, a strict approved-URL whitelist blocks any link not explicitly added by you, pauses automatically on human takeover, and enforces Meta's 24-hour reply window.",
-  },
-  {
-    q: "Do I have to paste my API keys into ChatGPT or Claude?",
-    a: "No. The npx inboxhog CLI uses browser OAuth 2.1 with PKCE storing scoped tokens locally outside chat context, and our Remote MCP endpoint (/api/mcp) uses OAuth 2.1 with Dynamic Client Registration.",
-  },
-  {
-    q: "Does self-hosting work with the official ChatGPT & Claude MCP connector?",
-    a: "Yes. During OAuth consent, toggle 'Self-hosted' to relay tool calls through InboxHog Cloud's encrypted proxy — zero manual connector config required.",
+    q: "How do you keep AI replies safe and on-brand?",
+    a: "Every new automation defaults to Draft & Approve mode. Even in Auto-Send mode, a strict approved-URL whitelist blocks any link not explicitly added by you, manual replies pause AI automatically, and Meta's 24-hour messaging window is always enforced.",
   },
   {
     q: "Which Instagram accounts can I connect?",
-    a: "Any Instagram Professional account (Creator or Business) connects cleanly through Instagram / Meta Login, with instant account switching and one-click disconnect anytime.",
+    a: "Any Instagram Professional account (Creator or Business) connects cleanly through Instagram / Meta Login in about 90 seconds, with instant account switching and one-click disconnect anytime.",
+  },
+  {
+    q: "How do Claude, ChatGPT, and Antigravity connect securely?",
+    a: "No API keys ever need to be pasted into chat. Both our Remote MCP endpoint (/api/mcp) and the npx inboxhog CLI use browser OAuth 2.1 with PKCE and revocable scoped sessions.",
+  },
+  {
+    q: "Are contacts really unlimited on every plan?",
+    a: "Yes. Store unlimited leads and emails across Starter, Pro, and Agency with flat monthly or yearly billing — export clean CSV or JSON anytime with zero lock-in.",
+  },
+  {
+    q: "Can I self-host InboxHog on my own server?",
+    a: "Yes. For engineering teams that prefer running their own infrastructure, InboxHog's source code is available under GNU AGPL-3.0 with Docker Compose setup instructions in our API docs.",
   },
 ] as const;
 

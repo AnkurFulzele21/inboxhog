@@ -4,11 +4,13 @@ import { MotionConfig } from "motion/react";
 import { SmoothScrollProvider } from "@/components/landing/SmoothScrollProvider";
 import { FloatingNav } from "@/components/landing/FloatingNav";
 import { ScrollInsetHero } from "@/components/landing/ScrollInsetHero";
-import { ViralBillProofSection } from "@/components/landing/ViralBillProofSection";
+import { ProductVideoShowcase } from "@/components/landing/ProductVideoShowcase";
+import { WhoIsItForSection } from "@/components/landing/WhoIsItForSection";
+import { SeeInActionSection } from "@/components/landing/SeeInActionSection";
 import { HowItWorksThreeSteps } from "@/components/landing/HowItWorksThreeSteps";
 import { SafetyAndOutcomeBento } from "@/components/landing/SafetyAndOutcomeBento";
-import { PricingSection } from "@/components/landing/PricingSection";
 import { DeveloperAgentBand } from "@/components/landing/DeveloperAgentBand";
+import { PricingSection } from "@/components/landing/PricingSection";
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { EditorialFooter } from "@/components/landing/EditorialFooter";
 
@@ -20,9 +22,12 @@ export function LandingPageClient() {
           <FloatingNav />
           <main>
             <ScrollInsetHero />
-            <ViralBillProofSection />
+            <ProductVideoShowcase />
+            <WhoIsItForSection />
+            <SeeInActionSection />
             <HowItWorksThreeSteps />
             <SafetyAndOutcomeBento />
+            <DeveloperAgentBand />
             <div
               style={{
                 background:
@@ -31,7 +36,6 @@ export function LandingPageClient() {
             >
               <PricingSection />
             </div>
-            <DeveloperAgentBand />
             <FaqAccordion />
           </main>
           <EditorialFooter />

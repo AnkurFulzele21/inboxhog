@@ -5,10 +5,10 @@ import { buildHomeGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
+    absolute: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
   },
   description:
-    "The agentic social media scheduling & inbound platform for Instagram. Schedule Reels, run Comment-to-DM flows, and close leads from Web Studio, CLI, or AI agents (Claude, ChatGPT, Antigravity).",
+    "Run your Instagram Reels, Comment-to-DM automations, and AI lead closing on autopilot from Web Studio, CLI, or Claude & ChatGPT — with Draft & Approve safety and unlimited contacts.",
   alternates: {
     canonical: "/",
   },
@@ -17,23 +17,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/",
     siteName: "InboxHog",
-    title: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
+    title: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
     description:
-      "The agentic social media scheduling & inbound platform for Instagram DM automation, Reel publishing, and AI lead closing. Web Studio, CLI & 8 Remote MCP tools with flat pricing.",
+      "Schedule Reels, catch every comment, and turn Instagram DMs into qualified leads from Web Studio, CLI, or Claude & ChatGPT.",
     images: [
       {
         url: "/brand/inboxhog-og.png",
         width: 1200,
         height: 630,
-        alt: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
+        alt: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
+    title: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
     description:
-      "The agentic social media scheduling & inbound platform for Instagram DM automation. Schedule Reels, convert comments into DM leads, and operate from Web, CLI, or Remote MCP.",
+      "Schedule Reels, automate Comment-to-DM flows, and close leads via Web Studio, CLI, or Remote MCP.",
     images: ["/brand/inboxhog-og.png"],
   },
 };
