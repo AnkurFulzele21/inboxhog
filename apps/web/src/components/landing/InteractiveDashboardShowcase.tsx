@@ -80,20 +80,20 @@ const SCENES: SceneMeta[] = [
     sidebarKey: "Inbox",
   },
   {
-    id: "analytics",
-    label: "Analytics",
-    url: "inboxhog.com/dashboard/analytics",
-    durationMs: 6500,
-    icon: ChartBar,
-    sidebarKey: "Analytics",
-  },
-  {
     id: "contacts",
     label: "Contacts",
     url: "inboxhog.com/dashboard/leads",
     durationMs: 8500,
     icon: Users,
     sidebarKey: "Contacts",
+  },
+  {
+    id: "analytics",
+    label: "Analytics",
+    url: "inboxhog.com/dashboard/analytics",
+    durationMs: 6500,
+    icon: ChartBar,
+    sidebarKey: "Analytics",
   },
 ];
 
@@ -1733,15 +1733,15 @@ export function InteractiveDashboardShowcase() {
                       onUserInteract={handleUserInteract}
                     />
                   )}
-                  {currentScene.id === "analytics" && (
-                    <AnalyticsScene active={sceneIdx === 3} />
-                  )}
                   {currentScene.id === "contacts" && (
                     <ContactsScene
-                      active={sceneIdx === 4}
+                      active={sceneIdx === 3}
                       playing={isPlaying}
                       onUserInteract={handleUserInteract}
                     />
+                  )}
+                  {currentScene.id === "analytics" && (
+                    <AnalyticsScene active={sceneIdx === 4} />
                   )}
                 </motion.div>
               </AnimatePresence>

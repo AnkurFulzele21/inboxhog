@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AnimatePresence,
   motion,
+  MotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -12,12 +13,11 @@ import {
 } from "motion/react";
 import {
   ArrowDown,
+  CalendarBlank,
   ChatCircleDots,
-  Check,
   CheckCircle,
-  Clock,
   EnvelopeSimple,
-  PaperPlaneTilt,
+  Lightning,
   Robot,
   ShieldCheck,
 } from "@phosphor-icons/react";
@@ -30,27 +30,74 @@ interface WorkflowOption {
   label: string;
   viewIndex: 0 | 1 | 2 | 3;
   icon: typeof ChatCircleDots;
+  image: string;
+  alt: string;
+  badgeText: string;
+  badgeSub: string;
+  badgeIcon: typeof Lightning;
 }
 
 const WORKFLOW_OPTIONS: WorkflowOption[] = [
-  { id: 0, label: "Comment → DM", viewIndex: 0, icon: ChatCircleDots },
-  { id: 1, label: "Multi-Step Flows", viewIndex: 1, icon: ShieldCheck },
-  { id: 2, label: "Capture CRM Leads", viewIndex: 2, icon: EnvelopeSimple },
-  { id: 3, label: "Agent CLI & MCP", viewIndex: 3, icon: Robot },
+  {
+    id: 0,
+    label: "Comment → DM",
+    viewIndex: 0,
+    icon: ChatCircleDots,
+    image: "/images/screens/mobile-automations.webp",
+    alt: "Real InboxHog mobile Automations studio screen",
+    badgeText: "GUIDE · Auto-DM active",
+    badgeSub: "Replies & follow check live",
+    badgeIcon: Lightning,
+  },
+  {
+    id: 1,
+    label: "Schedule Reels",
+    viewIndex: 1,
+    icon: CalendarBlank,
+    image: "/images/screens/mobile-schedule.webp",
+    alt: "Real InboxHog mobile Reel Calendar screen",
+    badgeText: "Reel scheduled · Dec 26, 6:00 PM",
+    badgeSub: "Auto-queued in local timezone",
+    badgeIcon: CalendarBlank,
+  },
+  {
+    id: 2,
+    label: "Capture CRM Leads",
+    viewIndex: 2,
+    icon: EnvelopeSimple,
+    image: "/images/screens/mobile-contacts.webp",
+    alt: "Real InboxHog mobile Contacts CRM screen",
+    badgeText: "+1 Hot lead · CSV ready",
+    badgeSub: "Unlimited contacts synced",
+    badgeIcon: CheckCircle,
+  },
+  {
+    id: 3,
+    label: "Agent CLI & MCP",
+    viewIndex: 3,
+    icon: Robot,
+    image: "/images/screens/mobile-agents.webp",
+    alt: "Real InboxHog mobile Agent Connect screen",
+    badgeText: "OAuth 2.1 · Connected",
+    badgeSub: "Claude, ChatGPT & CLI ready",
+    badgeIcon: ShieldCheck,
+  },
 ];
 
 /* ───────────────────── Realistic iPhone 16 Pro Shell ───────────────────── */
 function Iphone16ProFrame({
   children,
+  darkStatusBar = false,
   className,
 }: {
   children: React.ReactNode;
+  darkStatusBar?: boolean;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "relative flex h-[540px] w-[280px] flex-col rounded-[46px] border-[6px] border-[#0F172A] bg-[#FBFDFE] ring-1 ring-[#334155]/30 shadow-[0_32px_80px_-14px_rgba(11,19,43,0.28)] sm:h-[580px] sm:w-[300px]",
+        "relative flex h-[548px] w-[278px] flex-col rounded-[46px] border-[6px] border-[#0F172A] bg-[#0F172A] ring-1 ring-[#334155]/35 shadow-[0_32px_80px_-14px_rgba(11,19,43,0.3)] sm:h-[588px] sm:w-[298px]",
         className
       )}
     >
@@ -72,9 +119,19 @@ function Iphone16ProFrame({
         className="absolute -right-[8px] top-38 h-14 w-[2.5px] rounded-r-full bg-[#334155]"
       />
 
-      <div className="flex h-full flex-col overflow-hidden rounded-[40px] bg-[#FBFDFE]">
+      <div
+        className={cn(
+          "relative flex h-full flex-col overflow-hidden rounded-[40px] transition-colors duration-300",
+          darkStatusBar ? "bg-[#1D4ED8]" : "bg-white"
+        )}
+      >
         {/* iOS Status Bar + Dynamic Island */}
-        <div className="relative flex h-10 shrink-0 items-center justify-between px-6 pt-1 text-[10.5px] font-semibold text-[#0B0D12]">
+        <div
+          className={cn(
+            "relative z-20 flex h-10 shrink-0 items-center justify-between px-6 pt-1 text-[10.5px] font-semibold transition-colors duration-300",
+            darkStatusBar ? "text-white" : "text-[#0B0D12]"
+          )}
+        >
           <span className="tabular-nums">9:41</span>
           <div
             aria-hidden="true"
@@ -84,327 +141,138 @@ function Iphone16ProFrame({
           </div>
           <div className="flex items-center gap-1" aria-hidden="true">
             <span className="text-[9.5px] font-bold tracking-tight">5G</span>
-            <span className="inline-flex h-2.5 w-[18px] items-center rounded-[3px] border border-[#0B0D12]/60 p-[1px]">
-              <span className="h-full w-3 rounded-[1px] bg-[#0B0D12]" />
+            <span
+              className={cn(
+                "inline-flex h-2.5 w-[18px] items-center rounded-[3px] border p-[1px]",
+                darkStatusBar ? "border-white/75" : "border-[#0B0D12]/60"
+              )}
+            >
+              <span
+                className={cn(
+                  "h-full w-3 rounded-[1px]",
+                  darkStatusBar ? "bg-white" : "bg-[#0B0D12]"
+                )}
+              />
             </span>
           </div>
         </div>
 
         {/* Active Screen */}
-        <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+        <div className="relative min-h-0 flex-1 overflow-hidden">{children}</div>
 
         {/* Home Indicator */}
-        <div className="flex h-5 shrink-0 items-center justify-center" aria-hidden="true">
-          <span className="h-1 w-24 rounded-full bg-[#0B0D12]/20" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ───────────────────── Screen 0: Reel → Lead Funnel Split ───────────────────── */
-function PhoneScreenSplit() {
-  return (
-    <div className="flex h-full flex-col justify-between px-4 pb-3 pt-2 text-center">
-      <div>
-        <img
-          src="/logos/inboxhog.webp"
-          alt="InboxHog"
-          className="mx-auto h-7 w-7 rounded-lg bg-white object-contain p-0.5 shadow-[0_2px_8px_rgba(11,19,43,0.1)] ring-1 ring-[#E4ECFA]"
-        />
-        <h4 className="font-editorial-serif mt-2 text-[1.5rem] leading-[1.06] text-[#0B0D12]">
-          Give every Reel an automation
-        </h4>
-        <p className="mt-1 text-[0.7rem] text-[#525866]">
-          Your categorized comment split
-        </p>
-
-        {/* Top Reel Published Node (Monid Cobalt Mist) */}
-        <div className="mx-auto mt-4 inline-flex flex-col items-center rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-5 py-2 text-[#1D4ED8] shadow-[0_4px_14px_-6px_rgba(29,78,216,0.22)]">
-          <span className="text-[10px] font-medium text-[#1E40AF]">
-            Reel Published
-          </span>
-          <span className="font-display text-sm font-bold tabular-nums text-[#0B0D12]">
-            12,480 views
-          </span>
-        </div>
-
-        {/* Smooth curved branching Cobalt SVG connectors */}
-        <svg
-          viewBox="0 0 220 44"
-          fill="none"
-          className="mx-auto h-11 w-full max-w-[220px]"
+        <div
+          className={cn(
+            "relative z-20 flex h-5 shrink-0 items-center justify-center transition-colors duration-300",
+            darkStatusBar ? "bg-[#172554]" : "bg-white"
+          )}
           aria-hidden="true"
         >
-          <path
-            d="M110 0V14C110 22 40 16 40 44"
-            stroke="#93C5FD"
-            strokeWidth="2.5"
-            strokeLinecap="round"
+          <span
+            className={cn(
+              "h-1 w-24 rounded-full",
+              darkStatusBar ? "bg-white/40" : "bg-[#0B0D12]/22"
+            )}
           />
-          <path d="M110 0V44" stroke="#3B82F6" strokeWidth="2.5" strokeLinecap="round" />
-          <path
-            d="M110 0V14C110 22 180 16 180 44"
-            stroke="#1D4ED8"
-            strokeWidth="2.5"
-            strokeLinecap="round"
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────── Full-Screen InboxHog App Boot Splash ───────────────────── */
+function PhoneSplashScreen({
+  splashProgress,
+}: {
+  splashProgress: MotionValue<number>;
+}) {
+  return (
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#1D4ED8] via-[#1E40AF] to-[#172554] px-6 text-center text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-12 h-56 w-56 rounded-full bg-[#60A5FA]/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-12 h-48 w-48 rounded-full bg-[#93C5FD]/15 blur-3xl"
+      />
+
+      <div className="relative flex flex-col items-center">
+        <div className="relative flex h-24 w-24 items-center justify-center rounded-[28px] bg-white p-4 shadow-[0_22px_50px_rgba(11,19,43,0.42)] ring-8 ring-white/12">
+          <img
+            src="/logos/inboxhog.webp"
+            alt="InboxHog app logo"
+            className="h-14 w-14 object-contain"
           />
-          <circle cx="110" cy="18" r="7" fill="#1D4ED8" />
-          <circle cx="110" cy="18" r="2.5" fill="#FFFFFF" />
-        </svg>
-
-        {/* 3 Vertical Cobalt Tinted Funnel Bars */}
-        <div className="grid grid-cols-3 items-end gap-2">
-          <div className="flex h-36 flex-col justify-between rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-2.5 text-[#1E40AF]">
-            <span className="font-display text-[0.8rem] font-bold tabular-nums text-[#0B0D12]">
-              418
-            </span>
-            <span className="text-[0.65rem] font-medium">Comments</span>
-          </div>
-          <div className="flex h-32 flex-col justify-between rounded-2xl border border-[#BFDBFE] bg-[#DBEAFE] p-2.5 text-[#1E40AF]">
-            <span className="font-display text-[0.8rem] font-bold tabular-nums text-[#0B0D12]">
-              392
-            </span>
-            <span className="text-[0.65rem] font-medium">Private DMs</span>
-          </div>
-          <div className="flex h-28 flex-col justify-between rounded-2xl bg-[#1D4ED8] p-2.5 text-white shadow-[0_8px_20px_-8px_rgba(29,78,216,0.45)]">
-            <span className="font-display text-[0.8rem] font-bold tabular-nums">
-              124
-            </span>
-            <span className="text-[0.65rem] font-medium text-white/90">Hot Leads</span>
-          </div>
         </div>
-      </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-[#E4ECFA] pt-2.5 text-[0.65rem] text-[#525866]">
-        <span>3–15s natural pacing</span>
-        <span className="font-semibold text-[#1D4ED8]">24h safe</span>
+        <p className="font-display mt-6 text-[1.65rem] font-semibold tracking-[-0.03em] text-white">
+          InboxHog
+        </p>
+        <p className="mt-1 text-xs font-medium text-[#BFDBFE]">
+          Instagram Studio &amp; AI
+        </p>
+
+        {/* Scroll-driven native app loading progress bar */}
+        <div className="mt-8 h-1.5 w-36 overflow-hidden rounded-full bg-white/22">
+          <motion.div
+            style={{ scaleX: splashProgress, transformOrigin: "left" }}
+            className="h-full w-full rounded-full bg-white"
+          />
+        </div>
+        <p className="mt-3 text-[10.5px] font-medium text-white/70">
+          Opening workspace…
+        </p>
       </div>
     </div>
   );
 }
 
-/* ───────────────────── Screen 1: Multi-Step Flow System ───────────────────── */
-function PhoneScreenSystem() {
-  return (
-    <div className="flex h-full flex-col justify-between px-4 pb-3 pt-2 text-center">
-      <div>
-        <img
-          src="/logos/inboxhog.webp"
-          alt="InboxHog"
-          className="mx-auto h-7 w-7 rounded-lg bg-white object-contain p-0.5 shadow-[0_2px_8px_rgba(11,19,43,0.1)] ring-1 ring-[#E4ECFA]"
-        />
-        <h4 className="font-editorial-serif mt-2 text-[1.5rem] leading-[1.06] text-[#0B0D12]">
-          Give every Reel an automation
-        </h4>
-        <p className="mt-1 text-[0.7rem] text-[#525866]">
-          Your multi-step DM flow
-        </p>
-
-        <div className="mt-4 space-y-2.5 text-left">
-          <div className="rounded-2xl border border-[#E4ECFA] bg-[#F4F8FF] p-3">
-            <div className="flex items-center justify-between">
-              <span className="font-sans text-[11px] font-semibold text-[#1D4ED8]">
-                01 · Trigger
-              </span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[0.6rem] font-semibold text-[#1D4ED8] ring-1 ring-[#DBEAFE]">
-                Active
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-semibold text-[#0B0D12]">
-              Comment &ldquo;GUIDE&rdquo;
-            </p>
-            <p className="mt-0.5 text-[0.66rem] text-[#525866]">
-              Instant comment reply + DM trigger
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
-            <div className="flex items-center justify-between">
-              <span className="font-sans text-[11px] font-semibold text-[#1E40AF]">
-                02 · Multi-Step Flow
-              </span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[0.6rem] font-semibold text-[#1E40AF] ring-1 ring-[#BFDBFE]">
-                Follow check
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-semibold text-[#0B0D12]">
-              Send me the access → Follow check
-            </p>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white">
-              <div className="h-full w-4/5 rounded-full bg-[#1D4ED8]" />
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#1D4ED8]/25 bg-white p-3 shadow-[0_6px_18px_-12px_rgba(29,78,216,0.22)]">
-            <div className="flex items-center justify-between">
-              <span className="font-sans text-[11px] font-semibold text-[#1D4ED8]">
-                03 · Safety Gate
-              </span>
-              <CheckCircle className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
-            </div>
-            <p className="mt-1 text-xs font-semibold text-[#0B0D12]">
-              Draft &amp; Approve + URL Whitelist
-            </p>
-            <p className="mt-0.5 text-[0.66rem] text-[#525866]">
-              0 unapproved links allowed
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-3 text-[0.65rem] font-medium text-[#525866]">
-        Manual replies pause AI automatically
-      </p>
-    </div>
-  );
-}
-
-/* ───────────────────── Screen 2: Lead Pipeline & Draft Queue ───────────────────── */
-function PhoneScreenPipeline() {
-  const [approved, setApproved] = useState(false);
+/* ───────────────────── Real Mobile Dashboard Screen Viewer ───────────────────── */
+function RealMobileScreen({
+  option,
+}: {
+  option: WorkflowOption;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const BadgeIcon = option.badgeIcon;
 
   return (
-    <div className="flex h-full flex-col justify-between px-4 pb-3 pt-2 text-center">
-      <div>
-        <img
-          src="/logos/inboxhog.webp"
-          alt="InboxHog"
-          className="mx-auto h-7 w-7 rounded-lg bg-white object-contain p-0.5 shadow-[0_2px_8px_rgba(11,19,43,0.1)] ring-1 ring-[#E4ECFA]"
-        />
-        <h4 className="font-editorial-serif mt-2 text-[1.5rem] leading-[1.06] text-[#0B0D12]">
-          Capture every lead automatically
-        </h4>
-        <p className="mt-1 text-[0.7rem] text-[#525866]">
-          Lead pipeline &amp; AI draft queue
-        </p>
+    <motion.div
+      key={option.viewIndex}
+      initial={prefersReducedMotion ? false : { opacity: 0, scale: 1.03 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+      transition={{ duration: 0.34, ease: EDITORIAL_EASE }}
+      className="relative h-full w-full overflow-hidden bg-white"
+    >
+      <img
+        src={option.image}
+        alt={option.alt}
+        className="h-full w-full object-cover object-top"
+        draggable={false}
+      />
 
-        {/* Upward shaded Cobalt SVG curve */}
-        <div className="mt-4 rounded-2xl border border-[#E4ECFA] bg-[#F8FAFC] p-3 text-left">
-          <div className="flex items-center justify-between text-[0.65rem] text-[#525866]">
-            <span>Captured emails</span>
-            <span className="font-semibold text-[#1D4ED8] tabular-nums">+318 emails</span>
-          </div>
-          <svg viewBox="0 0 220 72" className="mt-2 h-[72px] w-full" aria-hidden="true">
-            <defs>
-              <linearGradient id="pipelineCobaltFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.24" />
-                <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.01" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M0 62 C52 54 84 40 128 26 C166 15 192 9 220 4 L220 72 L0 72 Z"
-              fill="url(#pipelineCobaltFill)"
-            />
-            <path
-              d="M0 62 C52 54 84 40 128 26 C166 15 192 9 220 4"
-              fill="none"
-              stroke="#1D4ED8"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-            <circle cx="128" cy="26" r="3.5" fill="#1D4ED8" />
-            <circle cx="220" cy="4" r="3.5" fill="#FFFFFF" stroke="#1D4ED8" strokeWidth="2.2" />
-          </svg>
+      {/* Subtle bottom Cobalt live-action toast showing active motion */}
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.36, delay: 0.14, ease: EDITORIAL_EASE }}
+        className="pointer-events-none absolute inset-x-3 bottom-14 z-10 flex items-center gap-2.5 rounded-2xl border border-[#BFDBFE] bg-white/95 px-3 py-2.5 shadow-[0_14px_32px_rgba(11,19,43,0.2)] backdrop-blur-md"
+      >
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white">
+          <BadgeIcon className="h-3.5 w-3.5" weight="fill" />
+        </span>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-[10.5px] font-semibold text-[#0B0D12]">
+            {option.badgeText}
+          </p>
+          <p className="mt-0.5 truncate text-[9.5px] font-medium text-[#1D4ED8]">
+            {option.badgeSub}
+          </p>
         </div>
-
-        {/* Interactive Draft & Approve card */}
-        <div className="mt-3 space-y-2 text-left">
-          <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
-            <div className="flex items-center justify-between text-[0.64rem]">
-              <span className="font-semibold text-[#0B0D12]">@ankur_fulzele</span>
-              <span className="inline-flex items-center gap-0.5 text-[#475569] tabular-nums">
-                <Clock className="h-3 w-3 text-[#1D4ED8]" /> 23h 41m
-              </span>
-            </div>
-            <p className="mt-1 text-[0.68rem] leading-snug text-[#1E293B]">
-              Here&apos;s your guide! Drop your email for our bonus templates.
-            </p>
-            <button
-              type="button"
-              onClick={() => setApproved(true)}
-              className={cn(
-                "mt-2 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[0.65rem] font-semibold transition-colors",
-                approved
-                  ? "border-[#BFDBFE] bg-white text-[#1D4ED8]"
-                  : "border-[#1D4ED8] bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
-              )}
-            >
-              {approved ? (
-                <>
-                  <Check className="h-3 w-3" weight="bold" /> Sent &amp; synced
-                </>
-              ) : (
-                <>
-                  <PaperPlaneTilt className="h-3 w-3" weight="fill" /> Approve &amp; Send
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-[#E4ECFA] bg-white px-3 py-2 text-[0.66rem]">
-            <span className="font-medium text-[#0B0D12]">@rohan.creates</span>
-            <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[0.6rem] font-semibold text-[#1D4ED8]">
-              GUIDE tag
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-3 text-[0.65rem] font-medium text-[#525866]">
-        CSV &amp; JSON export included
-      </p>
-    </div>
-  );
-}
-
-/* ───────────────────── Screen 3: Agent CLI & MCP ───────────────────── */
-function PhoneScreenAgent() {
-  return (
-    <div className="flex h-full flex-col justify-between px-4 pb-3 pt-2 text-left">
-      <div>
-        <img
-          src="/logos/inboxhog.webp"
-          alt="InboxHog"
-          className="mx-auto h-7 w-7 rounded-lg bg-white object-contain p-0.5 shadow-[0_2px_8px_rgba(11,19,43,0.1)] ring-1 ring-[#E4ECFA]"
-        />
-        <h4 className="font-editorial-serif mt-2 text-center text-[1.48rem] leading-[1.08] text-[#0B0D12]">
-          Run it from any agent
-        </h4>
-        <p className="mt-1 text-center text-[0.7rem] text-[#525866]">
-          Remote OAuth 2.1 MCP &amp; CLI
-        </p>
-
-        <div className="mt-4 rounded-2xl bg-[#0B132B] p-3 font-mono text-[0.66rem] leading-relaxed text-[#E2E8F0]">
-          <p className="text-[#93C5FD]">$ claude mcp add inboxhog</p>
-          <p className="mt-1 break-all text-[#CBD5E1]">https://inboxhog.com/api/mcp</p>
-        </div>
-
-        <div className="mt-3 space-y-1.5 text-[0.68rem]">
-          {[
-            "schedule_instagram_reel",
-            "create_or_update_playbook",
-            "list_leads",
-          ].map((tool) => (
-            <div
-              key={tool}
-              className="flex items-center justify-between gap-2 rounded-xl border border-[#E4ECFA] bg-white px-3 py-2"
-            >
-              <span className="truncate font-mono font-medium text-[#0B0D12]">
-                {tool}
-              </span>
-              <span className="shrink-0 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[0.6rem] font-semibold text-[#1D4ED8]">
-                Ready
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <p className="mt-3 text-center text-[0.66rem] font-semibold text-[#1D4ED8]">
-        8 MCP tools · Zero keys in chat
-      </p>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -441,7 +309,7 @@ function WorkflowSelectorPanel({
           Made for your workflow.
         </p>
         <p className="mt-0.5 text-xs text-[#64748B]">
-          Scroll or tap to preview each stage.
+          Scroll or tap to preview each live mobile screen.
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -469,12 +337,18 @@ function WorkflowSelectorPanel({
                         : "bg-[#F4F8FF] text-[#1D4ED8]"
                     )}
                   >
-                    <Icon className="h-4 w-4 sm:h-4.5 sm:w-4.5" weight={active ? "fill" : "regular"} />
+                    <Icon
+                      className="h-4 w-4 sm:h-4.5 sm:w-4.5"
+                      weight={active ? "fill" : "regular"}
+                    />
                   </span>
                   <span className="truncate">{opt.label}</span>
                 </span>
                 {active && (
-                  <CheckCircle className="hidden h-4 w-4 shrink-0 text-[#1D4ED8] sm:block" weight="fill" />
+                  <CheckCircle
+                    className="hidden h-4 w-4 shrink-0 text-[#1D4ED8] sm:block"
+                    weight="fill"
+                  />
                 )}
               </button>
             );
@@ -492,37 +366,17 @@ function WorkflowSelectorPanel({
   );
 }
 
-/* ───────────────────── Active Screen Morph Helper ───────────────────── */
-function PhoneScreenSwitch({ activeView }: { activeView: 0 | 1 | 2 | 3 }) {
-  const prefersReducedMotion = useReducedMotion();
-
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={activeView}
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-        transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-        className="h-full"
-      >
-        {activeView === 0 && <PhoneScreenSplit />}
-        {activeView === 1 && <PhoneScreenSystem />}
-        {activeView === 2 && <PhoneScreenPipeline />}
-        {activeView === 3 && <PhoneScreenAgent />}
-      </motion.div>
-    </AnimatePresence>
-  );
-}
-
 /* ───────────────────── Main Export ───────────────────── */
 /**
- * Mirrors Fruitful's signature single-continuous-sticky iPhone choreography:
- * - Phase 0 (0.00–0.18): Intro headline centered while one iPhone rises from below.
- * - Phase 1 (0.18–0.34): Intro fades up, the SAME iPhone glides smoothly to the right,
- *                        and the left "Run scheduling & inbound DMs your way." panel fades in.
- * - Phase 2 (0.34–1.00): Docked iPhone transitions across all 4 Monid Cobalt screens on scroll
- *                        or click.
+ * Fruitful-style single-continuous-sticky iPhone journey:
+ * - Phase 0 (0.00–0.21): Intro headline centered above with zero overlap while ONE iPhone
+ *                        rises from below showing the full-screen InboxHog app boot splash
+ *                        and scroll-driven loading bar.
+ * - Phase 1 (0.22–0.36): App finishes loading, headline fades out, the SAME iPhone glides
+ *                        right, and real mobile-optimized dashboard screens appear live as
+ *                        the left storyteller panel slides in.
+ * - Phase 2 (0.36–1.00): Docked iPhone transitions smoothly across 4 real mobile dashboard
+ *                        screenshots on scroll or click.
  */
 export function PhoneJourneySection() {
   const journeyRef = useRef<HTMLDivElement>(null);
@@ -530,6 +384,7 @@ export function PhoneJourneySection() {
   const [isXl, setIsXl] = useState(false);
   const [selectedOption, setSelectedOption] = useState(0);
   const [activeView, setActiveView] = useState<0 | 1 | 2 | 3>(0);
+  const [appLoaded, setAppLoaded] = useState(Boolean(prefersReducedMotion));
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1280px)");
@@ -550,31 +405,43 @@ export function PhoneJourneySection() {
     mass: 0.9,
   });
 
-  // Phase 0 -> 1: Intro headline fades upward out of the way
-  const introOpacity = useTransform(smooth, [0, 0.17, 0.28], [1, 1, 0]);
-  const introY = useTransform(smooth, [0.16, 0.28], [0, -36]);
+  // Phase 0 intro headline fades completely OUT before phone reaches upper viewport
+  const introOpacity = useTransform(smooth, [0, 0.09, 0.16], [1, 1, 0]);
+  const introY = useTransform(smooth, [0.08, 0.16], [0, -34]);
 
-  // Single continuous iPhone: rises from below, pauses centered, glides right
-  const phoneY = useTransform(smooth, [0, 0.18, 1], ["40vh", "0vh", "0vh"]);
-  const phoneScale = useTransform(smooth, [0, 0.18, 1], [0.92, 1, 1]);
-  const phoneX = useTransform(smooth, [0, 0.18, 0.34, 1], [0, 0, isXl ? 280 : 230, isXl ? 280 : 230]);
+  // Single continuous iPhone rises from below showing splash, then glides right
+  const phoneY = useTransform(smooth, [0, 0.21, 1], ["54vh", "0vh", "0vh"]);
+  const phoneScale = useTransform(smooth, [0, 0.21, 1], [0.92, 1, 1]);
+  const phoneX = useTransform(
+    smooth,
+    [0, 0.22, 0.36, 1],
+    [0, 0, isXl ? 280 : 230, isXl ? 280 : 230]
+  );
+
+  // Scroll-driven loading bar on splash screen
+  const splashProgress = useTransform(smooth, [0.03, 0.21], [0.08, 1]);
 
   // Left storyteller panel glides in as the phone moves right
-  const leftOpacity = useTransform(smooth, [0, 0.2, 0.34], [0, 0, 1]);
-  const leftY = useTransform(smooth, [0.2, 0.34], [28, 0]);
-  const trackScaleY = useTransform(smooth, [0.34, 1], [0.18, 1]);
+  const leftOpacity = useTransform(smooth, [0, 0.23, 0.36], [0, 0, 1]);
+  const leftY = useTransform(smooth, [0.23, 0.36], [28, 0]);
+  const trackScaleY = useTransform(smooth, [0.36, 1], [0.18, 1]);
 
   useMotionValueEvent(smooth, "change", (latest) => {
     if (prefersReducedMotion) return;
-    if (latest < 0.34) {
+
+    if (latest < 0.22) {
+      if (appLoaded) setAppLoaded(false);
       if (activeView !== 0) {
         setActiveView(0);
         setSelectedOption(0);
       }
       return;
     }
+
+    if (!appLoaded) setAppLoaded(true);
+
     const next: 0 | 1 | 2 | 3 =
-      latest < 0.46 ? 0 : latest < 0.64 ? 1 : latest < 0.82 ? 2 : 3;
+      latest < 0.48 ? 0 : latest < 0.65 ? 1 : latest < 0.82 ? 2 : 3;
     if (next !== activeView) {
       setActiveView(next);
       setSelectedOption(next);
@@ -582,9 +449,12 @@ export function PhoneJourneySection() {
   });
 
   const handleSelectOption = (opt: WorkflowOption) => {
+    setAppLoaded(true);
     setSelectedOption(opt.id);
     setActiveView(opt.viewIndex);
   };
+
+  const currentOption = WORKFLOW_OPTIONS[activeView];
 
   return (
     <section
@@ -604,24 +474,24 @@ export function PhoneJourneySection() {
             </div>
             <div className="flex flex-col items-center lg:col-span-6">
               <Iphone16ProFrame>
-                <PhoneScreenSwitch activeView={activeView} />
+                <RealMobileScreen option={currentOption} />
               </Iphone16ProFrame>
               <p className="mt-4 text-[0.72rem] text-[#64748B]">
-                Examples shown for illustrative purposes only.
+                Real InboxHog mobile dashboard
               </p>
             </div>
           </div>
         </div>
       ) : (
-        <div ref={journeyRef} className="hidden lg:block lg:h-[340vh]">
+        <div ref={journeyRef} className="hidden lg:block lg:h-[360vh]">
           <div className="sticky top-0 flex h-screen w-full items-center justify-center overflow-x-clip px-6 md:px-10">
             <div className="relative flex h-full w-full max-w-[1160px] items-center justify-center">
-              {/* Phase 0 Intro Headline */}
+              {/* Phase 0 Intro Headline (clears completely before phone reaches upper viewport) */}
               <motion.div
                 style={{ opacity: introOpacity, y: introY }}
-                className="pointer-events-none absolute inset-x-0 top-[9vh] z-10 mx-auto max-w-3xl text-center"
+                className="pointer-events-none absolute inset-x-0 top-[6vh] z-10 mx-auto max-w-3xl text-center"
               >
-                <h2 className="font-display text-[clamp(2.5rem,4.6vw,4.1rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance]">
+                <h2 className="font-display text-[clamp(2.45rem,4.5vw,3.9rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance]">
                   We don&apos;t just schedule your Reels.{" "}
                   <span className="font-editorial-serif block font-normal italic text-[#1D4ED8]">
                     We close the inbox.
@@ -647,16 +517,31 @@ export function PhoneJourneySection() {
                 />
               </motion.div>
 
-              {/* Single Continuous Rising → Gliding iPhone 16 Pro */}
+              {/* Single Continuous Rising (App Splash) → Gliding (Real Mobile Dashboard) iPhone 16 Pro */}
               <motion.div
                 style={{ x: phoneX, y: phoneY, scale: phoneScale }}
                 className="relative z-10 flex flex-col items-center will-change-transform"
               >
-                <Iphone16ProFrame>
-                  <PhoneScreenSwitch activeView={activeView} />
+                <Iphone16ProFrame darkStatusBar={!appLoaded}>
+                  <AnimatePresence mode="wait" initial={false}>
+                    {!appLoaded ? (
+                      <motion.div
+                        key="app-splash"
+                        initial={false}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, scale: 1.04 }}
+                        transition={{ duration: 0.34, ease: EDITORIAL_EASE }}
+                        className="h-full w-full"
+                      >
+                        <PhoneSplashScreen splashProgress={splashProgress} />
+                      </motion.div>
+                    ) : (
+                      <RealMobileScreen key={`real-${activeView}`} option={currentOption} />
+                    )}
+                  </AnimatePresence>
                 </Iphone16ProFrame>
                 <p className="mt-3 text-[0.7rem] text-[#64748B]">
-                  Examples shown for illustrative purposes only.
+                  Real InboxHog mobile dashboard
                 </p>
               </motion.div>
             </div>
@@ -673,10 +558,12 @@ export function PhoneJourneySection() {
           />
           <div className="flex flex-col items-center">
             <Iphone16ProFrame>
-              <PhoneScreenSwitch activeView={activeView} />
+              <AnimatePresence mode="wait" initial={false}>
+                <RealMobileScreen key={`mob-${activeView}`} option={currentOption} />
+              </AnimatePresence>
             </Iphone16ProFrame>
             <p className="mt-3 text-center text-[0.72rem] text-[#64748B]">
-              Examples shown for illustrative purposes only.
+              Real InboxHog mobile dashboard
             </p>
           </div>
         </div>
