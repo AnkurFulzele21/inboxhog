@@ -6,7 +6,7 @@ import { FloatingNav } from "@/components/landing/FloatingNav";
 import { ScrollInsetHero } from "@/components/landing/ScrollInsetHero";
 import { WhoIsItForSection } from "@/components/landing/WhoIsItForSection";
 import { SeeInActionSection } from "@/components/landing/SeeInActionSection";
-import { HowItWorksThreeSteps } from "@/components/landing/HowItWorksThreeSteps";
+import { PhoneJourneySection } from "@/components/landing/PhoneJourneySection";
 import { SafetyAndOutcomeBento } from "@/components/landing/SafetyAndOutcomeBento";
 import { PricingSection } from "@/components/landing/PricingSection";
 import { PreFaqCtaBanner } from "@/components/landing/PreFaqCtaBanner";
@@ -23,7 +23,7 @@ export function LandingPageClient() {
             <ScrollInsetHero />
             <WhoIsItForSection />
             <SeeInActionSection />
-            <HowItWorksThreeSteps />
+            <PhoneJourneySection />
             <SafetyAndOutcomeBento />
             <div
               style={{

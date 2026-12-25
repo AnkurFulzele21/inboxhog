@@ -106,8 +106,8 @@ export function EditorialFooter() {
         ]}
         fontFamily="var(--font-display)"
         serifFamily="var(--font-serif)"
-        height="clamp(660px, 85svh, 760px)"
-        heroHeight="clamp(330px, 44svh, 460px)"
+        height="clamp(540px, 72svh, 660px)"
+        heroHeight="clamp(260px, 34svh, 340px)"
         palette={{
           sky: ["#FFFFFF", "#E6F1FC"],
           haze: "#DCEBF8",
