@@ -71,7 +71,7 @@ export function buildWebSiteNode() {
     url: SITE_URL,
     inLanguage: "en",
     description:
-      "Open-source, agent-first Instagram Reel scheduler and AI DM closer built on the official Meta Instagram Graph API.",
+      "The agentic social media scheduling and inbound Instagram DM automation platform built on the official Meta Instagram Graph API.",
     publisher: { "@id": ORG_ID },
   };
 }
@@ -85,7 +85,7 @@ export function buildSoftwareApplicationNode() {
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web, Linux, macOS, Windows, Docker",
     description:
-      "Open-source ManyChat alternative for Instagram DM automation, direct-to-R2 Reel scheduling, Comment-to-DM Playbooks, and AI Closer agents via Web UI, CLI, and Remote MCP.",
+      "The agentic social media scheduling and inbound Instagram DM automation platform for direct Reel publishing, 3-field Comment-to-DM Automations, and AI Closer agents via Web Studio, CLI, and Remote MCP.",
     license: "https://spdx.org/licenses/AGPL-3.0-only.html",
     isAccessibleForFree: true,
     image: OG_IMAGE_URL,
@@ -93,8 +93,8 @@ export function buildSoftwareApplicationNode() {
     publisher: { "@id": ORG_ID },
     author: { "@id": ORG_ID },
     featureList: [
-      "3-field Comment-to-DM Playbooks",
-      "Direct-to-R2 Instagram Reel Scheduler",
+      "3-field Comment-to-DM Automations",
+      "Direct Instagram Reel Scheduler",
       "AI Closer with Approved URL Whitelist Guardrails",
       "Remote OAuth 2.1 MCP Server (/api/mcp) with 8 tools",
       "Zero-dependency CLI (npx inboxhog)",

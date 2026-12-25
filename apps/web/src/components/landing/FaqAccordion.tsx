@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
-    q: "What makes InboxHog different from ManyChat?",
-    a: "Instead of a 40-box node canvas and contact-based bills that spike when a Reel goes viral, InboxHog pairs direct Reel scheduling with simple 3-field Automations, Draft & Approve AI replies, flat pricing, and native CLI + Remote MCP agent support.",
+    q: "What makes InboxHog different from Postiz and ManyChat?",
+    a: "Postiz focuses on outbound scheduling alone, while ManyChat locks you into a 40-box node canvas with contact-based bills that spike when a Reel goes viral. InboxHog unifies both worlds in one agentic platform: schedule Reels, run 3-field Comment-to-DM Automations, close inbound leads with Draft & Approve AI, and control everything from Web Studio, CLI, or Remote MCP at flat pricing.",
   },
   {
     q: "Can I self-host InboxHog for free?",
@@ -81,7 +81,7 @@ export function FaqAccordion() {
                     )}
                   >
                     <div className="overflow-hidden">
-                      <p className="px-5 pb-4 text-sm leading-[1.65] text-[var(--color-text-muted)] sm:px-6 sm:pb-5">
+                      <p className="px-5 pb-4 text-[0.95rem] leading-[1.65] text-[var(--color-text-muted)] sm:px-6 sm:pb-5">
                         {item.a}
                       </p>
                     </div>

@@ -28,7 +28,7 @@ const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 interface WorkflowOption {
   id: number;
   label: string;
-  viewIndex: 0 | 1 | 2;
+  viewIndex: 0 | 1 | 2 | 3;
   icon: typeof ChatCircleDots;
 }
 
@@ -36,7 +36,7 @@ const WORKFLOW_OPTIONS: WorkflowOption[] = [
   { id: 0, label: "Comment → DM", viewIndex: 0, icon: ChatCircleDots },
   { id: 1, label: "Draft & Approve", viewIndex: 1, icon: ShieldCheck },
   { id: 2, label: "Capture CRM Leads", viewIndex: 2, icon: EnvelopeSimple },
-  { id: 3, label: "Agent CLI & MCP", viewIndex: 2, icon: Robot },
+  { id: 3, label: "Agent CLI & MCP", viewIndex: 3, icon: Robot },
 ];
 
 function PhoneScreenSplit() {
@@ -47,7 +47,7 @@ function PhoneScreenSplit() {
           IH
         </div>
         <h4 className="font-editorial-serif mt-2 text-[1.55rem] leading-[1.06] text-[#0B0D12]">
-          Give every Reel a playbook
+          Give every Reel an automation
         </h4>
         <p className="mt-1 text-[0.68rem] text-[#64748B]">
           Your categorized comment split
@@ -103,7 +103,7 @@ function PhoneScreenSystem() {
           IH
         </div>
         <h4 className="font-editorial-serif mt-2 text-[1.55rem] leading-[1.06] text-[#0B0D12]">
-          Give every Reel a playbook
+          Give every Reel an automation
         </h4>
         <p className="mt-1 text-[0.68rem] text-[#64748B]">
           Your automated DM system
@@ -178,7 +178,7 @@ function PhoneScreenPipeline() {
           IH
         </div>
         <h4 className="font-editorial-serif mt-2 text-[1.55rem] leading-[1.06] text-[#0B0D12]">
-          Give every Reel a playbook
+          Give every Reel an automation
         </h4>
         <p className="mt-1 text-[0.68rem] text-[#64748B]">
           Lead pipeline &amp; AI draft queue
@@ -256,8 +256,53 @@ function PhoneScreenPipeline() {
         </div>
       </div>
 
-      <p className="mt-3 font-mono text-[0.6rem] text-[#64748B]">
-        npx inboxhog leads:export
+      <p className="mt-3 font-mono text-[0.65rem] text-[#64748B]">
+        CSV &amp; JSON export included
+      </p>
+    </div>
+  );
+}
+
+function PhoneScreenAgent() {
+  return (
+    <div className="flex h-full flex-col justify-between px-4 pb-5 pt-3 text-left">
+      <div>
+        <div className="mx-auto flex h-6 w-6 items-center justify-center rounded-lg bg-[#EFF6FF] text-[0.65rem] font-bold text-[#1D4ED8]">
+          IH
+        </div>
+        <h4 className="font-editorial-serif mt-2 text-center text-[1.45rem] leading-[1.08] text-[#0B0D12]">
+          Run it from any agent
+        </h4>
+        <p className="mt-1 text-center text-[0.7rem] text-[#64748B]">
+          Remote OAuth 2.1 MCP &amp; CLI
+        </p>
+
+        <div className="mt-4 rounded-2xl bg-[#0B132B] p-3 font-mono text-[0.65rem] leading-relaxed text-[#E2E8F0]">
+          <p className="text-[#93C5FD]">$ claude mcp add inboxhog</p>
+          <p className="mt-1 text-[#CBD5E1]">https://inboxhog.com/api/mcp</p>
+        </div>
+
+        <div className="mt-3 space-y-1.5 text-[0.68rem]">
+          {[
+            "schedule_instagram_reel",
+            "create_or_update_playbook",
+            "get_daily_lead_report",
+          ].map((tool) => (
+            <div
+              key={tool}
+              className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-white px-3 py-2"
+            >
+              <span className="truncate font-mono font-medium text-[#0B0D12]">
+                {tool}
+              </span>
+              <span className="shrink-0 font-medium text-[#047857]">Ready</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <p className="mt-3 text-center text-[0.68rem] font-medium text-[#1D4ED8]">
+        8 MCP tools · Zero keys in chat
       </p>
     </div>
   );
@@ -275,7 +320,7 @@ export function PhoneJourneySection() {
   const prefersReducedMotion = useReducedMotion();
   const [isDesktop, setIsDesktop] = useState(false);
   const [selectedOption, setSelectedOption] = useState(0);
-  const [activeView, setActiveView] = useState<0 | 1 | 2>(0);
+  const [activeView, setActiveView] = useState<0 | 1 | 2 | 3>(0);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -311,7 +356,8 @@ export function PhoneJourneySection() {
 
   useMotionValueEvent(splitSmooth, "change", (latest) => {
     if (!isDesktop) return;
-    const next: 0 | 1 | 2 = latest < 0.34 ? 0 : latest < 0.68 ? 1 : 2;
+    const next: 0 | 1 | 2 | 3 =
+      latest < 0.25 ? 0 : latest < 0.5 ? 1 : latest < 0.75 ? 2 : 3;
     if (next !== activeView) {
       setActiveView(next);
       setSelectedOption(next);
@@ -463,6 +509,7 @@ export function PhoneJourneySection() {
                     {activeView === 0 && <PhoneScreenSplit />}
                     {activeView === 1 && <PhoneScreenSystem />}
                     {activeView === 2 && <PhoneScreenPipeline />}
+                    {activeView === 3 && <PhoneScreenAgent />}
                   </motion.div>
                 </AnimatePresence>
               </div>

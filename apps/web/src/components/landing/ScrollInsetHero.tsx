@@ -26,7 +26,6 @@ import {
   Play,
   Robot,
   ShieldCheck,
-  TerminalWindow,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { InboxHogLogo } from "./InboxHogLogo";
@@ -69,11 +68,22 @@ const TUTORIAL_TABS: TutorialTab[] = [
   },
   {
     id: "agents",
-    label: "Agents & MCP",
+    label: "AI Agents",
     url: "inboxhog.com/dashboard/agents",
     icon: Robot,
   },
 ];
+
+const HERO_MCP_TOOLS = [
+  "list_playbooks",
+  "create_or_update_playbook",
+  "presign_media_upload",
+  "schedule_instagram_reel",
+  "list_inbox_conversations",
+  "approve_or_send_dm",
+  "list_leads",
+  "get_daily_lead_report",
+] as const;
 
 interface KeywordPreset {
   keyword: string;
@@ -153,43 +163,6 @@ const SAMPLE_LEADS: SampleLead[] = [
   },
 ];
 
-type AgentMode = "mcp" | "cli" | "n8n";
-
-const AGENT_SNIPPETS: Record<
-  AgentMode,
-  { label: string; caption: string; command: string }
-> = {
-  mcp: {
-    label: "Remote MCP",
-    caption: "Streamable HTTP · Zero-key OAuth 2.1",
-    command: `claude mcp add inboxhog --transport http \\
-  https://inboxhog.com/api/mcp`,
-  },
-  cli: {
-    label: "CLI (npx)",
-    caption: "Operate Automations, Reels & CRM from terminal",
-    command: `npx inboxhog login
-npx inboxhog leads export --intent hot --format csv`,
-  },
-  n8n: {
-    label: "n8n / Zapier",
-    caption: "Revocable ih_live_ API key · SHA-256 hashed at rest",
-    command: `curl "https://inboxhog.com/api/v1/stats/daily" \\
-  -H "X-API-Key: ih_live_your_workspace_key"`,
-  },
-};
-
-const MCP_TOOLS = [
-  "list_playbooks",
-  "create_or_update_playbook",
-  "presign_media_upload",
-  "schedule_instagram_reel",
-  "list_inbox_conversations",
-  "approve_or_send_dm",
-  "list_leads",
-  "get_daily_lead_report",
-];
-
 function LaurelLeft() {
   return (
     <svg
@@ -254,9 +227,18 @@ export function ScrollInsetHero() {
   const [leadFilter, setLeadFilter] = useState<LeadFilter>("all");
   const [csvExported, setCsvExported] = useState(false);
 
-  // Tab 5: Agents & MCP state
-  const [agentMode, setAgentMode] = useState<AgentMode>("mcp");
-  const [copiedKey, setCopiedKey] = useState(false);
+  // Tab 5: AI Agents state
+  const [copiedCmd, setCopiedCmd] = useState<"mcp" | "cli" | null>(null);
+
+  const handleCopyCommand = async (kind: "mcp" | "cli", value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
+    setCopiedCmd(kind);
+    window.setTimeout(() => setCopiedCmd(null), 1800);
+  };
 
   // Smooth Fruitful-style ambient card parallax
   const { scrollYProgress: heroScrollProgress } = useScroll({
@@ -300,17 +282,6 @@ export function ScrollInsetHero() {
   const handleExportCsv = () => {
     setCsvExported(true);
     window.setTimeout(() => setCsvExported(false), 2500);
-  };
-
-  const handleCopyAgentSnippet = async () => {
-    try {
-      await navigator.clipboard.writeText(AGENT_SNIPPETS[agentMode].command);
-      setCopiedKey(true);
-      window.setTimeout(() => setCopiedKey(false), 2000);
-    } catch {
-      setCopiedKey(true);
-      window.setTimeout(() => setCopiedKey(false), 2000);
-    }
   };
 
   return (
@@ -388,20 +359,20 @@ export function ScrollInsetHero() {
             className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#DBEAFE] bg-white/88 px-3 py-1.5 text-[11.5px] font-medium text-[#1E40AF] shadow-[0_2px_10px_rgba(29,78,216,0.06)] backdrop-blur-sm transition-colors hover:bg-white sm:px-3.5 sm:text-xs"
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
-            <span className="truncate">Instagram Platform API · Unlimited contacts</span>
+            <span className="truncate">Open-Source · Instagram Platform API · Unlimited Contacts</span>
             <ArrowRight className="h-3 w-3 shrink-0" weight="bold" />
           </a>
 
-          <h1 className="font-display mx-auto mt-5 max-w-[920px] text-[2.1rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-6 sm:text-[3.05rem] lg:text-[4.1rem]">
-            Turn every Instagram Reel into{" "}
+          <h1 className="font-display mx-auto mt-5 max-w-[960px] text-[2.1rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-6 sm:text-[3.05rem] lg:text-[4.05rem]">
+            The Agentic Social Media{" "}
             <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
-              DM leads &amp; sales
+              Scheduling &amp; Inbound
             </span>{" "}
-            — automatically.
+            Platform.
           </h1>
 
-          <p className="mx-auto mt-4 max-w-[600px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.125rem]">
-            Schedule Reels, auto-reply to comments, and close DMs with AI — 80% cheaper than ManyChat. Flat pricing from $29/mo with unlimited contacts.
+          <p className="mx-auto mt-4 max-w-[660px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.1rem]">
+            Schedule Reels, automate Comment-to-DM flows, and close inbound leads from our Web Studio, CLI, or AI agents (Claude, ChatGPT, Antigravity). 80% cheaper than ManyChat — flat pricing from $29/mo.
           </p>
 
           <div className="mx-auto mt-6 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
@@ -421,7 +392,7 @@ export function ScrollInsetHero() {
           </div>
 
           <p className="mt-3 text-xs font-medium text-[#64748B]">
-            7-day free trial · 90-second setup · Cancel anytime
+            7-day free trial · Web Studio, CLI &amp; Remote MCP · Cancel anytime
           </p>
         </div>
 
@@ -1095,76 +1066,94 @@ export function ScrollInsetHero() {
                           className="space-y-4"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
-                            <p className="text-xs font-semibold text-[#0B0D12]">
-                              Agent Connect &rsaquo; Zero-Key OAuth 2.1
-                            </p>
-                            <div className="flex items-center gap-2">
-                              <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[10px] font-semibold text-[#1D4ED8]">
-                                8 MCP tools
-                              </span>
-                              <button
-                                type="button"
-                                onClick={handleCopyAgentSnippet}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 text-[11px] font-semibold text-[#0B0D12] hover:bg-[#F8FAFC]"
-                              >
-                                {copiedKey ? (
-                                  <>
-                                    <Check className="h-3 w-3 text-[#047857]" weight="bold" />
-                                    <span className="text-[#047857]">Copied</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="h-3 w-3" />
-                                    Copy
-                                  </>
-                                )}
-                              </button>
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
+                                <Robot className="h-4 w-4" weight="fill" />
+                              </div>
+                              <div>
+                                <p className="text-[13px] font-semibold text-[#0B0D12]">
+                                  Agents &amp; MCP &rsaquo; <span className="font-mono text-[#1D4ED8]">/api/mcp</span>
+                                </p>
+                              </div>
                             </div>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#047857]">
+                              <ShieldCheck className="h-3.5 w-3.5" weight="fill" />
+                              OAuth 2.1 · Zero API keys in chat
+                            </span>
                           </div>
 
-                          <div className="inline-flex flex-wrap gap-1 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-1">
-                            {(Object.keys(AGENT_SNIPPETS) as AgentMode[]).map((mode) => {
-                              const active = agentMode === mode;
-                              return (
+                          <div className="space-y-3">
+                            <div className="rounded-xl border border-[#E4E7EC] bg-[#0B132B] p-4 text-white">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-[#93C5FD]">
+                                  Remote MCP (Claude · ChatGPT · Antigravity)
+                                </p>
                                 <button
-                                  key={mode}
                                   type="button"
-                                  onClick={() => {
-                                    setAgentMode(mode);
-                                    setCopiedKey(false);
-                                  }}
-                                  className={cn(
-                                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                                    active
-                                      ? "bg-white text-[#1D4ED8] shadow-xs"
-                                      : "text-[#525866] hover:text-[#0B0D12]"
-                                  )}
+                                  onClick={() =>
+                                    void handleCopyCommand(
+                                      "mcp",
+                                      "claude mcp add inboxhog --transport http https://inboxhog.com/api/mcp"
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-white/20"
                                 >
-                                  {AGENT_SNIPPETS[mode].label}
+                                  {copiedCmd === "mcp" ? (
+                                    <>
+                                      <Check className="h-3.5 w-3.5 text-[#34D399]" weight="bold" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3.5 w-3.5" />
+                                      Copy
+                                    </>
+                                  )}
                                 </button>
-                              );
-                            })}
-                          </div>
-
-                          <div className="rounded-2xl bg-[#0F1117] p-4 text-white">
-                            <div className="flex items-center justify-between gap-2 pb-2.5 font-mono text-[10px] text-[#60A5FA]">
-                              <span>{AGENT_SNIPPETS[agentMode].caption}</span>
-                              <span>Live</span>
+                              </div>
+                              <pre className="mt-2.5 overflow-x-auto font-mono text-[12.5px] leading-relaxed text-[#E2E8F0]">
+                                <code>claude mcp add inboxhog --transport http https://inboxhog.com/api/mcp</code>
+                              </pre>
                             </div>
-                            <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[#E2E8F0] sm:text-xs">
-                              <code>{AGENT_SNIPPETS[agentMode].command}</code>
-                            </pre>
+
+                            <div className="rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-[#334155]">
+                                  CLI (Zero-dependency npm package)
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyCommand("cli", "npx inboxhog login")}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 py-1 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F1F5F9]"
+                                >
+                                  {copiedCmd === "cli" ? (
+                                    <>
+                                      <Check className="h-3.5 w-3.5 text-[#047857]" weight="bold" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3.5 w-3.5" />
+                                      Copy
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              <pre className="mt-2 overflow-x-auto font-mono text-[13px] font-medium text-[#0B0D12]">
+                                <code>npx inboxhog login</code>
+                              </pre>
+                            </div>
                           </div>
 
                           <div>
-                            <p className="text-[11px] font-semibold text-[#475569]">
-                              Available Remote MCP Tools
+                            <p className="text-xs font-semibold text-[#475569]">
+                              8 Live Remote MCP Tools
                             </p>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {MCP_TOOLS.map((tool) => (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {HERO_MCP_TOOLS.map((tool) => (
                                 <span
                                   key={tool}
-                                  className="rounded-md border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-medium text-[#334155]"
+                                  className="rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-1 font-mono text-[12px] font-medium text-[#1E40AF]"
                                 >
                                   {tool}
                                 </span>
@@ -1173,6 +1162,7 @@ export function ScrollInsetHero() {
                           </div>
                         </motion.div>
                       )}
+
                     </AnimatePresence>
                   </div>
 
@@ -1200,9 +1190,9 @@ export function ScrollInsetHero() {
       <section className="bg-white px-5 pb-12 pt-8 md:px-10 md:pb-20 md:pt-12">
         <div className="mx-auto grid w-full max-w-5xl gap-6 sm:grid-cols-3 sm:gap-10">
           {[
-            { top: "Built on", mid: "Instagram API", sub: "24h Window Safe" },
+            { top: "Agentic Control", mid: "Web · CLI · MCP", sub: "8 Remote MCP Tools" },
+            { top: "Scheduling + Inbound", mid: "Reels → DMs → Leads", sub: "Instagram Platform API" },
             { top: "Flat Pricing", mid: "Unlimited Contacts", sub: "Zero Viral Overage" },
-            { top: "Agent-First", mid: "CLI + Remote MCP", sub: "Open Source AGPL" },
           ].map((badge) => (
             <div key={badge.mid} className="flex items-center justify-center gap-3">
               <LaurelLeft />

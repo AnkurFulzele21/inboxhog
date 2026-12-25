@@ -18,7 +18,7 @@ export function EditorialFooter() {
         heading={"Turn your *next Reel*\ninto InboxHog leads."}
         subheading="Self-host free under GNU AGPL-3.0, or launch on Cloud with a 7-day trial."
         cta={{ label: "Start your 7-day trial", href: "/login?mode=signup" }}
-        tagline="Open-source, agent-first Instagram Reel publisher and AI DM closer."
+        tagline="The agentic social media scheduling & inbound platform for Instagram Reels, DMs, and AI leads."
         newsletter={false}
         columns={[
           {

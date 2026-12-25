@@ -4,10 +4,10 @@ import { buildHomeGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    absolute: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
   },
   description:
-    "Open-source ManyChat alternative for Instagram DM automation, direct Reel scheduling, and AI closer agents. Unlimited contacts from $29/mo or self-host free under GNU AGPL-3.0.",
+    "The agentic social media scheduling & inbound platform with Instagram DM automation. Schedule Reels, run Comment-to-DM flows, and close leads from Web Studio, CLI, or AI agents (Claude, ChatGPT, Antigravity) — 80% cheaper than ManyChat, from $29/mo.",
   alternates: {
     canonical: "/",
   },
@@ -16,23 +16,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/",
     siteName: "InboxHog",
-    title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    title: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
     description:
-      "Schedule Reels, auto-reply to comments, and close Instagram DMs with AI via Web UI, CLI, or ChatGPT/Claude Remote MCP. Flat pricing, unlimited contacts.",
+      "The agentic social media scheduling & inbound platform for Instagram DM automation, Reel publishing, and AI lead closing. Web Studio, CLI & 8 Remote MCP tools with flat pricing.",
     images: [
       {
         url: "/brand/inboxhog-og.png",
         width: 1200,
         height: 630,
-        alt: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+        alt: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    title: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
     description:
-      "Open-source ManyChat alternative with 3-field Comment-to-DM Automations, direct Reel scheduling, CLI, and 8 Remote MCP tools.",
+      "The agentic social media scheduling & inbound platform for Instagram DM automation. Schedule Reels, convert comments into DM leads, and operate from Web, CLI, or Remote MCP.",
     images: ["/brand/inboxhog-og.png"],
   },
 };
