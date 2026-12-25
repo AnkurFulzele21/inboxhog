@@ -261,6 +261,15 @@ export function ScrollInsetHero() {
   });
   const backdropY = useTransform(scrollYProgress, [0, 1], [-18, 22]);
 
+  // 3D perspective ContainerScroll tilt on the interactive browser dashboard
+  const { scrollYProgress: dashScrollProgress } = useScroll({
+    target: stageRef,
+    offset: ["start end", "center center"],
+  });
+  const dashRotateX = useTransform(dashScrollProgress, [0, 0.85], [16, 0]);
+  const dashScale = useTransform(dashScrollProgress, [0, 0.85], [0.94, 1]);
+  const dashY = useTransform(dashScrollProgress, [0, 0.85], [28, 0]);
+
   const currentTabIndex = TUTORIAL_TABS.findIndex((t) => t.id === activeTab);
   const currentTab = TUTORIAL_TABS[currentTabIndex];
   const nextTab = TUTORIAL_TABS[(currentTabIndex + 1) % TUTORIAL_TABS.length];
@@ -450,8 +459,23 @@ export function ScrollInsetHero() {
               })}
             </div>
 
-            {/* Elevated Interactive Browser Window */}
-            <div className="relative z-10 mx-auto max-w-[980px] overflow-hidden rounded-[20px] border border-white/85 bg-white shadow-[0_32px_90px_-14px_rgba(11,19,43,0.48)]">
+            {/* Elevated Interactive Browser Window with 3D ContainerScroll */}
+            <div className="relative z-10" style={{ perspective: "1100px" }}>
+              <motion.div
+                style={
+                  prefersReducedMotion
+                    ? undefined
+                    : {
+                        rotateX: dashRotateX,
+                        scale: dashScale,
+                        y: dashY,
+                        transformOrigin: "50% 0%",
+                        boxShadow:
+                          "0 0 #0000004d, 0 9px 20px #0b132b38, 0 37px 37px #0b132b30, 0 84px 50px #0b132b20",
+                      }
+                }
+                className="mx-auto max-w-[980px] overflow-hidden rounded-[20px] border border-white/85 bg-white shadow-[0_32px_90px_-14px_rgba(11,19,43,0.48)]"
+              >
               {/* Browser Top Bar */}
               <div className="flex items-center justify-center gap-3 border-b border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 sm:justify-between sm:px-4 sm:py-2.5">
                 <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
@@ -1172,6 +1196,7 @@ export function ScrollInsetHero() {
                   </div>
                 </div>
               </div>
+              </motion.div>
             </div>
           </div>
         </div>

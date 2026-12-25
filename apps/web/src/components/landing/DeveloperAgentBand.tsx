@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy } from "@phosphor-icons/react";
+import { AgentFlowBeam } from "@/components/landing/AgentFlowBeam";
 import { cn } from "@/lib/utils";
 
 type DevTab = "mcp" | "cli" | "rest" | "docker";
@@ -78,7 +79,11 @@ export function DeveloperAgentBand() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(29,78,216,0.34),transparent_62%)]"
       />
 
-      <div className="relative mx-auto grid max-w-[1160px] gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+      <div className="relative mx-auto max-w-[1160px] space-y-10">
+        {/* Live Agent → InboxHog MCP → Instagram Animated Beam Flow */}
+        <AgentFlowBeam />
+
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
         <div className="lg:col-span-5">
           <p className="font-sans text-sm font-medium text-[#93C5FD]">
             Developers &amp; AI agents
@@ -187,6 +192,7 @@ export function DeveloperAgentBand() {
               ))}
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>

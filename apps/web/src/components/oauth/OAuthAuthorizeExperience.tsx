@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -22,6 +22,7 @@ import {
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { MetaPermissionsDisclosure } from "@/components/dashboard/MetaPermissionsDisclosure";
+import { AnimatedBeam } from "@/components/ui/animated-beam";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +128,23 @@ export function OAuthAuthorizeExperience({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const bridgeRef = useRef<HTMLDivElement>(null);
+  const clientNodeRef = useRef<HTMLDivElement>(null);
+  const hubNodeRef = useRef<HTMLDivElement>(null);
+  const targetNodeRef = useRef<HTMLDivElement>(null);
+
+  const staggerItem = (index: number) =>
+    prefersReducedMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 12, filter: "blur(5px)" },
+          animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+          transition: {
+            duration: 0.38,
+            delay: 0.05 + index * 0.06,
+            ease: [0.22, 1, 0.36, 1] as const,
+          },
+        };
 
   const needsInstagramStep =
     target === "cloud" &&
@@ -261,9 +279,17 @@ export function OAuthAuthorizeExperience({
         </header>
 
         <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-10">
+          <AnimatePresence mode="wait" initial={false}>
           {needsInstagramStep ? (
-            <div className="space-y-7">
-              <div>
+            <motion.div
+              key="oauth-step-instagram"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-7"
+            >
+              <motion.div {...staggerItem(0)}>
                 <h1 className="font-editorial-serif text-[clamp(2.8rem,4.4vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.025em] text-[#0B0D12]">
                   Connect your{" "}
                   <span className="italic text-[#1D4ED8]">Instagram</span>
@@ -276,18 +302,20 @@ export function OAuthAuthorizeExperience({
                   </strong>
                   .
                 </p>
-              </div>
+              </motion.div>
 
               {metaError ? (
                 <StatusNotice tone="error" message={metaError} />
               ) : null}
 
-              <MetaPermissionsDisclosure compact />
+              <motion.div {...staggerItem(1)}>
+                <MetaPermissionsDisclosure compact />
+              </motion.div>
 
-              <div className="flex flex-col gap-3.5">
+              <motion.div {...staggerItem(2)} className="flex flex-col gap-3.5">
                 <a
                   href={connectMetaHref}
-                  className="inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99]"
+                  className="inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-all hover:bg-[#1E40AF] active:scale-[0.985]"
                 >
                   <InstagramLogo className="h-5 w-5" weight="fill" />
                   <span>Continue with Instagram</span>
@@ -301,9 +329,12 @@ export function OAuthAuthorizeExperience({
                 >
                   Skip for now — pair without Instagram
                 </button>
-              </div>
+              </motion.div>
 
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 text-[13px] text-[#667085]">
+              <motion.div
+                {...staggerItem(3)}
+                className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 text-[13px] text-[#667085]"
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -324,11 +355,19 @@ export function OAuthAuthorizeExperience({
                 >
                   Cancel
                 </button>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
           ) : (
-            <form onSubmit={handleApprove} className="space-y-6">
-              <div>
+            <motion.form
+              key="oauth-step-approve"
+              onSubmit={handleApprove}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-6"
+            >
+              <motion.div {...staggerItem(0)}>
                 <h1 className="font-editorial-serif text-[clamp(2.85rem,4.5vw,3.85rem)] font-normal leading-[1.04] tracking-[-0.025em] text-[#0B0D12]">
                   You&apos;re{" "}
                   <span className="italic text-[#1D4ED8]">in</span>
@@ -343,7 +382,7 @@ export function OAuthAuthorizeExperience({
                   </strong>
                   . You can revoke access anytime.
                 </p>
-              </div>
+              </motion.div>
 
               {metaConnected ? (
                 <StatusNotice
@@ -642,8 +681,9 @@ export function OAuthAuthorizeExperience({
                   ) : null}
                 </AnimatePresence>
               </div>
-            </form>
+            </motion.form>
           )}
+          </AnimatePresence>
         </main>
 
         <footer className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#667085]">
@@ -666,6 +706,10 @@ export function OAuthAuthorizeExperience({
           alt=""
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] w-full object-cover opacity-[0.14] [mask-image:linear-gradient(to_top,rgba(0,0,0,0.85),transparent)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-35 [background-image:radial-gradient(rgba(29,78,216,0.22)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_72%)]"
         />
 
         <div className="relative max-w-md">
@@ -696,11 +740,14 @@ export function OAuthAuthorizeExperience({
         {/* Elevated Visual Pairing Card */}
         <div className="relative my-auto py-8">
           <div className="mx-auto max-w-[490px] rounded-[28px] border border-[#D8E2F0] bg-white/95 p-7 shadow-[0_24px_64px_rgba(29,78,216,0.10)] backdrop-blur-sm">
-            {/* 3-node connection bridge */}
-            <div className="flex items-center justify-between gap-2 pb-6">
+            {/* 3-node live AnimatedBeam connection bridge */}
+            <div ref={bridgeRef} className="relative flex items-center justify-between gap-2 pb-6">
               {/* Client node */}
-              <div className="flex w-[124px] flex-col items-center gap-2 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E4E7EC] bg-[#F5F6F8] text-[#0B0D12]">
+              <div className="relative z-10 flex w-[124px] flex-col items-center gap-2 text-center">
+                <div
+                  ref={clientNodeRef}
+                  className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E4E7EC] bg-[#F5F6F8] text-[#0B0D12] shadow-[0_4px_12px_-4px_rgba(11,13,18,0.12)]"
+                >
                   <ClientIcon className="h-5 w-5" weight="duotone" />
                 </div>
                 <span className="w-full truncate text-[12.5px] font-semibold text-[#0B0D12]">
@@ -708,14 +755,15 @@ export function OAuthAuthorizeExperience({
                 </span>
               </div>
 
-              {/* Hairline connector */}
-              <div className="mb-6 flex flex-1 items-center">
-                <span className="h-px flex-1 border-t border-dashed border-[#93C5FD]" />
-              </div>
+              {/* Spacing for AnimatedBeam 1 */}
+              <div className="mb-6 flex-1" aria-hidden="true" />
 
               {/* Signature Cobalt InboxHog badge */}
-              <div className="flex flex-col items-center gap-2 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1D4ED8] shadow-[0_10px_24px_rgba(29,78,216,0.28)]">
+              <div className="relative z-10 flex flex-col items-center gap-2 text-center">
+                <div
+                  ref={hubNodeRef}
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1D4ED8] shadow-[0_10px_24px_rgba(29,78,216,0.32)]"
+                >
                   <CobaltHogMark size={32} />
                 </div>
                 <span className="text-[12.5px] font-semibold text-[#1D4ED8]">
@@ -723,23 +771,17 @@ export function OAuthAuthorizeExperience({
                 </span>
               </div>
 
-              {/* Hairline connector */}
-              <div className="mb-6 flex flex-1 items-center">
-                <span
-                  className={cn(
-                    "h-px flex-1 border-t border-dashed",
-                    target === "self_hosted" || primaryHandle
-                      ? "border-[#93C5FD]"
-                      : "border-[#D0D5DD]"
-                  )}
-                />
-              </div>
+              {/* Spacing for AnimatedBeam 2 */}
+              <div className="mb-6 flex-1" aria-hidden="true" />
 
               {/* Target node (Instagram or Self-hosted) */}
-              <div className="flex w-[124px] flex-col items-center gap-2 text-center">
+              <div className="relative z-10 flex w-[124px] flex-col items-center gap-2 text-center">
                 {target === "self_hosted" ? (
                   <>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]">
+                    <div
+                      ref={targetNodeRef}
+                      className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_4px_12px_-4px_rgba(29,78,216,0.2)]"
+                    >
                       <Desktop className="h-5 w-5" weight="fill" />
                     </div>
                     <span className="inline-flex w-full items-center justify-center gap-1 truncate text-[12.5px] font-semibold text-[#0B0D12]">
@@ -755,8 +797,9 @@ export function OAuthAuthorizeExperience({
                 ) : (
                   <>
                     <div
+                      ref={targetNodeRef}
                       className={cn(
-                        "flex h-12 w-12 items-center justify-center rounded-2xl border",
+                        "flex h-12 w-12 items-center justify-center rounded-2xl border shadow-[0_4px_12px_-4px_rgba(29,78,216,0.14)]",
                         primaryHandle
                           ? "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]"
                           : "border-dashed border-[#D0D5DD] bg-[#F8F9FB] text-[#667085]"
@@ -783,6 +826,30 @@ export function OAuthAuthorizeExperience({
                   </>
                 )}
               </div>
+
+              <AnimatedBeam
+                containerRef={bridgeRef}
+                fromRef={clientNodeRef}
+                toRef={hubNodeRef}
+                duration={2.6}
+                repeatDelay={0.6}
+                pathColor="#93C5FD"
+                pathOpacity={0.35}
+                gradientStartColor="#60A5FA"
+                gradientStopColor="#1D4ED8"
+              />
+              <AnimatedBeam
+                containerRef={bridgeRef}
+                fromRef={hubNodeRef}
+                toRef={targetNodeRef}
+                duration={2.6}
+                delay={0.9}
+                repeatDelay={0.6}
+                pathColor="#93C5FD"
+                pathOpacity={0.35}
+                gradientStartColor="#1D4ED8"
+                gradientStopColor="#60A5FA"
+              />
             </div>
 
             {/* Clean capability / step rows */}

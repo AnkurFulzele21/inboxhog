@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarBlank, Check, Plus } from "@phosphor-icons/react";
+import { ArrowRight, CalendarBlank, Check, Plus, X } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { Confetti, type ConfettiRef } from "@/components/ui/confetti";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
 import { notifyDashboard } from "./DashboardNotifications";
@@ -104,6 +106,8 @@ export function DashboardOverviewClient({
   loadError?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
+  const [showWelcomeCelebration, setShowWelcomeCelebration] = useState(false);
+  const confettiRef = useRef<ConfettiRef>(null);
   const [playbooks, setPlaybooks] = useState<OverviewPlaybook[]>(initialPlaybooks);
   const [activeCount, setActiveCount] = useState(activePlaybookCount);
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
@@ -112,6 +116,61 @@ export function DashboardOverviewClient({
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromQuery = params.get("welcome") === "1";
+      const fromStorage = window.localStorage.getItem("inboxhog_pending_welcome") === "1";
+      const alreadyWelcomed = window.localStorage.getItem("inboxhog_welcomed_v1") === "1";
+
+      if (fromQuery || (fromStorage && !alreadyWelcomed)) {
+        window.localStorage.setItem("inboxhog_welcomed_v1", "1");
+        window.localStorage.removeItem("inboxhog_pending_welcome");
+        setShowWelcomeCelebration(true);
+
+        if (fromQuery) {
+          params.delete("welcome");
+          const cleanQs = params.toString();
+          const cleanUrl = `${window.location.pathname}${cleanQs ? `?${cleanQs}` : ""}${window.location.hash}`;
+          window.history.replaceState(null, "", cleanUrl);
+        }
+
+        const t1 = window.setTimeout(() => {
+          confettiRef.current?.fire({
+            particleCount: 65,
+            angle: 60,
+            spread: 60,
+            startVelocity: 15,
+            origin: { x: 0.08, y: 0.65 },
+          });
+        }, 180);
+        const t2 = window.setTimeout(() => {
+          confettiRef.current?.fire({
+            particleCount: 65,
+            angle: 120,
+            spread: 60,
+            startVelocity: 15,
+            origin: { x: 0.92, y: 0.65 },
+          });
+        }, 360);
+        const t3 = window.setTimeout(() => {
+          confettiRef.current?.fire({
+            particleCount: 50,
+            angle: 90,
+            spread: 85,
+            startVelocity: 14,
+            origin: { x: 0.5, y: 0.35 },
+          });
+        }, 620);
+
+        return () => {
+          window.clearTimeout(t1);
+          window.clearTimeout(t2);
+          window.clearTimeout(t3);
+        };
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
   }, []);
 
   useEffect(() => {
@@ -233,6 +292,50 @@ export function DashboardOverviewClient({
 
   return (
     <div className="space-y-5">
+      <Confetti ref={confettiRef} />
+
+      <AnimatePresence>
+        {showWelcomeCelebration && (
+          <motion.div
+            role="status"
+            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] via-white to-[#EFF6FF] px-5 py-4 shadow-[0_10px_28px_-14px_rgba(29,78,216,0.28)]"
+          >
+            <div>
+              <p className="font-display text-sm font-semibold text-[#0B0D12]">
+                Welcome to your studio,{" "}
+                <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+                  {greetingName}!
+                </span>
+              </p>
+              <p className="mt-0.5 text-xs text-[#525866]">
+                You&apos;re all set. Schedule your first Reel or launch a Comment-to-DM automation to catch leads automatically.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard/schedule"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+              >
+                Schedule a Reel
+                <ArrowRight className="h-3.5 w-3.5" weight="bold" />
+              </Link>
+              <button
+                type="button"
+                aria-label="Dismiss welcome banner"
+                onClick={() => setShowWelcomeCelebration(false)}
+                className="rounded-full p-1.5 text-[#667085] transition-colors hover:bg-[#DBEAFE]/60 hover:text-[#0B0D12]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Editorial Cobalt Meadow Welcome Hero */}
       <header className="relative overflow-hidden rounded-[24px] border border-[#DBEAFE] bg-white px-6 py-7 shadow-[0_14px_40px_-20px_rgba(29,78,216,0.18)] sm:px-8 sm:py-8">
         <img

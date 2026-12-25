@@ -99,6 +99,8 @@ export function VisualCalendarView({
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   });
   const [tzLabel, setTzLabel] = useState("Local time");
+  const [selectedDayKey, setSelectedDayKey] = useState<string>("");
+  const [slideDir, setSlideDir] = useState<-1 | 1>(1);
   const [activePostId, setActivePostId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"now" | "delete" | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -107,7 +109,9 @@ export function VisualCalendarView({
     setMounted(true);
     setTzLabel(getLocalTzLabel());
     const now = new Date();
-    setCursor(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    setCursor(today);
+    setSelectedDayKey(dayKeyLocal(today));
   }, []);
 
   const activePost = useMemo(
@@ -210,6 +214,7 @@ export function VisualCalendarView({
   }, [cursor, viewMode]);
 
   const shiftPeriod = (dir: -1 | 1) => {
+    setSlideDir(dir);
     const next = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
     if (viewMode === "week") next.setDate(next.getDate() + dir * 7);
     else next.setMonth(next.getMonth() + dir);
@@ -218,7 +223,10 @@ export function VisualCalendarView({
 
   const resetToday = () => {
     const now = new Date();
-    setCursor(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    setSlideDir(today >= cursor ? 1 : -1);
+    setCursor(today);
+    setSelectedDayKey(dayKeyLocal(today));
   };
 
   const copyMediaId = async (mediaId: string) => {
@@ -237,6 +245,26 @@ export function VisualCalendarView({
       : viewMode === "month"
         ? monthYearFmt.format(cursor)
         : `${shortDateFmt.format(cells[0].date)} – ${shortDateFmt.format(cells[6].date)}`;
+
+  const periodKey = `${viewMode}-${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`;
+  const dateRangeLabel = useMemo(() => {
+    if (viewMode === "agenda") return `${posts.length} total scheduled`;
+    if (viewMode === "week") {
+      return `${shortDateFmt.format(cells[0].date)} – ${shortDateFmt.format(cells[6].date)}`;
+    }
+    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+    return `${shortDateFmt.format(first)} – ${shortDateFmt.format(last)}, ${cursor.getFullYear()}`;
+  }, [viewMode, cells, cursor, posts.length, shortDateFmt]);
+
+  const badgeMonth = useMemo(() => {
+    if (!mounted) return "—";
+    return new Intl.DateTimeFormat("en-US", { month: "short" })
+      .format(new Date())
+      .toUpperCase();
+  }, [mounted]);
+  const badgeDay = mounted ? new Date().getDate() : "·";
+  const selectedDayPosts = selectedDayKey ? postsByDay.get(selectedDayKey) ?? [] : [];
 
   const canEdit =
     activePost &&
@@ -272,29 +300,59 @@ export function VisualCalendarView({
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-[22px] border border-[#EAECEF] bg-white">
-        {/* Minimal Linear-Style Calendar Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECEF] px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <h2
-              suppressHydrationWarning
-              className="font-display text-lg font-semibold tracking-[-0.025em] text-[#0B0D12]"
+        {/* Fullscreen Editorial Calendar Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECEF] bg-white px-5 py-4">
+          <div className="flex items-center gap-3.5">
+            {/* Stacked Month/Day Date Badge */}
+            <button
+              type="button"
+              onClick={resetToday}
+              title="Jump to today"
+              className="flex h-12 w-12 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-[#DBEAFE] bg-white shadow-[0_2px_8px_rgba(29,78,216,0.08)] transition-transform hover:scale-[1.03]"
             >
-              {headerTitle}
-            </h2>
+              <span
+                suppressHydrationWarning
+                className="flex h-4 w-full items-center justify-center bg-[#1D4ED8] text-[9px] font-semibold tracking-[0.06em] text-white"
+              >
+                {badgeMonth}
+              </span>
+              <span
+                suppressHydrationWarning
+                className="font-display flex flex-1 items-center justify-center text-lg font-semibold leading-none text-[#0B0D12] tabular-nums"
+              >
+                {badgeDay}
+              </span>
+            </button>
+
+            <div>
+              <h2
+                suppressHydrationWarning
+                className="font-display text-lg font-semibold leading-tight tracking-[-0.025em] text-[#0B0D12]"
+              >
+                {headerTitle}
+              </h2>
+              <p suppressHydrationWarning className="mt-0.5 text-xs text-[#667085] tabular-nums">
+                {dateRangeLabel}
+                <span className="hidden sm:inline"> · {tzLabel}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             {viewMode !== "agenda" && (
-              <div className="flex items-center gap-0.5">
+              <div className="inline-flex items-center overflow-hidden rounded-full border border-[#EAECEF] bg-white shadow-[0_1px_2px_rgba(11,13,18,0.04)]">
                 <button
                   type="button"
                   aria-label="Previous period"
                   onClick={() => shiftPeriod(-1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                  className="flex h-8 w-8 items-center justify-center text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
                 >
                   <CaretLeft className="h-3.5 w-3.5" weight="bold" />
                 </button>
                 <button
                   type="button"
                   onClick={resetToday}
-                  className="rounded-full px-2.5 py-1 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                  className="h-8 border-x border-[#EAECEF] px-3 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
                 >
                   Today
                 </button>
@@ -302,21 +360,12 @@ export function VisualCalendarView({
                   type="button"
                   aria-label="Next period"
                   onClick={() => shiftPeriod(1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                  className="flex h-8 w-8 items-center justify-center text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
                 >
                   <CaretRight className="h-3.5 w-3.5" weight="bold" />
                 </button>
               </div>
             )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              suppressHydrationWarning
-              className="hidden text-xs text-[#667085] md:inline"
-            >
-              {tzLabel}
-            </span>
 
             {onOpenActivity && (
               <button
@@ -353,6 +402,17 @@ export function VisualCalendarView({
                 </button>
               ))}
             </div>
+
+            {todayKey && (
+              <button
+                type="button"
+                onClick={() => onSelectDate(selectedDayKey && selectedDayKey >= todayKey ? selectedDayKey : todayKey)}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(29,78,216,0.2)] transition-colors hover:bg-[#1E40AF]"
+              >
+                <Plus className="h-3.5 w-3.5" weight="bold" />
+                Schedule
+              </button>
+            )}
           </div>
         </div>
 
@@ -422,97 +482,156 @@ export function VisualCalendarView({
               ))}
             </div>
 
-            {/* Grid Cells */}
-            <div className="grid grid-cols-7 divide-x divide-y divide-[#F2F4F7]">
-              {cells.map(({ date, inCurrentMonth }) => {
-                const key = dayKeyLocal(date);
-                const dayPosts = postsByDay.get(key) ?? [];
-                const isToday = Boolean(todayKey) && key === todayKey;
-                const isPastDay = Boolean(todayKey) && key < todayKey;
+            {/* Animated Fullscreen Grid Cells */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={periodKey}
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, x: slideDir * 18 }
+                }
+                animate={{ opacity: 1, x: 0 }}
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, x: slideDir * -18 }
+                }
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.1 }
+                    : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                }
+                className="grid grid-cols-7 divide-x divide-y divide-[#F2F4F7]"
+              >
+                {cells.map(({ date, inCurrentMonth }) => {
+                  const key = dayKeyLocal(date);
+                  const dayPosts = postsByDay.get(key) ?? [];
+                  const isToday = Boolean(todayKey) && key === todayKey;
+                  const isSelectedDay = Boolean(selectedDayKey) && key === selectedDayKey;
+                  const isPastDay = Boolean(todayKey) && key < todayKey;
 
-                return (
-                  <div
-                    key={key}
-                    className={cn(
-                      "group relative flex flex-col p-2 transition-colors",
-                      viewMode === "week"
-                        ? "min-h-[210px]"
-                        : "min-h-[104px] sm:min-h-[118px]",
-                      !inCurrentMonth && "bg-[#FAFAFB] text-[#98A2B3]"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span
-                        suppressHydrationWarning
-                        className={cn(
-                          "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums",
-                          isToday
-                            ? "bg-[#1D4ED8] font-semibold text-white"
-                            : inCurrentMonth
-                              ? "font-medium text-[#0B0D12]"
-                              : "text-[#98A2B3]"
-                        )}
-                      >
-                        {date.getDate()}
-                      </span>
-
-                      {!isPastDay && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectDate(key)}
-                          aria-label={`Schedule Reel on ${key}`}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#667085] opacity-100 transition-all hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => setSelectedDayKey(key)}
+                      className={cn(
+                        "group relative flex cursor-pointer flex-col p-2 transition-colors",
+                        viewMode === "week"
+                          ? "min-h-[220px]"
+                          : "min-h-[96px] sm:min-h-[126px]",
+                        !inCurrentMonth && "bg-[#FAFAFB] text-[#98A2B3]",
+                        isSelectedDay && inCurrentMonth && "bg-[#EFF6FF]/45 ring-1 ring-inset ring-[#93C5FD]"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          suppressHydrationWarning
+                          className={cn(
+                            "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums transition-colors",
+                            isToday
+                              ? "bg-[#1D4ED8] font-semibold text-white shadow-[0_2px_8px_rgba(29,78,216,0.28)]"
+                              : isSelectedDay
+                                ? "bg-[#0B0D12] font-semibold text-white"
+                                : inCurrentMonth
+                                  ? "font-medium text-[#0B0D12]"
+                                  : "text-[#98A2B3]"
+                          )}
                         >
-                          <Plus className="h-3.5 w-3.5" weight="bold" />
-                        </button>
-                      )}
-                    </div>
+                          {date.getDate()}
+                        </span>
 
-                    <div className="mt-1.5 space-y-1">
-                      {dayPosts.slice(0, viewMode === "week" ? 6 : 3).map((post) => {
-                        const st = statusMeta(post.status);
-                        const tLabel = mounted
-                          ? timeFmt.format(new Date(post.scheduled_for))
-                          : "--:--";
-                        const isSelected = activePostId === post.id;
-
-                        return (
+                        {!isPastDay && (
                           <button
-                            key={post.id}
                             type="button"
-                            onClick={() => setActivePostId(post.id)}
-                            className={cn(
-                              "flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-all",
-                              st.chip,
-                              isSelected && "ring-1 ring-[#1D4ED8]"
-                            )}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectDate(key);
+                            }}
+                            aria-label={`Schedule Reel on ${key}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#667085] opacity-100 transition-all hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                           >
-                            <span
-                              className={cn("h-1.5 w-1.5 shrink-0 rounded-full", st.dot)}
-                            />
-                            <span
-                              suppressHydrationWarning
-                              className="shrink-0 text-[11px] font-medium tabular-nums"
-                            >
-                              {tLabel}
-                            </span>
-                            <span className="min-w-0 flex-1 truncate text-[11px] opacity-85">
-                              {post.caption || "Untitled Reel"}
-                            </span>
+                            <Plus className="h-3.5 w-3.5" weight="bold" />
                           </button>
-                        );
-                      })}
+                        )}
+                      </div>
 
-                      {viewMode === "month" && dayPosts.length > 3 && (
-                        <p className="px-1 text-[11px] font-medium text-[#667085] tabular-nums">
-                          +{dayPosts.length - 3} more
-                        </p>
-                      )}
+                      <div className="mt-1.5 space-y-1">
+                        {dayPosts.slice(0, viewMode === "week" ? 6 : 3).map((post) => {
+                          const st = statusMeta(post.status);
+                          const tLabel = mounted
+                            ? timeFmt.format(new Date(post.scheduled_for))
+                            : "--:--";
+                          const isSelected = activePostId === post.id;
+
+                          return (
+                            <button
+                              key={post.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedDayKey(key);
+                                setActivePostId(post.id);
+                              }}
+                              className={cn(
+                                "flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-all hover:-translate-y-px hover:shadow-[0_2px_8px_rgba(11,13,18,0.06)]",
+                                st.chip,
+                                isSelected && "ring-1 ring-[#1D4ED8]"
+                              )}
+                            >
+                              <span
+                                className={cn("h-1.5 w-1.5 shrink-0 rounded-full", st.dot)}
+                              />
+                              <span
+                                suppressHydrationWarning
+                                className="hidden shrink-0 text-[11px] font-medium tabular-nums sm:inline"
+                              >
+                                {tLabel}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-[11px] opacity-85">
+                                {post.caption || "Untitled Reel"}
+                              </span>
+                            </button>
+                          );
+                        })}
+
+                        {viewMode === "month" && dayPosts.length > 3 && (
+                          <p className="px-1 text-[11px] font-medium text-[#667085] tabular-nums">
+                            +{dayPosts.length - 3} more
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Mobile Selected-Day Agenda Strip */}
+            {selectedDayPosts.length > 0 && (
+              <div className="border-t border-[#EAECEF] bg-[#FAFAFB] px-4 py-3 md:hidden">
+                <p className="text-xs font-semibold text-[#0B0D12]">
+                  {selectedDayKey} · {selectedDayPosts.length} Reel{selectedDayPosts.length === 1 ? "" : "s"}
+                </p>
+                <div className="mt-2 space-y-1.5">
+                  {selectedDayPosts.map((post) => (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => setActivePostId(post.id)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EAECEF] bg-white px-3 py-2 text-left text-xs"
+                    >
+                      <span className="truncate font-medium text-[#0B0D12]">
+                        {post.caption || "Untitled Reel"}
+                      </span>
+                      <span suppressHydrationWarning className="shrink-0 text-[#667085] tabular-nums">
+                        {mounted ? timeFmt.format(new Date(post.scheduled_for)) : "--:--"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

@@ -89,6 +89,7 @@ export function OnboardingFlowClient({
 
   const handleFinish = () => {
     try {
+      window.localStorage.setItem("inboxhog_pending_welcome", "1");
       void fetch("/api/settings/company", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -281,7 +282,7 @@ export function OnboardingFlowClient({
                 <ArrowRight className="h-3.5 w-3.5" weight="bold" />
               </Link>
               <Link
-                href="/dashboard"
+                href="/dashboard?welcome=1"
                 onClick={handleFinish}
                 className="inline-flex h-10 items-center rounded-full border border-[#EAECEF] bg-white px-5 text-xs font-medium text-[#0B0D12] hover:bg-[#F8F9FA]"
               >
