@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,10 +11,17 @@ import {
   Cpu,
   InstagramLogo,
   Robot,
+  Ticket,
   Users,
 } from "@phosphor-icons/react";
 import { InstagramPhonePreview } from "./InstagramPhonePreview";
 import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
+import { TicketConfirmationCard } from "@/components/ui/ticket-confirmation-card";
+import { isTopOverlay, popOverlay, pushOverlay } from "@/components/ui/overlay-stack";
+import type {
+  BillingInvoiceDetails,
+  BillingReceiptRecord,
+} from "@/components/dashboard/BillingClient";
 import { cn } from "@/lib/utils";
 
 interface GoalOption {
@@ -71,18 +79,47 @@ export function OnboardingFlowClient({
   metaConnected = false,
   metaError = null,
   checkoutSuccess = false,
+  confirmationReceipt = null,
+  invoiceDetails = { companyName: "", taxId: "", address: "" },
+  customerEmail = "",
+  workspaceName = "My Studio",
 }: {
   connectedCount: number;
   firstHandle: string | null;
   metaConnected?: boolean;
   metaError?: string | null;
   checkoutSuccess?: boolean;
+  confirmationReceipt?: BillingReceiptRecord | null;
+  invoiceDetails?: BillingInvoiceDetails;
+  customerEmail?: string;
+  workspaceName?: string;
 }) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [step, setStep] = useState<1 | 2 | 3 | 4>(
     metaConnected || metaError || checkoutSuccess ? 2 : 1
   );
   const [goalId, setGoalId] = useState<string>(GOAL_OPTIONS[0].id);
   const [simInput, setSimInput] = useState(GOAL_OPTIONS[0].comment);
+  const [showReceiptTicket, setShowReceiptTicket] = useState(
+    checkoutSuccess && Boolean(confirmationReceipt)
+  );
+  const ticketOverlayIdRef = useRef(Symbol("onboarding-ticket-overlay"));
+
+  useEffect(() => {
+    if (!showReceiptTicket) return;
+    const id = ticketOverlayIdRef.current;
+    pushOverlay(id);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isTopOverlay(id)) {
+        setShowReceiptTicket(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      popOverlay(id);
+    };
+  }, [showReceiptTicket]);
 
   const activeGoal =
     GOAL_OPTIONS.find((g) => g.id === goalId) ?? GOAL_OPTIONS[0];
@@ -119,14 +156,68 @@ export function OnboardingFlowClient({
       {checkoutSuccess && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs font-medium text-[#1E40AF]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs font-medium text-[#1E40AF]"
         >
-          <Check className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="bold" />
-          <span>
-            Payment confirmed — connect your Instagram account below to launch your first Automation.
+          <span className="flex items-center gap-2.5">
+            <Check className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="bold" />
+            <span>
+              Payment confirmed — connect your Instagram account below to launch your first Automation.
+            </span>
           </span>
+          {confirmationReceipt && (
+            <button
+              type="button"
+              onClick={() => setShowReceiptTicket(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] ring-1 ring-[#BFDBFE] transition-colors hover:bg-[#F4F8FF]"
+            >
+              <Ticket className="h-3.5 w-3.5" weight="duotone" />
+              View payment receipt
+            </button>
+          )}
         </div>
       )}
+
+      {/* Animated Payment Confirmation Ticket Overlay */}
+      <AnimatePresence>
+        {showReceiptTicket && confirmationReceipt && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Payment confirmation receipt"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 print:static print:inset-auto print:block print:p-0"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+              onClick={() => setShowReceiptTicket(false)}
+              className="fixed inset-0 bg-[#0B0D12]/30 backdrop-blur-[3px] print:hidden"
+            />
+            <div className="relative z-10 w-full max-w-[410px] py-4 print:max-w-full print:py-0">
+              <TicketConfirmationCard
+                receiptId={confirmationReceipt.reference}
+                amount={confirmationReceipt.amountLabel}
+                issuedAt={confirmationReceipt.issuedAt}
+                status={confirmationReceipt.status}
+                description={confirmationReceipt.description}
+                provider={confirmationReceipt.provider}
+                billedToName={invoiceDetails.companyName || workspaceName}
+                billedToEmail={customerEmail}
+                taxId={invoiceDetails.taxId}
+                address={invoiceDetails.address}
+                periodEnd={confirmationReceipt.periodEnd}
+                heading="Thank you!"
+                subheading="Your subscription is active — let's connect Instagram."
+                celebrate
+                onClose={() => setShowReceiptTicket(false)}
+                primaryActionLabel="Continue to setup"
+                onPrimaryAction={() => setShowReceiptTicket(false)}
+              />
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <div className="rounded-[24px] border border-[#EAECEF] bg-white p-6 sm:p-8">
         {step === 1 && (

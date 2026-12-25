@@ -5,16 +5,18 @@ import Link from "next/link";
 import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
+  ArrowUp,
+  BookOpen,
   CalendarBlank,
+  ChatCircle,
   Check,
-  CheckCircle,
   CodeSimple,
+  FolderSimple,
   Lightning,
-  PaperPlaneTilt,
+  MagnifyingGlass,
   Plus,
   ShieldCheck,
-  Sparkle,
-  TerminalWindow,
+  SlidersHorizontal,
   Users,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
@@ -69,7 +71,7 @@ function useLoopingStage(
   return stage;
 }
 
-/* ───────────────────── 1. Via ChatGPT Animated Demo ───────────────────── */
+/* ───────────────────── 1. Via ChatGPT — Authentic Neutral Dark UI ───────────────────── */
 function ChatGptDemoWindow({
   inView,
   reduced,
@@ -77,57 +79,88 @@ function ChatGptDemoWindow({
   inView: boolean;
   reduced: boolean | null;
 }) {
-  const stage = useLoopingStage([450, 1500, 2650, 4050], 7200, inView, reduced);
+  const stage = useLoopingStage([450, 1450, 2600, 3950], 7400, inView, reduced);
+
+  const previewCards = [
+    {
+      img: "/images/creator-card-1.jpg",
+      title: "Launch Reel #1",
+      meta: "Dec 26 · 6:00 PM · @ankur_mp4",
+      badge: "GUIDE auto-DM",
+    },
+    {
+      img: "/images/creator-card-2.jpg",
+      title: "Breakdown Reel #2",
+      meta: "Dec 28 · 11:00 AM · @ankur_mp4",
+      badge: "Follow check on",
+    },
+  ];
 
   return (
-    <div className="flex h-[310px] overflow-hidden rounded-[20px] border border-[#1E293B] bg-[#0F172A] text-white shadow-[0_24px_56px_-18px_rgba(11,19,43,0.45)] sm:h-[330px]">
-      {/* Compact ChatGPT Left Rail */}
-      <div className="hidden w-[124px] shrink-0 flex-col justify-between border-r border-white/10 bg-[#0B1220] p-3 text-[10px] text-white/65 sm:flex">
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 font-semibold text-white">
+    <div className="flex h-[325px] min-w-0 overflow-hidden rounded-[20px] border border-black/10 bg-[#212121] text-[#ECECEC] shadow-[0_24px_56px_-18px_rgba(11,19,43,0.38)] sm:h-[345px]">
+      {/* Authentic ChatGPT Left Sidebar (#171717) */}
+      <aside className="hidden w-[118px] shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[#171717] p-2.5 text-[10px] text-[#B4B4B4] sm:flex">
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 px-1 py-0.5 font-medium text-[#ECECEC]">
             <img
               src="/logos/chatgpt.webp"
               alt=""
               aria-hidden="true"
-              className="h-4 w-4 rounded-[4px] bg-white object-contain p-0.5"
+              className="h-4 w-4 rounded-full bg-white object-contain p-0.5"
             />
-            <span>ChatGPT</span>
+            <span className="truncate">ChatGPT</span>
           </div>
-          <div className="space-y-1.5 pt-1">
-            <div className="rounded-lg bg-white/8 px-2 py-1 text-white/90">
-              New chat
+          <nav aria-hidden="true" className="space-y-0.5">
+            <div className="flex items-center gap-1.5 rounded-lg bg-white/[0.07] px-2 py-1 text-[#ECECEC]">
+              <ChatCircle className="h-3 w-3 shrink-0" />
+              <span className="truncate">New chat</span>
             </div>
-            <div className="px-2 py-0.5">Projects</div>
-            <div className="px-2 py-0.5">Reel launch</div>
+            <div className="flex items-center gap-1.5 rounded-lg px-2 py-1">
+              <MagnifyingGlass className="h-3 w-3 shrink-0 text-[#8E8E8E]" />
+              <span className="truncate">Search chats</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-lg px-2 py-1">
+              <BookOpen className="h-3 w-3 shrink-0 text-[#8E8E8E]" />
+              <span className="truncate">Library</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-lg px-2 py-1">
+              <FolderSimple className="h-3 w-3 shrink-0 text-[#8E8E8E]" />
+              <span className="truncate">Projects</span>
+            </div>
+          </nav>
+        </div>
+
+        <div className="space-y-1.5 border-t border-white/[0.07] pt-2">
+          <div className="px-1.5 text-[9px] font-medium uppercase tracking-wider text-[#6E6E6E]">
+            Apps
+          </div>
+          <div className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[9.5px] text-[#9B9B9B]">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#B4B4B4]" />
+            <span className="truncate">InboxHog MCP</span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 rounded-lg border border-[#2563EB]/40 bg-[#1D4ED8]/20 px-2 py-1.5 text-[9.5px] font-medium text-[#BFDBFE]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#60A5FA]" />
-          <span className="truncate">InboxHog MCP</span>
-        </div>
-      </div>
+      </aside>
 
-      {/* Chat Pane */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
-        <div className="space-y-3 overflow-hidden text-[11px]">
-          <div className="flex items-center justify-between border-b border-white/8 pb-2 text-[10px] text-white/55">
-            <span className="font-medium text-white/85">GPT-5 · InboxHog Connected</span>
-            <span className="inline-flex items-center gap-1 text-[#93C5FD]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#60A5FA]" />
-              Live
+      {/* Main Chat Pane (#212121) */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 sm:p-4">
+        <div className="min-w-0 space-y-2.5 overflow-hidden text-[10.5px]">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+            <span className="text-[11px] font-medium text-[#ECECEC]">ChatGPT 5</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] text-[#B4B4B4]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D4D4D4]" />
+              InboxHog connected
             </span>
           </div>
 
           <AnimatePresence>
             {stage >= 1 && (
               <motion.div
-                initial={reduced ? false : { opacity: 0, y: 10 }}
+                initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
-                className="ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-[#1E293B] px-3 py-2 text-[10.5px] leading-snug text-white"
+                transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
+                className="ml-auto max-w-[88%] rounded-3xl bg-[#2F2F2F] px-3.5 py-2 text-[10.5px] leading-snug text-[#ECECEC]"
               >
-                Schedule my launch Reel for tomorrow at 6 PM and attach keyword{" "}
-                <span className="font-mono font-semibold text-[#93C5FD]">GUIDE</span>.
+                Schedule 2 launch Reels this week and attach keyword GUIDE with follow check.
               </motion.div>
             )}
           </AnimatePresence>
@@ -136,74 +169,82 @@ function ChatGptDemoWindow({
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="flex w-fit items-center gap-1 rounded-full bg-white/8 px-3 py-1.5 text-[10px] text-[#BFDBFE]"
+              className="flex w-fit items-center gap-1.5 px-1 text-[10px] text-[#9B9B9B]"
             >
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#60A5FA]" />
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ECECEC]" />
               <span>Calling InboxHog…</span>
             </motion.div>
           )}
 
           {stage >= 3 && (
             <motion.div
-              initial={reduced ? false : { opacity: 0, y: 10 }}
+              initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, ease: EDITORIAL_EASE }}
-              className="rounded-2xl border border-white/10 bg-[#162033] p-2.5"
+              transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+              className="space-y-2"
             >
-              <div className="flex items-center gap-2.5">
-                <img
-                  src="/images/creator-card-1.jpg"
-                  alt="Scheduled Reel thumbnail"
-                  className="h-16 w-12 shrink-0 rounded-xl object-cover object-top"
-                />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <img
-                      src="/logos/instagram.webp"
-                      alt=""
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 rounded-[3px] bg-white object-cover"
-                    />
-                    <p className="truncate text-[11px] font-semibold text-white">
-                      reel-launch.mp4
-                    </p>
+              <p className="text-[10.5px] leading-snug text-[#E3E3E3]">
+                Done — both Reels are queued in InboxHog with auto-DM flows attached:
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {previewCards.map((card) => (
+                  <div
+                    key={card.title}
+                    className="min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#2A2A2A]"
+                  >
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#171717]">
+                      <img
+                        src={card.img}
+                        alt={card.title}
+                        className="h-full w-full object-cover object-top"
+                      />
+                      <span className="absolute left-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-[4px] bg-white p-[1px] shadow-sm">
+                        <img
+                          src="/logos/instagram.webp"
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full rounded-[3px] object-cover"
+                        />
+                      </span>
+                    </div>
+                    <div className="p-2">
+                      <p className="truncate text-[10px] font-medium text-[#ECECEC]">
+                        {card.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-[9px] text-[#9B9B9B]">
+                        {card.meta}
+                      </p>
+                      <span className="mt-1.5 inline-block rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[8.5px] text-[#D4D4D4]">
+                        {card.badge}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-[10px] text-white/65">
-                    Dec 26 · 6:00 PM · @ankur_mp4
-                  </p>
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    <span className="rounded-full bg-[#1D4ED8]/35 px-2 py-0.5 text-[9px] font-semibold text-[#BFDBFE]">
-                      GUIDE auto-DM
-                    </span>
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-medium text-white/80">
-                      Follow check
-                    </span>
-                  </div>
-                </div>
+                ))}
               </div>
             </motion.div>
           )}
 
           {stage >= 4 && (
             <motion.p
-              initial={reduced ? false : { opacity: 0, y: 6 }}
+              initial={reduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-              className="flex items-center gap-1.5 text-[10.5px] font-medium text-[#93C5FD]"
+              transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+              className="flex items-center gap-1.5 text-[10px] text-[#B4B4B4]"
             >
-              <CheckCircle className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" weight="fill" />
+              <Check className="h-3 w-3 shrink-0 text-[#ECECEC]" weight="bold" />
               <span className="truncate">
-                Your Reel is scheduled and GUIDE auto-DM is live in InboxHog.
+                Synced via OAuth 2.1 — zero API keys pasted in chat.
               </span>
             </motion.p>
           )}
         </div>
 
-        {/* Bottom Prompt Bar */}
-        <div className="mt-2 flex items-center justify-between rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[10px] text-white/45">
-          <span className="truncate">Message ChatGPT…</span>
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white">
-            <PaperPlaneTilt className="h-2.5 w-2.5" weight="fill" />
+        {/* Authentic ChatGPT Pill Composer */}
+        <div className="mt-2 flex items-center gap-2 rounded-full border border-white/10 bg-[#2F2F2F] py-1.5 pl-2.5 pr-1.5 text-[10px] text-[#9B9B9B]">
+          <Plus className="h-3.5 w-3.5 shrink-0 text-[#B4B4B4]" />
+          <span className="min-w-0 flex-1 truncate">Ask anything</span>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[#171717]">
+            <ArrowUp className="h-3 w-3" weight="bold" />
           </span>
         </div>
       </div>
@@ -211,7 +252,7 @@ function ChatGptDemoWindow({
   );
 }
 
-/* ───────────────────── 2. Via Claude Animated Demo ───────────────────── */
+/* ───────────────────── 2. Via Claude — Authentic Warm-Charcoal UI ───────────────────── */
 function ClaudeDemoWindow({
   inView,
   reduced,
@@ -219,51 +260,72 @@ function ClaudeDemoWindow({
   inView: boolean;
   reduced: boolean | null;
 }) {
-  const stage = useLoopingStage([450, 1550, 2600, 3150, 3700, 4500], 7600, inView, reduced);
+  const stage = useLoopingStage([450, 1500, 2450, 2950, 3450, 4250], 7800, inView, reduced);
 
   const cards = [
-    { label: "Reel #1", title: "Tue · 6:00 PM", sub: "reel-launch.mp4", logo: "/logos/instagram.webp" },
-    { label: "Automation", title: "Keyword GUIDE", sub: "Follow check on", icon: Lightning },
-    { label: "Hot Leads", title: "12 new emails", sub: "Ready for export", icon: Users },
+    {
+      label: "Instagram Reel",
+      title: "Tue, 6:00 PM",
+      sub: "reel-launch.mp4",
+      logo: "/logos/instagram.webp",
+    },
+    {
+      label: "DM Automation",
+      title: "Keyword GUIDE",
+      sub: "Follow check on",
+      icon: Lightning,
+    },
+    {
+      label: "Hot Leads",
+      title: "12 new emails",
+      sub: "Synced to CSV",
+      icon: Users,
+    },
   ];
 
   return (
-    <div className="flex h-[310px] overflow-hidden rounded-[20px] border border-[#1E293B] bg-[#131722] text-white shadow-[0_24px_56px_-18px_rgba(11,19,43,0.45)] sm:h-[330px]">
-      {/* Compact Claude Left Rail */}
-      <div className="hidden w-[124px] shrink-0 flex-col justify-between border-r border-white/10 bg-[#0D111A] p-3 text-[10px] text-white/65 sm:flex">
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 font-semibold text-white">
+    <div className="flex h-[325px] min-w-0 overflow-hidden rounded-[20px] border border-black/10 bg-[#262624] text-[#EFECE6] shadow-[0_24px_56px_-18px_rgba(11,19,43,0.38)] sm:h-[345px]">
+      {/* Authentic Claude Warm Sidebar (#1F1E1D) */}
+      <aside className="hidden w-[124px] shrink-0 flex-col justify-between border-r border-white/[0.07] bg-[#1F1E1D] p-2.5 text-[10px] text-[#A6A39B] sm:flex">
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 px-1 py-0.5 font-medium text-[#EFECE6]">
             <img
               src="/logos/claude.webp"
               alt=""
               aria-hidden="true"
               className="h-4 w-4 rounded-[4px] bg-white object-contain p-0.5"
             />
-            <span>Claude</span>
+            <span className="truncate">Claude</span>
           </div>
-          <div className="space-y-1.5 pt-1">
-            <div className="flex items-center gap-1 rounded-lg bg-white/8 px-2 py-1 text-white/90">
-              <Plus className="h-2.5 w-2.5" />
-              <span>New chat</span>
+          <nav aria-hidden="true" className="space-y-0.5">
+            <div className="flex items-center gap-1.5 rounded-lg bg-white/[0.06] px-2 py-1 text-[#EFECE6]">
+              <Plus className="h-2.5 w-2.5 shrink-0 text-[#D97757]" weight="bold" />
+              <span className="truncate">New chat</span>
             </div>
-            <div className="px-2 py-0.5">Projects</div>
-            <div className="px-2 py-0.5">Artifacts</div>
-          </div>
+            <div className="px-2 py-1">Chats</div>
+            <div className="px-2 py-1">Projects</div>
+            <div className="px-2 py-1">Artifacts</div>
+            <div className="px-2 py-1 text-[#C8C3B9]">Connectors</div>
+          </nav>
         </div>
-        <div className="rounded-lg border border-[#2563EB]/40 bg-[#1D4ED8]/20 px-2 py-1.5 text-[9.5px] font-medium text-[#BFDBFE]">
-          Connectors · InboxHog
-        </div>
-      </div>
 
-      {/* Main Claude Pane */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
-        <div className="space-y-3 overflow-hidden">
+        <div aria-hidden="true" className="space-y-1.5 border-t border-white/[0.06] px-1.5 pt-2">
+          <p className="text-[9px] text-[#7D7971]">Recents</p>
+          <div className="h-1.5 w-4/5 rounded-full bg-white/[0.08]" />
+          <div className="h-1.5 w-3/5 rounded-full bg-white/[0.06]" />
+          <div className="h-1.5 w-2/3 rounded-full bg-white/[0.05]" />
+        </div>
+      </aside>
+
+      {/* Main Claude Pane (#262624 warm charcoal) */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 sm:p-4">
+        <div className="min-w-0 space-y-3 overflow-hidden">
           {stage >= 1 && (
             <motion.div
-              initial={reduced ? false : { opacity: 0, y: 10 }}
+              initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
-              className="ml-auto max-w-[92%] rounded-2xl rounded-br-sm bg-white/10 px-3 py-2 text-[10.5px] leading-snug text-white"
+              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
+              className="ml-auto max-w-[92%] rounded-2xl bg-[#30302E] px-3.5 py-2 text-[10.5px] leading-snug text-[#EFECE6]"
             >
               Schedule 2 launch Reels this week, attach keyword GUIDE, and pull today&apos;s hot leads.
             </motion.div>
@@ -271,17 +333,24 @@ function ClaudeDemoWindow({
 
           {stage >= 2 && (
             <motion.div
-              initial={reduced ? false : { opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
-              className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-[#2563EB]/40 bg-[#1D4ED8]/20 px-2.5 py-1 font-mono text-[9.5px] text-[#BFDBFE]"
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.26, ease: EDITORIAL_EASE }}
+              className="flex items-start gap-2"
             >
-              <Sparkle className="h-3 w-3 shrink-0 text-[#60A5FA]" weight="fill" />
-              <span className="truncate">inboxhog · schedule_instagram_reel · list_leads</span>
+              <img
+                src="/logos/claude.webp"
+                alt=""
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] bg-white object-contain p-0.5"
+              />
+              <p className="text-[10.5px] leading-snug text-[#E8E4DC]">
+                I&apos;ll schedule your launch Reels and attach your GUIDE automation in InboxHog:
+              </p>
             </motion.div>
           )}
 
-          {/* 3 Staggered Horizontal Result Cards */}
+          {/* 3 Staggered Warm Charcoal Cards */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {cards.map((card, i) => {
               const Icon = card.icon;
@@ -290,27 +359,27 @@ function ClaudeDemoWindow({
                 <motion.div
                   key={card.label}
                   initial={false}
-                  animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : 12 }}
-                  transition={{ duration: reduced ? 0 : 0.3, ease: EDITORIAL_EASE }}
-                  className="rounded-xl border border-white/10 bg-[#1B2233] p-2.5"
+                  animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : 10 }}
+                  transition={{ duration: reduced ? 0 : 0.28, ease: EDITORIAL_EASE }}
+                  className="min-w-0 rounded-xl border border-white/[0.08] bg-[#2D2C2A] p-2.5"
                 >
-                  <div className="flex items-center gap-1.5 text-[9.5px] font-medium text-[#93C5FD]">
+                  <div className="flex items-center gap-1.5 text-[9.5px] font-medium text-[#C8C3B9]">
                     {card.logo ? (
                       <img
                         src={card.logo}
                         alt=""
                         aria-hidden="true"
-                        className="h-3.5 w-3.5 rounded-[3px] bg-white object-cover"
+                        className="h-3.5 w-3.5 shrink-0 rounded-[3px] bg-white object-cover"
                       />
                     ) : Icon ? (
-                      <Icon className="h-3.5 w-3.5 text-[#60A5FA]" weight="fill" />
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-[#D97757]" weight="fill" />
                     ) : null}
-                    <span>{card.label}</span>
+                    <span className="truncate">{card.label}</span>
                   </div>
-                  <p className="mt-1.5 truncate text-[10.5px] font-semibold text-white">
+                  <p className="mt-1.5 truncate text-[10.5px] font-semibold text-[#EFECE6]">
                     {card.title}
                   </p>
-                  <p className="mt-0.5 truncate text-[9.5px] text-white/60">
+                  <p className="mt-0.5 truncate text-[9.5px] text-[#9E9A92]">
                     {card.sub}
                   </p>
                 </motion.div>
@@ -320,29 +389,41 @@ function ClaudeDemoWindow({
 
           {stage >= 6 && (
             <motion.p
-              initial={reduced ? false : { opacity: 0, y: 6 }}
+              initial={reduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-              className="flex items-center gap-1.5 text-[10.5px] font-medium text-[#93C5FD]"
+              transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+              className="flex items-center gap-1.5 text-[10.5px] text-[#C8C3B9]"
             >
-              <CheckCircle className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" weight="fill" />
+              <Check className="h-3.5 w-3.5 shrink-0 text-[#D97757]" weight="bold" />
               <span className="truncate">
-                Done! Everything is scheduled and ready in InboxHog.
+                All 3 actions are live and synced to InboxHog.
               </span>
             </motion.p>
           )}
         </div>
 
-        <div className="mt-2 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] text-white/45">
-          <span>Reply to Claude…</span>
-          <span className="font-mono text-[9.5px] text-[#93C5FD]">OAuth 2.1</span>
+        {/* Authentic Claude Warm Composer */}
+        <div className="mt-2 rounded-2xl border border-white/10 bg-[#30302E] px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-[10px] text-[#9E9A92]">
+              Reply to Claude…
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden text-[9.5px] text-[#A6A39B] sm:inline">
+                Sonnet 4.6
+              </span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#D97757] text-white">
+                <ArrowUp className="h-3 w-3" weight="bold" />
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/* ───────────────────── 3. Via CLI & Terminal Demo ───────────────────── */
+/* ───────────────────── 3. Via CLI & Terminal — Authentic macOS Terminal / Claude Code ───────────────────── */
 const CLI_CMD_1 = "npx inboxhog reels:schedule --video ./launch.mp4 --keyword GUIDE";
 const CLI_CMD_2 = "npx inboxhog leads:export --intent hot";
 
@@ -379,15 +460,15 @@ function CliDemoWindow({
         timers.push(
           window.setTimeout(() => {
             if (!cancelled) setTyped1(i);
-          }, 250 + i * 24)
+          }, 220 + i * 22)
         );
       }
-      const after1 = 250 + CLI_CMD_1.length * 24 + 260;
+      const after1 = 220 + CLI_CMD_1.length * 22 + 240;
       timers.push(window.setTimeout(() => !cancelled && setStep(1), after1));
-      timers.push(window.setTimeout(() => !cancelled && setStep(2), after1 + 520));
-      timers.push(window.setTimeout(() => !cancelled && setStep(3), after1 + 1040));
+      timers.push(window.setTimeout(() => !cancelled && setStep(2), after1 + 480));
+      timers.push(window.setTimeout(() => !cancelled && setStep(3), after1 + 980));
 
-      const start2 = after1 + 1650;
+      const start2 = after1 + 1580;
       for (let i = 1; i <= CLI_CMD_2.length; i++) {
         timers.push(
           window.setTimeout(() => {
@@ -395,12 +476,12 @@ function CliDemoWindow({
               setStep(4);
               setTyped2(i);
             }
-          }, start2 + i * 26)
+          }, start2 + i * 24)
         );
       }
-      const after2 = start2 + CLI_CMD_2.length * 26 + 320;
+      const after2 = start2 + CLI_CMD_2.length * 24 + 300;
       timers.push(window.setTimeout(() => !cancelled && setStep(5), after2));
-      timers.push(window.setTimeout(() => !cancelled && runCycle(), after2 + 2500));
+      timers.push(window.setTimeout(() => !cancelled && runCycle(), after2 + 2600));
     };
 
     runCycle();
@@ -411,80 +492,97 @@ function CliDemoWindow({
   }, [inView, reduced]);
 
   return (
-    <div className="flex h-[300px] flex-col overflow-hidden rounded-[20px] border border-[#1E293B] bg-[#0B1020] text-white shadow-[0_24px_56px_-18px_rgba(11,19,43,0.45)] sm:h-[320px]">
-      {/* Window Chrome */}
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#0F172A] px-3.5 py-2.5">
+    <div className="flex h-[325px] min-w-0 flex-col overflow-hidden rounded-[20px] border border-black/15 bg-[#161618] text-[#E5E5E7] shadow-[0_24px_56px_-18px_rgba(11,19,43,0.4)] sm:h-[345px]">
+      {/* Authentic macOS Window Header */}
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#202023] px-3.5 py-2.5">
         <div className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
-          <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
-          <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2563EB]/40 bg-[#1D4ED8]/20 px-2.5 py-0.5 font-mono text-[9.5px] font-medium text-[#BFDBFE]">
-          <TerminalWindow className="h-3 w-3 text-[#60A5FA]" weight="fill" />
-          inboxhog-cli v0.2.1
-        </span>
+        <span className="font-mono text-[10px] text-[#9B9BA1]">zsh — inboxhog</span>
+        <span className="w-8" aria-hidden="true" />
       </div>
 
-      {/* Terminal Output */}
-      <div className="flex-1 space-y-2.5 overflow-hidden p-4 font-mono text-[10.5px] leading-relaxed sm:text-[11px]">
-        <div className="break-all text-white">
-          <span className="mr-1.5 text-[#60A5FA]">$</span>
+      {/* Terminal Body */}
+      <div className="flex-1 space-y-2.5 overflow-hidden p-3.5 font-mono text-[10px] leading-relaxed sm:p-4 sm:text-[10.5px]">
+        {/* Claude Code / CLI Welcome Box */}
+        <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#D97757]/35 bg-[#1C1B1A] px-3 py-2 text-[9.5px] sm:grid-cols-[1fr_auto]">
+          <div className="min-w-0">
+            <p className="font-semibold text-[#EFECE6]">InboxHog CLI v0.2.1</p>
+            <p className="truncate text-[#A6A39B]">Remote OAuth 2.1 · @ankur_mp4</p>
+          </div>
+          <div className="hidden border-l border-white/10 pl-3 text-[#9E9A92] sm:block">
+            <p className="text-[#D97757]">Tips</p>
+            <p>Attach automations inline</p>
+          </div>
+        </div>
+
+        {/* Command 1 */}
+        <div className="break-all text-[#F4F4F5]">
+          <span className="mr-1.5 text-[#D97757]">❯</span>
           <span>{CLI_CMD_1.slice(0, typed1)}</span>
           {typed1 < CLI_CMD_1.length && (
-            <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-[#60A5FA] align-middle" />
+            <span className="ml-0.5 inline-block h-3.5 w-[6px] animate-pulse bg-[#D97757] align-middle" />
           )}
         </div>
 
-        <div className="space-y-1.5 pl-1 text-[10.5px]">
+        {/* Tree-Formatted CLI Output */}
+        <div className="space-y-1 pl-0.5 text-[10px]">
           {step >= 1 && (
             <motion.p
-              initial={reduced ? false : { opacity: 0, x: -6 }}
+              initial={reduced ? false : { opacity: 0, x: -4 }}
               animate={{ opacity: 1, x: 0 }}
-              className="text-white/70"
+              className="text-[#E5E5E7]"
             >
-              <span className="mr-1.5 text-[#60A5FA]">▸</span>
-              Uploading HD Reel to @ankur_mp4...
+              <span className="mr-1.5 text-[#D97757]">●</span>
+              <span className="font-semibold">inboxhog.schedule_instagram_reel</span>
             </motion.p>
           )}
           {step >= 2 && (
-            <motion.p
-              initial={reduced ? false : { opacity: 0, x: -6 }}
+            <motion.div
+              initial={reduced ? false : { opacity: 0, x: -4 }}
               animate={{ opacity: 1, x: 0 }}
-              className="text-white/70"
+              className="space-y-0.5 pl-2.5 text-[#9B9BA1]"
             >
-              <span className="mr-1.5 text-[#60A5FA]">▸</span>
-              Attached automation GUIDE + Follow check
-            </motion.p>
+              <p className="truncate">
+                <span className="text-[#5A5A62]">├ </span>Uploading reel-launch.mp4 to @ankur_mp4
+              </p>
+              <p className="truncate">
+                <span className="text-[#5A5A62]">├ </span>Attached GUIDE auto-DM + Follow check
+              </p>
+            </motion.div>
           )}
           {step >= 3 && (
             <motion.p
-              initial={reduced ? false : { opacity: 0, x: -6 }}
+              initial={reduced ? false : { opacity: 0, x: -4 }}
               animate={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-1.5 font-semibold text-[#93C5FD]"
+              className="pl-2.5 text-[#E5E5E7]"
             >
-              <Check className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" weight="bold" />
-              <span>Reel scheduled for Dec 26, 6:00 PM</span>
+              <span className="text-[#5A5A62]">└ </span>
+              <span className="text-[#86EFAC]">✓</span> Scheduled for Dec 26 · 6:00 PM
             </motion.p>
           )}
         </div>
 
+        {/* Command 2 */}
         {step >= 4 && (
-          <div className="pt-2">
-            <div className="break-all text-white">
-              <span className="mr-1.5 text-[#60A5FA]">$</span>
+          <div className="pt-1">
+            <div className="break-all text-[#F4F4F5]">
+              <span className="mr-1.5 text-[#D97757]">❯</span>
               <span>{CLI_CMD_2.slice(0, typed2)}</span>
               {step === 4 && typed2 < CLI_CMD_2.length && (
-                <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-[#60A5FA] align-middle" />
+                <span className="ml-0.5 inline-block h-3.5 w-[6px] animate-pulse bg-[#D97757] align-middle" />
               )}
             </div>
             {step >= 5 && (
               <motion.p
                 initial={reduced ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-1.5 flex items-center gap-1.5 font-semibold text-[#BFDBFE]"
+                className="mt-1 pl-2.5 text-[#E5E5E7]"
               >
-                <Check className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" weight="bold" />
-                <span>Exported 94 hot leads → leads.csv</span>
+                <span className="text-[#5A5A62]">└ </span>
+                <span className="text-[#86EFAC]">✓</span> Exported 94 hot leads → leads.csv
               </motion.p>
             )}
           </div>
@@ -494,7 +592,7 @@ function CliDemoWindow({
   );
 }
 
-/* ───────────────────── 4. Via AI Closer & Studio Demo ───────────────────── */
+/* ───────────────────── 4. Via AI Closer & Studio — Desktop App + White Analytics Card ───────────────────── */
 const STUDIO_BARS = [38, 56, 48, 72, 66, 94, 82];
 
 function AiStudioDemoWindow({
@@ -504,126 +602,146 @@ function AiStudioDemoWindow({
   inView: boolean;
   reduced: boolean | null;
 }) {
-  const stage = useLoopingStage([450, 1400, 2500, 3950], 7200, inView, reduced);
+  const stage = useLoopingStage([450, 1400, 2450, 3950], 7400, inView, reduced);
   const approved = stage >= 4;
 
   return (
-    <div className="flex h-[300px] flex-col justify-between overflow-hidden rounded-[20px] border border-[#1E293B] bg-[#0F172A] p-4 text-white shadow-[0_24px_56px_-18px_rgba(11,19,43,0.45)] sm:h-[320px]">
-      <div className="space-y-3 overflow-hidden">
-        {/* Top user prompt pill */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: stage >= 1 || reduced ? 1 : 0.25 }}
-          className="ml-auto max-w-[92%] rounded-2xl rounded-br-sm bg-white/10 px-3 py-2 text-[10.5px] leading-snug text-white"
-        >
-          Show my top Reel this week and approve the safe pricing DM drafts.
-        </motion.div>
-
-        {/* Animated Cobalt Bar Chart Card */}
-        <div className="rounded-xl border border-white/10 bg-[#162033] p-3">
-          <div className="flex items-center justify-between text-[10px]">
-            <span className="font-semibold text-white">Best performer</span>
-            <span className="font-semibold text-[#93C5FD] tabular-nums">
-              1,284 comments
-            </span>
-          </div>
-          <div className="mt-2.5 flex h-[54px] items-end justify-between gap-2">
-            {STUDIO_BARS.map((pct, i) => (
-              <div
-                key={i}
-                className="flex h-full flex-1 items-end overflow-hidden rounded-t-md bg-white/5"
-              >
-                <motion.div
-                  initial={reduced ? false : { height: "8%" }}
-                  animate={{
-                    height: stage >= 2 || reduced ? `${pct}%` : "8%",
-                  }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 220,
-                    damping: 22,
-                    delay: i * 0.05,
-                  }}
-                  className={cn(
-                    "w-full rounded-t-md",
-                    i === 5 ? "bg-[#3B82F6]" : "bg-[#1D4ED8]/80"
-                  )}
-                />
-              </div>
-            ))}
-          </div>
+    <div className="flex h-[325px] min-w-0 flex-col overflow-hidden rounded-[20px] border border-black/15 bg-[#19191C] text-[#F4F4F5] shadow-[0_24px_56px_-18px_rgba(11,19,43,0.38)] sm:h-[345px]">
+      {/* Authentic Desktop App Header */}
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#222226] px-3.5 py-2.5">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
         </div>
-
-        {/* Live DM Draft Card */}
-        <AnimatePresence>
-          {(stage >= 3 || reduced) && (
-            <motion.div
-              initial={reduced ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-              className="rounded-xl border border-[#2563EB]/40 bg-[#162033] p-3"
-            >
-              <div className="flex items-center justify-between gap-2 text-[10px]">
-                <span className="font-semibold text-white">@ankur_fulzele</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#1D4ED8]/30 px-2 py-0.5 font-medium text-[#BFDBFE]">
-                  <ShieldCheck className="h-3 w-3 text-[#60A5FA]" weight="fill" />
-                  URL whitelist passed
-                </span>
-              </div>
-              <p className="mt-1.5 truncate text-[10.5px] text-white/80">
-                &ldquo;Here&apos;s your guide and pricing link!&rdquo;
-              </p>
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <span className="text-[9.5px] text-white/55">
-                  {approved ? "Sent cleanly" : "Waiting for approval"}
-                </span>
-                <motion.span
-                  animate={
-                    approved && !reduced ? { scale: [0.95, 1] } : { scale: 1 }
-                  }
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-semibold transition-colors",
-                    approved
-                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                      : "bg-[#2563EB] text-white"
-                  )}
-                >
-                  {approved ? (
-                    <>
-                      <Check className="h-3 w-3" weight="bold" />
-                      Approved
-                    </>
-                  ) : (
-                    "Approve & Send"
-                  )}
-                </motion.span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-[#E4E4E7]">
+          <img
+            src="/logos/inboxhog.webp"
+            alt=""
+            aria-hidden="true"
+            className="h-3.5 w-3.5 rounded-[3px] bg-white object-contain p-[1px]"
+          />
+          <span>InboxHog AI</span>
+        </div>
+        <span className="w-8" aria-hidden="true" />
       </div>
 
-      {/* Confirmation Pill */}
-      <motion.p
-        initial={false}
-        animate={{ opacity: approved || reduced ? 1 : 0.25 }}
-        className="mt-2 flex items-center gap-1.5 text-[10.5px] font-medium text-[#93C5FD]"
-      >
-        <CheckCircle className="h-3.5 w-3.5 shrink-0 text-[#60A5FA]" weight="fill" />
-        <span className="truncate">5 safe replies queued with natural pacing.</span>
-      </motion.p>
+      {/* Body */}
+      <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-4">
+        <div className="space-y-2.5 overflow-hidden">
+          <motion.div
+            initial={false}
+            animate={{ opacity: stage >= 1 || reduced ? 1 : 0.25 }}
+            className="ml-auto max-w-[92%] rounded-2xl rounded-br-sm bg-[#2B2B30] px-3 py-1.5 text-[10.5px] leading-snug text-[#F4F4F5]"
+          >
+            Show my top Reel this week and approve safe pricing DM drafts.
+          </motion.div>
+
+          {/* Crisp High-Contrast White Performance Card */}
+          <div className="rounded-xl bg-white p-3 text-[#0B0D12] shadow-sm">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="font-semibold text-[#0B0D12]">Best performer</span>
+              <span className="font-semibold text-[#1D4ED8] tabular-nums">
+                1,284 comments
+              </span>
+            </div>
+            <div className="mt-2 flex h-[48px] items-end justify-between gap-1.5">
+              {STUDIO_BARS.map((pct, i) => (
+                <div
+                  key={i}
+                  className="flex h-full flex-1 items-end overflow-hidden rounded-t-[4px] bg-[#EFF6FF]"
+                >
+                  <motion.div
+                    initial={reduced ? false : { height: "10%" }}
+                    animate={{
+                      height: stage >= 2 || reduced ? `${pct}%` : "10%",
+                    }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 220,
+                      damping: 22,
+                      delay: i * 0.05,
+                    }}
+                    className={cn(
+                      "w-full rounded-t-[4px]",
+                      i === 5 ? "bg-[#1D4ED8]" : "bg-[#60A5FA]"
+                    )}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Safe DM Draft Card */}
+          <AnimatePresence>
+            {(stage >= 3 || reduced) && (
+              <motion.div
+                initial={reduced ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
+                className="rounded-xl border border-white/10 bg-[#232327] p-2.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-[9.5px]">
+                  <span className="font-medium text-[#F4F4F5]">@ankur_fulzele</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[#D4D4D8]">
+                    <ShieldCheck className="h-3 w-3 text-[#60A5FA]" weight="fill" />
+                    URL whitelist verified
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-[10px] text-[#B4B4BC]">
+                  &ldquo;Here&apos;s your guide and pricing link!&rdquo;
+                </p>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[9.5px] text-[#8A8A94]">
+                    {approved ? "Sent cleanly" : "Waiting for approval"}
+                  </span>
+                  <motion.span
+                    animate={
+                      approved && !reduced ? { scale: [0.95, 1] } : { scale: 1 }
+                    }
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[9.5px] font-semibold transition-colors",
+                      approved
+                        ? "bg-white text-[#0B0D12]"
+                        : "bg-[#1D4ED8] text-white"
+                    )}
+                  >
+                    {approved ? (
+                      <>
+                        <Check className="h-3 w-3" weight="bold" />
+                        Approved
+                      </>
+                    ) : (
+                      "Approve & Send"
+                    )}
+                  </motion.span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <motion.p
+          initial={false}
+          animate={{ opacity: approved || reduced ? 1 : 0.3 }}
+          className="mt-2 flex items-center gap-1.5 text-[10px] text-[#A1A1AA]"
+        >
+          <Check className="h-3 w-3 shrink-0 text-[#60A5FA]" weight="bold" />
+          <span className="truncate">5 safe replies queued with natural pacing.</span>
+        </motion.p>
+      </div>
     </div>
   );
 }
 
-/* ───────────────────── 5. Automate Everything API Builder ───────────────────── */
-const API_JSON_LINES = [
-  "{",
-  '  "account": "@ankur_mp4",',
-  '  "video": "reel-launch.mp4",',
-  '  "keyword": "GUIDE",',
-  '  "followGate": true',
-  "}",
+/* ───────────────────── 5. Automate Everything — Authentic Postman-Style API Client ───────────────────── */
+const API_JSON_LINES: Array<{ num: number; keyPart?: string; valPart?: string; raw?: string }> = [
+  { num: 1, raw: "{" },
+  { num: 2, keyPart: '  "account":', valPart: ' "@ankur_mp4",' },
+  { num: 3, keyPart: '  "video":', valPart: ' "reel-launch.mp4",' },
+  { num: 4, keyPart: '  "keyword":', valPart: ' "GUIDE",' },
+  { num: 5, keyPart: '  "followGate":', valPart: " true" },
+  { num: 6, raw: "}" },
 ];
 
 function ApiBuilderWindow({
@@ -633,46 +751,71 @@ function ApiBuilderWindow({
   inView: boolean;
   reduced: boolean | null;
 }) {
-  const stage = useLoopingStage([450, 1200, 1950, 3150, 3550], 7200, inView, reduced);
+  const stage = useLoopingStage([450, 1150, 1850, 3050, 3450], 7200, inView, reduced);
   const pressing = stage === 4;
   const showResponse = stage >= 5;
 
   return (
-    <div className="relative flex h-[280px] flex-col overflow-hidden rounded-[20px] border border-white/15 bg-[#0B1020] text-white shadow-[0_28px_64px_-20px_rgba(11,19,43,0.55)] sm:h-[295px]">
-      {/* URL Bar */}
-      <div className="flex items-center gap-2 border-b border-white/10 bg-[#0F172A] px-3 py-2.5">
-        <span className="shrink-0 rounded-md bg-[#1D4ED8] px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wide text-white">
-          POST
+    <div className="relative flex h-[290px] min-w-0 flex-col overflow-hidden rounded-[20px] border border-white/15 bg-[#1C1C1E] text-[#E5E5E7] shadow-[0_28px_64px_-20px_rgba(11,19,43,0.55)] sm:h-[305px]">
+      {/* Breadcrumb Bar */}
+      <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#242426] px-3.5 py-1.5 text-[9.5px] text-[#9A9AA0]">
+        <span className="truncate">
+          InboxHog API / <span className="text-[#E5E5E7]">Schedule Reel</span>
         </span>
-        <span className="min-w-0 flex-1 truncate rounded-md border border-white/10 bg-black/25 px-2.5 py-1 font-mono text-[10px] text-white/85">
-          https://inboxhog.com/api/v1/reels/schedule
+        <span className="hidden items-center gap-1 sm:inline-flex">
+          <SlidersHorizontal className="h-3 w-3" />
+          v1
         </span>
+      </div>
+
+      {/* Request URL Bar */}
+      <div className="flex items-center gap-2 border-b border-white/[0.08] bg-[#1C1C1E] px-3 py-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/10 bg-[#252528] px-2.5 py-1.5">
+          <span className="shrink-0 rounded bg-[#2A2A2E] px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wide text-[#F59E0B]">
+            POST
+          </span>
+          <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[#E5E5E7]">
+            https://inboxhog.com/api/v1/reels/schedule
+          </span>
+        </div>
         <motion.span
           animate={
             pressing && !reduced
-              ? { scale: 0.94, boxShadow: "0 0 0 6px rgba(96,165,250,0.35)" }
-              : { scale: 1, boxShadow: "0 0 0 0px rgba(96,165,250,0)" }
+              ? { scale: 0.94, boxShadow: "0 0 0 5px rgba(255,255,255,0.2)" }
+              : { scale: 1, boxShadow: "0 0 0 0px rgba(255,255,255,0)" }
           }
           transition={{ duration: 0.2 }}
-          className="shrink-0 rounded-md bg-[#2563EB] px-3 py-1 font-mono text-[10px] font-bold tracking-wide text-white"
+          className="shrink-0 rounded-lg bg-[#E5E5E7] px-3.5 py-1.5 font-mono text-[10px] font-bold tracking-wide text-[#1C1C1E]"
         >
           SEND
         </motion.span>
       </div>
 
-      {/* Sub-tabs */}
-      <div className="no-scrollbar flex items-center gap-3 overflow-x-auto border-b border-white/10 px-3.5 py-1.5 text-[9.5px] font-medium text-white/50">
+      {/* Request Tabs */}
+      <div className="no-scrollbar flex items-center gap-4 overflow-x-auto border-b border-white/[0.07] px-3.5 py-1.5 text-[9.5px] text-[#9A9AA0]">
         <span>Params</span>
         <span>Authorization</span>
         <span>Headers (2)</span>
-        <span className="border-b-2 border-[#60A5FA] pb-1 font-semibold text-white">
+        <span className="inline-flex items-center gap-1 border-b-2 border-[#F59E0B] pb-1 font-medium text-[#FFFFFF]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
           Body
         </span>
         <span>Webhooks</span>
       </div>
 
-      {/* JSON Payload */}
-      <div className="flex-1 overflow-hidden px-4 py-3 font-mono text-[11px] leading-[1.65]">
+      {/* Body Format Sub-Bar */}
+      <div className="flex items-center gap-3 border-b border-white/[0.06] bg-[#19191B] px-3.5 py-1 font-mono text-[9px] text-[#8E8E93]">
+        <span>none</span>
+        <span>form-data</span>
+        <span className="inline-flex items-center gap-1 text-[#E5E5E7]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#E5E5E7]" />
+          raw
+        </span>
+        <span className="text-[#93C5FD]">JSON</span>
+      </div>
+
+      {/* Line-Numbered JSON Editor */}
+      <div className="flex-1 overflow-hidden px-3 py-2.5 font-mono text-[10.5px] leading-[1.68]">
         {API_JSON_LINES.map((line, idx) => {
           const visible = stage >= 1 || idx === 0 || Boolean(reduced);
           const highlighted =
@@ -683,22 +826,33 @@ function ApiBuilderWindow({
                 : true;
           return (
             <motion.div
-              key={line}
+              key={line.num}
               initial={false}
               animate={{
-                opacity: visible && highlighted ? 1 : 0.22,
-                x: visible && highlighted ? 0 : -4,
+                opacity: visible && highlighted ? 1 : 0.25,
+                x: visible && highlighted ? 0 : -3,
               }}
-              transition={{ duration: 0.26, ease: EDITORIAL_EASE }}
-              className="whitespace-pre text-[#E2E8F0]"
+              transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+              className="flex items-baseline gap-3 whitespace-pre"
             >
-              {line.includes(":") ? (
-                <>
-                  <span className="text-[#93C5FD]">{line.split(":")[0]}:</span>
-                  <span className="text-white">{line.split(":").slice(1).join(":")}</span>
-                </>
+              <span className="w-3 shrink-0 select-none text-right text-[9.5px] text-[#5A5A60] tabular-nums">
+                {line.num}
+              </span>
+              {line.keyPart ? (
+                <span>
+                  <span className="text-[#9CDCFE]">{line.keyPart}</span>
+                  <span
+                    className={
+                      line.valPart?.includes("true")
+                        ? "text-[#569CD6]"
+                        : "text-[#CE9178]"
+                    }
+                  >
+                    {line.valPart}
+                  </span>
+                </span>
               ) : (
-                line
+                <span className="text-[#D4D4D8]">{line.raw}</span>
               )}
             </motion.div>
           );
@@ -713,16 +867,16 @@ function ApiBuilderWindow({
             animate={{ y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 32 }}
-            className="absolute inset-x-0 bottom-0 border-t border-[#2563EB]/45 bg-[#111A30] px-4 py-3"
+            className="absolute inset-x-0 bottom-0 border-t border-white/15 bg-[#242426] px-4 py-3"
           >
             <div className="mb-1.5 flex items-center justify-between text-[9.5px]">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-2.5 py-0.5 font-mono font-bold text-white">
-                <CalendarBlank className="h-2.5 w-2.5" weight="fill" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 font-mono font-semibold text-[#E5E5E7]">
+                <CalendarBlank className="h-2.5 w-2.5 text-[#93C5FD]" weight="fill" />
                 200 OK · 142ms
               </span>
-              <span className="font-mono text-[#93C5FD]">JSON</span>
+              <span className="font-mono text-[#9A9AA0]">JSON</span>
             </div>
-            <pre className="overflow-hidden whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-[#E2E8F0]">
+            <pre className="overflow-hidden whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed text-[#E5E5E7]">
               {`{"success": true, "message": "Reel scheduled & GUIDE automation active"}`}
             </pre>
           </motion.div>
@@ -763,7 +917,7 @@ export function SeeInActionSection() {
         {/* 2×2 Interactive Motion Demo Bento + Full-Width API Banner */}
         <div className="mt-10 grid gap-5 lg:grid-cols-2">
           {/* Card 1: Via ChatGPT */}
-          <div className="flex min-w-0 flex-col justify-between gap-5 rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7">
+          <div className="flex min-w-0 flex-col justify-between gap-5 overflow-hidden rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7">
             <div>
               <div className="flex items-center gap-2.5">
                 <img
@@ -783,7 +937,7 @@ export function SeeInActionSection() {
           </div>
 
           {/* Card 2: Via Claude (window on top for alternating rhythm) */}
-          <div className="flex min-w-0 flex-col-reverse justify-between gap-5 rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7 lg:flex-col">
+          <div className="flex min-w-0 flex-col-reverse justify-between gap-5 overflow-hidden rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7 lg:flex-col">
             <ClaudeDemoWindow inView={inView} reduced={prefersReducedMotion} />
             <div>
               <div className="flex items-center gap-2.5">
@@ -803,7 +957,7 @@ export function SeeInActionSection() {
           </div>
 
           {/* Card 3: Via CLI & Terminal */}
-          <div className="flex min-w-0 flex-col justify-between gap-5 rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7">
+          <div className="flex min-w-0 flex-col justify-between gap-5 overflow-hidden rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7">
             <div>
               <div className="flex items-center gap-2.5">
                 <img
@@ -827,7 +981,7 @@ export function SeeInActionSection() {
           </div>
 
           {/* Card 4: Via AI Closer & Studio */}
-          <div className="flex min-w-0 flex-col-reverse justify-between gap-5 rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7 lg:flex-col">
+          <div className="flex min-w-0 flex-col-reverse justify-between gap-5 overflow-hidden rounded-[28px] border border-[#DCE6F7] bg-gradient-to-br from-[#F4F8FF] via-[#EFF6FF] to-[#E6F0FF] p-5 sm:p-7 lg:flex-col">
             <AiStudioDemoWindow inView={inView} reduced={prefersReducedMotion} />
             <div>
               <div className="flex items-center gap-2.5">
@@ -847,7 +1001,7 @@ export function SeeInActionSection() {
           </div>
 
           {/* Card 5: Full-Width Automate Everything Banner */}
-          <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1D4ED8] via-[#1E40AF] to-[#172554] p-6 text-white shadow-[0_28px_68px_-22px_rgba(29,78,216,0.45)] sm:p-8 lg:col-span-2 lg:p-10">
+          <div className="relative min-w-0 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1D4ED8] via-[#1E40AF] to-[#172554] p-6 text-white shadow-[0_28px_68px_-22px_rgba(29,78,216,0.45)] sm:p-8 lg:col-span-2 lg:p-10">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#60A5FA]/20 blur-3xl"

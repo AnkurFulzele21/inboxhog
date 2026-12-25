@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Check,
   CheckCircle,
   PencilSimple,
-  Printer,
   Receipt,
-  X,
+  Ticket,
 } from "@phosphor-icons/react";
 import type { DodoPlanDefinition } from "@inboxhog/shared";
 import type { WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
@@ -20,6 +20,8 @@ import {
 } from "@/lib/checkout-recovery";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
+import { TicketConfirmationCard } from "@/components/ui/ticket-confirmation-card";
+import { isTopOverlay, popOverlay, pushOverlay } from "@/components/ui/overlay-stack";
 import { notifyDashboard } from "@/components/dashboard/DashboardNotifications";
 import { cn } from "@/lib/utils";
 import { trackAnalyticsEvent } from "@/lib/analytics";
@@ -195,11 +197,56 @@ export function BillingClient({
   }, [clearStallTimer]);
 
   // Invoices & Billing Details
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [invoiceDetails, setInvoiceDetails] =
     useState<BillingInvoiceDetails>(initialInvoiceDetails);
   const [editBillingOpen, setEditBillingOpen] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<BillingReceiptRecord | null>(null);
+  const [showSuccessTicket, setShowSuccessTicket] = useState(checkoutSuccess);
+  const ticketOverlayIdRef = useRef(Symbol("billing-ticket-overlay"));
+
+  const successReceipt = useMemo<BillingReceiptRecord>(() => {
+    if (receipts.length > 0) return receipts[0];
+    const matchedPlan = plans.find((p) => p.id === currentPlan);
+    const providerLabel =
+      currentProvider === "razorpay" ? "Razorpay" : "Dodo Payments";
+    const amountLabel = matchedPlan
+      ? currentProvider === "razorpay"
+        ? `₹${matchedPlan.monthlyPriceInr.toLocaleString("en-IN")}/mo`
+        : `$${(matchedPlan.monthlyPriceUsd * 0.8).toFixed(2)}/mo`
+      : "Pending confirmation";
+    return {
+      id: "checkout-success-ticket",
+      reference: `IH-${workspaceName.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "LIVE"}-NEW`,
+      description: `InboxHog ${matchedPlan?.name ?? (currentPlan === "free" ? "Subscription" : currentPlan)} plan`,
+      provider: providerLabel,
+      amountLabel,
+      status: currentStatus === "active" || currentStatus === "trialing" ? currentStatus : "confirmed",
+      issuedAt: new Date().toISOString(),
+      periodEnd,
+    };
+  }, [currentPlan, currentProvider, currentStatus, periodEnd, plans, receipts, workspaceName]);
+
+  const displayedTicket = activeReceipt ?? (showSuccessTicket ? successReceipt : null);
+  const isSuccessModal = !activeReceipt && showSuccessTicket;
+
+  useEffect(() => {
+    if (!displayedTicket) return;
+    const id = ticketOverlayIdRef.current;
+    pushOverlay(id);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isTopOverlay(id)) {
+        setActiveReceipt(null);
+        setShowSuccessTicket(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      popOverlay(id);
+    };
+  }, [displayedTicket]);
 
   const startCheckout = async (
     plan: "starter" | "pro" | "agency",
@@ -409,10 +456,23 @@ export function BillingClient({
       {checkoutSuccess && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]"
         >
-          <CheckCircle className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
-          Payment received — your plan activates automatically once the payment provider confirms the receipt.
+          <span className="flex items-center gap-2.5">
+            <CheckCircle className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
+            Payment received — your plan activates automatically once the payment provider confirms the receipt.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveReceipt(null);
+              setShowSuccessTicket(true);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] ring-1 ring-[#BFDBFE] transition-colors hover:bg-[#F4F8FF]"
+          >
+            <Ticket className="h-3.5 w-3.5" weight="duotone" />
+            View confirmation ticket
+          </button>
         </div>
       )}
 
@@ -755,16 +815,40 @@ export function BillingClient({
 
       {/* Invoices & Receipts */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[#0B0D12]">
-            Invoices &amp; receipts
-          </h2>
-          {invoiceDetails.companyName && (
-            <span className="text-xs text-[#667085]">
-              Billed to {invoiceDetails.companyName}
-              {invoiceDetails.taxId ? ` · ${invoiceDetails.taxId}` : ""}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[#0B0D12]">
+              Invoices &amp; receipts
+            </h2>
+            <p className="text-xs text-[#667085]">
+              {receipts.length} {receipts.length === 1 ? "receipt" : "receipts"} on file
+              {invoiceDetails.companyName
+                ? ` · Billed to ${invoiceDetails.companyName}${invoiceDetails.taxId ? ` (${invoiceDetails.taxId})` : ""}`
+                : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setEditBillingOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F4F8FF] hover:text-[#1D4ED8]"
+              >
+                <PencilSimple className="h-3.5 w-3.5" />
+                Edit billing details
+              </button>
+            )}
+            {receipts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveReceipt(receipts[0])}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1D4ED8] ring-1 ring-[#DBEAFE] transition-colors hover:bg-[#DBEAFE]/60"
+              >
+                <Ticket className="h-3.5 w-3.5" weight="duotone" />
+                Latest receipt ticket
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
@@ -789,19 +873,23 @@ export function BillingClient({
                     <th className="px-4 py-3 font-medium">Provider</th>
                     <th className="px-4 py-3 font-medium">Amount</th>
                     <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-5 py-3 text-right font-medium">Receipt</th>
+                    <th className="px-5 py-3 text-right font-medium">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2F4F7]">
                   {receipts.map((row) => (
-                    <tr key={row.id} className="transition-colors hover:bg-[#FAFAFB]">
+                    <tr
+                      key={row.id}
+                      onClick={() => setActiveReceipt(row)}
+                      className="cursor-pointer transition-colors hover:bg-[#F4F8FF]/60"
+                    >
                       <td
                         suppressHydrationWarning
                         className="px-5 py-3.5 text-[#525866] tabular-nums"
                       >
                         {formatLocalDate(row.issuedAt)}
                       </td>
-                      <td className="px-4 py-3.5 font-medium text-[#0B0D12] tabular-nums">
+                      <td className="px-4 py-3.5 font-mono font-semibold text-[#0B0D12] tabular-nums">
                         {row.reference}
                       </td>
                       <td className="px-4 py-3.5 text-[#344054]">{row.description}</td>
@@ -809,16 +897,23 @@ export function BillingClient({
                       <td className="px-4 py-3.5 font-medium text-[#0B0D12] tabular-nums">
                         {row.amountLabel}
                       </td>
-                      <td className="px-4 py-3.5 capitalize text-[#1D4ED8]">
-                        {row.status}
+                      <td className="px-4 py-3.5">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-medium capitalize text-[#1D4ED8]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                          {row.status}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <button
                           type="button"
-                          onClick={() => setActiveReceipt(row)}
-                          className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveReceipt(row);
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
                         >
-                          View receipt
+                          <Ticket className="h-3.5 w-3.5" weight="duotone" />
+                          View ticket
                         </button>
                       </td>
                     </tr>
@@ -903,93 +998,64 @@ export function BillingClient({
         </form>
       </DialogModal>
 
-      {/* Printable Formal Receipt Modal */}
-      <DialogModal
-        open={Boolean(activeReceipt)}
-        onClose={() => setActiveReceipt(null)}
-        title="Payment receipt"
-        subtitle={activeReceipt?.reference}
-        maxWidthClass="max-w-lg"
-      >
-        {activeReceipt && (
-          <div className="space-y-5 text-xs">
-            <div className="flex items-start justify-between border-b border-[#EAECEF] pb-4">
-              <div>
-                <p className="font-display text-base font-semibold text-[#0B0D12]">
-                  InboxHog
-                </p>
-                <p className="mt-0.5 text-[#667085]">support@inboxhog.com</p>
-              </div>
-              <div className="text-right tabular-nums">
-                <p className="font-medium text-[#0B0D12]">{activeReceipt.reference}</p>
-                <p suppressHydrationWarning className="mt-0.5 text-[#667085]">
-                  {formatLocalDate(activeReceipt.issuedAt)}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="font-medium text-[#667085]">Billed to</p>
-                <p className="mt-1 font-medium text-[#0B0D12]">
-                  {invoiceDetails.companyName || workspaceName}
-                </p>
-                {customerEmail && <p className="text-[#525866]">{customerEmail}</p>}
-                {invoiceDetails.taxId && (
-                  <p className="mt-0.5 text-[#525866]">Tax ID: {invoiceDetails.taxId}</p>
-                )}
-                {invoiceDetails.address && (
-                  <p className="mt-0.5 whitespace-pre-line text-[#525866]">
-                    {invoiceDetails.address}
-                  </p>
-                )}
-              </div>
-              <div className="sm:text-right">
-                <p className="font-medium text-[#667085]">Payment method</p>
-                <p className="mt-1 font-medium text-[#0B0D12]">{activeReceipt.provider}</p>
-                <p className="mt-0.5 capitalize text-[#1D4ED8]">{activeReceipt.status}</p>
-              </div>
-            </div>
-
-            <div className="overflow-hidden rounded-xl border border-[#EAECEF]">
-              <div className="flex items-center justify-between bg-[#FAFAFB] px-4 py-2.5 font-medium text-[#667085]">
-                <span>Description</span>
-                <span>Amount</span>
-              </div>
-              <div className="flex items-center justify-between px-4 py-3.5 text-[#0B0D12]">
-                <div>
-                  <p className="font-medium">{activeReceipt.description}</p>
-                  {activeReceipt.periodEnd && (
-                    <p suppressHydrationWarning className="mt-0.5 text-[11px] text-[#667085]">
-                      Current period ends {formatLocalDate(activeReceipt.periodEnd)}
-                    </p>
-                  )}
-                </div>
-                <span className="font-semibold tabular-nums">{activeReceipt.amountLabel}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 print:hidden">
-              <button
-                type="button"
-                onClick={() => setActiveReceipt(null)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7]"
-              >
-                <X className="h-3.5 w-3.5" />
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print / Save PDF
-              </button>
+      {/* Animated Ticket Confirmation / Receipt Overlay */}
+      <AnimatePresence>
+        {displayedTicket && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isSuccessModal ? "Payment confirmation" : "Payment receipt"}
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 print:static print:inset-auto print:block print:p-0"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+              onClick={() => {
+                setActiveReceipt(null);
+                setShowSuccessTicket(false);
+              }}
+              className="fixed inset-0 bg-[#0B0D12]/30 backdrop-blur-[3px] print:hidden"
+            />
+            <div className="relative z-10 w-full max-w-[410px] py-4 print:max-w-full print:py-0">
+              <TicketConfirmationCard
+                receiptId={displayedTicket.reference}
+                amount={displayedTicket.amountLabel}
+                issuedAt={displayedTicket.issuedAt}
+                status={displayedTicket.status}
+                description={displayedTicket.description}
+                provider={displayedTicket.provider}
+                billedToName={invoiceDetails.companyName || workspaceName}
+                billedToEmail={customerEmail}
+                taxId={invoiceDetails.taxId}
+                address={invoiceDetails.address}
+                periodEnd={displayedTicket.periodEnd}
+                heading={isSuccessModal ? "Thank you!" : "Payment receipt"}
+                subheading={
+                  isSuccessModal
+                    ? "Your InboxHog payment is confirmed"
+                    : "Issued by Buildkar Media"
+                }
+                celebrate={isSuccessModal}
+                onClose={() => {
+                  setActiveReceipt(null);
+                  setShowSuccessTicket(false);
+                }}
+                primaryActionLabel={isSuccessModal ? "Continue to billing" : undefined}
+                onPrimaryAction={
+                  isSuccessModal
+                    ? () => {
+                        setActiveReceipt(null);
+                        setShowSuccessTicket(false);
+                      }
+                    : undefined
+                }
+              />
             </div>
           </div>
         )}
-      </DialogModal>
+      </AnimatePresence>
     </div>
   );
 }
