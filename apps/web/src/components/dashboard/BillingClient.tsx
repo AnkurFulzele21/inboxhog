@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   CheckCircle,
@@ -13,6 +13,11 @@ import type { DodoPlanDefinition } from "@inboxhog/shared";
 import type { WorkspaceUsageSnapshot } from "@/lib/usage-quotas";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
+import {
+  recordPendingCheckout,
+  useCheckoutRecovery,
+  type CheckoutRecoveryNotice,
+} from "@/lib/checkout-recovery";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { notifyDashboard } from "@/components/dashboard/DashboardNotifications";
@@ -154,6 +159,40 @@ export function BillingClient({
   const [cancellingRazorpay, setCancellingRazorpay] = useState(false);
   const [cancelScheduled, setCancelScheduled] = useState(cancelAtPeriodEnd);
   const [error, setError] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] =
+    useState<CheckoutRecoveryNotice | null>(null);
+  const stallTimerRef = useRef<number | null>(null);
+
+  const clearStallTimer = useCallback(() => {
+    if (stallTimerRef.current !== null) {
+      window.clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  }, []);
+
+  const resetButtons = useCallback(() => {
+    clearStallTimer();
+    setLoadingAction(null);
+    setOpeningPortal(false);
+  }, [clearStallTimer]);
+
+  const handleRecoveryNotice = useCallback((notice: CheckoutRecoveryNotice) => {
+    setError(null);
+    setCheckoutNotice(notice);
+    notifyDashboard({
+      message: `${notice.title}. ${notice.message}`,
+      tone: "info",
+    });
+  }, []);
+
+  useCheckoutRecovery({
+    onResetButtons: resetButtons,
+    onNotice: handleRecoveryNotice,
+  });
+
+  useEffect(() => {
+    return () => clearStallTimer();
+  }, [clearStallTimer]);
 
   // Invoices & Billing Details
   const [invoiceDetails, setInvoiceDetails] =
@@ -171,7 +210,16 @@ export function BillingClient({
       gateway: targetGateway === "razorpay" ? "razorpay" : "dodo_payments",
       cycle,
     });
+    const effectiveCycle =
+      targetGateway === "razorpay"
+        ? hasAnnualRazorpay && cycle === "annually"
+          ? "annually"
+          : "monthly"
+        : hasAnnualDodo && cycle === "annually"
+          ? "annually"
+          : "monthly";
     setError(null);
+    setCheckoutNotice(null);
     setLoadingAction(`${targetGateway}:${plan}`);
     try {
       const endpoint =
@@ -182,11 +230,11 @@ export function BillingClient({
         targetGateway === "razorpay"
           ? {
               plan,
-              cycle: hasAnnualRazorpay && cycle === "annually" ? "annually" : "monthly",
+              cycle: effectiveCycle,
             }
           : {
               plan,
-              cycle: hasAnnualDodo && cycle === "annually" ? "annually" : "monthly",
+              cycle: effectiveCycle,
               applyLaunchCoupon: false,
             };
       const res = await fetch(endpoint, {
@@ -196,6 +244,8 @@ export function BillingClient({
       });
       const data = (await res.json().catch(() => ({}))) as {
         checkoutUrl?: string;
+        sessionId?: string | null;
+        subscriptionId?: string;
         error?: string;
       };
       if (!res.ok || !data.checkoutUrl) {
@@ -208,10 +258,20 @@ export function BillingClient({
       if (!allowed) {
         throw new Error("Blocked unexpected checkout redirect URL.");
       }
+      recordPendingCheckout({
+        provider: targetGateway === "razorpay" ? "razorpay" : "dodo_payments",
+        plan,
+        cycle: effectiveCycle,
+        subscriptionId: data.subscriptionId,
+        sessionId: data.sessionId ?? undefined,
+      });
+      clearStallTimer();
+      stallTimerRef.current = window.setTimeout(() => {
+        setLoadingAction(null);
+      }, 15_000);
       window.location.assign(data.checkoutUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed.");
-    } finally {
       setLoadingAction(null);
     }
   };
@@ -354,6 +414,15 @@ export function BillingClient({
           <CheckCircle className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
           Payment received — your plan activates automatically once the payment provider confirms the receipt.
         </div>
+      )}
+
+      {checkoutNotice && (
+        <StatusNotice
+          tone="info"
+          title={checkoutNotice.title}
+          message={checkoutNotice.message}
+          onDismiss={() => setCheckoutNotice(null)}
+        />
       )}
 
       {error && (

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Check,
   CreditCard,
+  Info,
   SignOut,
   X,
 } from "@phosphor-icons/react";
@@ -15,6 +16,11 @@ import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
 import { isAllowedRazorpayRedirectUrl } from "@/lib/billing-urls";
+import {
+  recordPendingCheckout,
+  useCheckoutRecovery,
+  type CheckoutRecoveryNotice,
+} from "@/lib/checkout-recovery";
 import { cn } from "@/lib/utils";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 
@@ -90,6 +96,35 @@ export function SubscribeGateClient({
   const [cycle, setCycle] = useState<"monthly" | "annually">(initialCycle);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] =
+    useState<CheckoutRecoveryNotice | null>(null);
+  const stallTimerRef = useRef<number | null>(null);
+
+  const clearStallTimer = useCallback(() => {
+    if (stallTimerRef.current !== null) {
+      window.clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  }, []);
+
+  const resetButtons = useCallback(() => {
+    clearStallTimer();
+    setBusyAction(null);
+  }, [clearStallTimer]);
+
+  const handleRecoveryNotice = useCallback((notice: CheckoutRecoveryNotice) => {
+    setError(null);
+    setCheckoutNotice(notice);
+  }, []);
+
+  useCheckoutRecovery({
+    onResetButtons: resetButtons,
+    onNotice: handleRecoveryNotice,
+  });
+
+  useEffect(() => {
+    return () => clearStallTimer();
+  }, [clearStallTimer]);
 
   async function startTrial(planId: "starter" | "pro") {
     trackAnalyticsEvent("trial_started", { plan: planId, source: "subscribe" });
@@ -127,7 +162,9 @@ export function SubscribeGateClient({
       gateway: "dodo_payments",
       cycle,
     });
+    const effectiveCycle = hasAnnualDodo && cycle === "annually" ? "annually" : "monthly";
     setError(null);
+    setCheckoutNotice(null);
     setBusyAction(`dodo:${planId}`);
     try {
       const res = await fetch("/api/billing/checkout", {
@@ -135,13 +172,14 @@ export function SubscribeGateClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           plan: planId,
-          cycle: hasAnnualDodo && cycle === "annually" ? "annually" : "monthly",
+          cycle: effectiveCycle,
           applyLaunchCoupon: false,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         checkoutUrl?: string;
+        sessionId?: string | null;
       };
       if (!res.ok || !data.checkoutUrl) {
         setError(data.error || "Could not launch Dodo Payments checkout.");
@@ -153,6 +191,16 @@ export function SubscribeGateClient({
         setBusyAction(null);
         return;
       }
+      recordPendingCheckout({
+        provider: "dodo_payments",
+        plan: planId,
+        cycle: effectiveCycle,
+        sessionId: data.sessionId ?? undefined,
+      });
+      clearStallTimer();
+      stallTimerRef.current = window.setTimeout(() => {
+        setBusyAction(null);
+      }, 15_000);
       window.location.assign(data.checkoutUrl);
     } catch {
       setError("Unable to reach Dodo Payments right now. Please try again.");
@@ -166,7 +214,9 @@ export function SubscribeGateClient({
       gateway: "razorpay",
       cycle,
     });
+    const effectiveCycle = hasAnnualRazorpay && cycle === "annually" ? "annually" : "monthly";
     setError(null);
+    setCheckoutNotice(null);
     setBusyAction(`razorpay:${planId}`);
     try {
       const res = await fetch("/api/billing/razorpay/checkout", {
@@ -174,12 +224,13 @@ export function SubscribeGateClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           plan: planId,
-          cycle: hasAnnualRazorpay && cycle === "annually" ? "annually" : "monthly",
+          cycle: effectiveCycle,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         checkoutUrl?: string;
+        subscriptionId?: string;
       };
       if (!res.ok || !data.checkoutUrl) {
         setError(data.error || "Could not launch Razorpay checkout.");
@@ -191,6 +242,16 @@ export function SubscribeGateClient({
         setBusyAction(null);
         return;
       }
+      recordPendingCheckout({
+        provider: "razorpay",
+        plan: planId,
+        cycle: effectiveCycle,
+        subscriptionId: data.subscriptionId,
+      });
+      clearStallTimer();
+      stallTimerRef.current = window.setTimeout(() => {
+        setBusyAction(null);
+      }, 15_000);
       window.location.assign(data.checkoutUrl);
     } catch {
       setError("Unable to reach Razorpay right now. Please try again.");
@@ -323,9 +384,25 @@ export function SubscribeGateClient({
           </div>
         )}
 
+        {checkoutNotice && (
+          <div className="mx-auto mt-6 max-w-2xl">
+            <StatusNotice
+              tone="info"
+              title={checkoutNotice.title}
+              message={checkoutNotice.message}
+              onDismiss={() => setCheckoutNotice(null)}
+            />
+          </div>
+        )}
+
         {error && (
           <div className="mx-auto mt-6 max-w-2xl">
-            <StatusNotice tone="error" title="Could not continue" message={error} />
+            <StatusNotice
+              tone="error"
+              title="Could not continue"
+              message={error}
+              onDismiss={() => setError(null)}
+            />
           </div>
         )}
 
@@ -541,6 +618,35 @@ export function SubscribeGateClient({
           </p>
         </div>
       </main>
+
+      {/* Floating bottom-right fail-safe toast popup */}
+      {checkoutNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 right-4 z-50 flex max-w-[360px] items-start gap-3 rounded-2xl border border-[#BFDBFE] bg-white p-4 text-left shadow-[0_20px_50px_rgba(11,19,43,0.18)]"
+        >
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]">
+            <Info className="h-4 w-4" weight="fill" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#0B0D12]">
+              {checkoutNotice.title}
+            </p>
+            <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#525866]">
+              {checkoutNotice.message}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss payment notice"
+            onClick={() => setCheckoutNotice(null)}
+            className="shrink-0 rounded-full p-1 text-[#64748B] transition-colors hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+          >
+            <X className="h-3.5 w-3.5" weight="bold" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
