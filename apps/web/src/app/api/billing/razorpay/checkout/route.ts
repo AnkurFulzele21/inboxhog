@@ -9,12 +9,19 @@ import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
+  cycle: z.enum(["monthly", "annually"]).default("monthly"),
 });
 
 function getRazorpayPlanId(plan: "starter" | "pro" | "agency"): string {
   if (plan === "starter") return process.env.RAZORPAY_PLAN_STARTER_ID?.trim() ?? "";
   if (plan === "pro") return process.env.RAZORPAY_PLAN_PRO_ID?.trim() ?? "";
   return process.env.RAZORPAY_PLAN_AGENCY_ID?.trim() ?? "";
+}
+
+function getRazorpayAnnualPlanId(plan: "starter" | "pro" | "agency"): string {
+  if (plan === "starter") return process.env.RAZORPAY_PLAN_STARTER_ANNUAL_ID?.trim() ?? "";
+  if (plan === "pro") return process.env.RAZORPAY_PLAN_PRO_ANNUAL_ID?.trim() ?? "";
+  return process.env.RAZORPAY_PLAN_AGENCY_ANNUAL_ID?.trim() ?? "";
 }
 
 export async function POST(request: NextRequest) {
@@ -74,7 +81,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid plan." }, { status: 400 });
   }
 
-  const planId = getRazorpayPlanId(parsed.data.plan);
+  const annualPlanId = getRazorpayAnnualPlanId(parsed.data.plan);
+  const effectiveCycle: "monthly" | "annually" =
+    parsed.data.cycle === "annually" && annualPlanId ? "annually" : "monthly";
+  const planId =
+    effectiveCycle === "annually"
+      ? annualPlanId
+      : getRazorpayPlanId(parsed.data.plan);
   if (!planId) {
     return NextResponse.json(
       {
@@ -134,7 +147,7 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify({
         plan_id: planId,
-        total_count: 120,
+        total_count: effectiveCycle === "annually" ? 10 : 120,
         quantity: 1,
         customer_notify: 1,
         expire_by: Math.floor(Date.now() / 1000) + 86_400,
@@ -142,6 +155,7 @@ export async function POST(request: NextRequest) {
           workspace_id: context.workspaceId,
           user_id: context.userId,
           plan: parsed.data.plan,
+          cycle: effectiveCycle,
         },
       }),
       signal: AbortSignal.timeout(15_000),
@@ -173,6 +187,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       checkoutUrl: data.short_url,
       subscriptionId: data.id,
+      effectiveCycle,
     });
   } catch {
     return NextResponse.json(

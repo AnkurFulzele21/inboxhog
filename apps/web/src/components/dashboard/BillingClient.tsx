@@ -111,9 +111,11 @@ export function BillingClient({
   isAdmin,
   dodoReady,
   razorpayReady = false,
+  hasAnnualDodo = false,
+  hasAnnualRazorpay = false,
   checkoutSuccess,
   selectedPlan = null,
-  initialCycle = "annually",
+  initialCycle = "monthly",
   usage = null,
   customerEmail = "",
   workspaceName = "My Studio",
@@ -131,6 +133,8 @@ export function BillingClient({
   isAdmin: boolean;
   dodoReady: boolean;
   razorpayReady?: boolean;
+  hasAnnualDodo?: boolean;
+  hasAnnualRazorpay?: boolean;
   checkoutSuccess: boolean;
   selectedPlan?: "starter" | "pro" | "agency" | null;
   initialCycle?: "monthly" | "annually";
@@ -143,7 +147,12 @@ export function BillingClient({
   const defaultGateway: "dodo" | "razorpay" =
     !dodoReady && razorpayReady ? "razorpay" : "dodo";
   const [gateway, setGateway] = useState<"dodo" | "razorpay">(defaultGateway);
-  const [cycle, setCycle] = useState<"monthly" | "annually">(initialCycle);
+  const activeHasAnnual = gateway === "razorpay" ? hasAnnualRazorpay : hasAnnualDodo;
+  const [cycle, setCycle] = useState<"monthly" | "annually">(
+    initialCycle === "annually" && activeHasAnnual ? "annually" : "monthly"
+  );
+  const effectiveCycle: "monthly" | "annually" =
+    activeHasAnnual && cycle === "annually" ? "annually" : "monthly";
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [cancellingRazorpay, setCancellingRazorpay] = useState(false);
@@ -170,8 +179,15 @@ export function BillingClient({
           : "/api/billing/checkout";
       const payload =
         targetGateway === "razorpay"
-          ? { plan }
-          : { plan, cycle, applyLaunchCoupon: true };
+          ? {
+              plan,
+              cycle: hasAnnualRazorpay && cycle === "annually" ? "annually" : "monthly",
+            }
+          : {
+              plan,
+              cycle: hasAnnualDodo && cycle === "annually" ? "annually" : "monthly",
+              applyLaunchCoupon: !(hasAnnualDodo && cycle === "annually"),
+            };
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -432,38 +448,40 @@ export function BillingClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Billing cycle"
-              className="inline-flex rounded-full border border-[#EAECEF] bg-white p-0.5 text-xs font-medium"
-            >
-              <button
-                type="button"
-                aria-pressed={cycle === "monthly"}
-                onClick={() => setCycle("monthly")}
-                className={cn(
-                  "rounded-full px-3 py-1.5 transition-all",
-                  cycle === "monthly"
-                    ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12]"
-                )}
+            {activeHasAnnual && (
+              <div
+                role="group"
+                aria-label="Billing cycle"
+                className="inline-flex rounded-full border border-[#EAECEF] bg-white p-0.5 text-xs font-medium"
               >
-                Monthly
-              </button>
-              <button
-                type="button"
-                aria-pressed={cycle === "annually"}
-                onClick={() => setCycle("annually")}
-                className={cn(
-                  "rounded-full px-3 py-1.5 transition-all",
-                  cycle === "annually"
-                    ? "bg-[#1D4ED8] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12]"
-                )}
-              >
-                Annually · 20% off
-              </button>
-            </div>
+                <button
+                  type="button"
+                  aria-pressed={effectiveCycle === "monthly"}
+                  onClick={() => setCycle("monthly")}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 transition-all",
+                    effectiveCycle === "monthly"
+                      ? "bg-[#0B0D12] text-white"
+                      : "text-[#525866] hover:text-[#0B0D12]"
+                  )}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={effectiveCycle === "annually"}
+                  onClick={() => setCycle("annually")}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 transition-all",
+                    effectiveCycle === "annually"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "text-[#525866] hover:text-[#0B0D12]"
+                  )}
+                >
+                  Annually · 20% off
+                </button>
+              </div>
+            )}
 
             <div
               role="group"
@@ -506,9 +524,14 @@ export function BillingClient({
             const isHighlighted = selectedPlan
               ? plan.id === selectedPlan
               : plan.id === "pro";
-            const usdPrice =
-              cycle === "annually" ? plan.discountedLaunchUsd : plan.monthlyPriceUsd;
-            const inrPrice = plan.monthlyPriceInr;
+            const dodoAnnualActive = hasAnnualDodo && cycle === "annually";
+            const razorpayAnnualActive = hasAnnualRazorpay && cycle === "annually";
+            const usdLabel = dodoAnnualActive
+              ? `$${plan.discountedLaunchUsd}`
+              : `$${(plan.monthlyPriceUsd * 0.8).toFixed(2)}`;
+            const inrPrice = razorpayAnnualActive
+              ? plan.annualMonthlyInr
+              : plan.monthlyPriceInr;
             const inrLabel = `₹${inrPrice.toLocaleString("en-IN")}`;
 
             return (
@@ -544,9 +567,9 @@ export function BillingClient({
                 <div className="mt-6">
                   <div className="flex items-baseline gap-2">
                     <span className="font-display text-4xl font-semibold tracking-[-0.03em] text-[#0B0D12] tabular-nums">
-                      {gateway === "razorpay" ? inrLabel : `$${usdPrice}`}
+                      {gateway === "razorpay" ? inrLabel : usdLabel}
                     </span>
-                    {gateway !== "razorpay" && cycle === "annually" && (
+                    {gateway !== "razorpay" && !dodoAnnualActive && (
                       <span className="text-sm text-[#98A2B3] line-through tabular-nums">
                         ${plan.monthlyPriceUsd}
                       </span>
@@ -555,8 +578,12 @@ export function BillingClient({
                   </div>
                   <p className="mt-1 text-[11px] text-[#667085] tabular-nums">
                     {gateway === "razorpay"
-                      ? `Or $${usdPrice}/mo USD via Dodo Payments`
-                      : `Or ${inrLabel}/mo INR via Razorpay`}
+                      ? razorpayAnnualActive
+                        ? `Billed annually · Or ${usdLabel}/mo USD via Dodo`
+                        : `Billed monthly · Or ${usdLabel}/mo USD via Dodo`
+                      : dodoAnnualActive
+                        ? `Billed annually · Or ${inrLabel}/mo INR via Razorpay`
+                        : `Billed monthly · ${launchCoupon} (20% off) auto-applied`}
                   </p>
                 </div>
 
@@ -629,7 +656,7 @@ export function BillingClient({
                           ? "Opening Dodo Payments…"
                           : !dodoReady
                             ? "Dodo Payments (unavailable)"
-                            : `Pay with Dodo Payments ($${usdPrice}/mo)`}
+                            : `Pay with Dodo Payments (${usdLabel}/mo)`}
                     </button>
                   </div>
                 )}
@@ -812,7 +839,7 @@ export function BillingClient({
                 <p className="font-display text-base font-semibold text-[#0B0D12]">
                   InboxHog
                 </p>
-                <p className="mt-0.5 text-[#667085]">billing@inboxhog.com</p>
+                <p className="mt-0.5 text-[#667085]">support@inboxhog.com</p>
               </div>
               <div className="text-right tabular-nums">
                 <p className="font-medium text-[#0B0D12]">{activeReceipt.reference}</p>

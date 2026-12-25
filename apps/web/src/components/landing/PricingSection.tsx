@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   INBOXHOG_PRICING_PLANS,
   PricingComponent,
-  type BillingCycle,
 } from "@/components/ui/pricing-card";
 
 /**
@@ -14,11 +12,10 @@ import {
  */
 export function PricingSection() {
   const router = useRouter();
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("annually");
 
-  const handlePlanSelect = (planId: string, cycle: BillingCycle) => {
+  const handlePlanSelect = (planId: string) => {
     router.push(
-      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
+      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=monthly`
     );
   };
 
@@ -26,8 +23,6 @@ export function PricingSection() {
     <section id="pricing" className="bg-transparent py-16 md:py-24">
       <PricingComponent
         plans={INBOXHOG_PRICING_PLANS}
-        billingCycle={billingCycle}
-        onCycleChange={setBillingCycle}
         onPlanSelect={handlePlanSelect}
         heading={
           <>

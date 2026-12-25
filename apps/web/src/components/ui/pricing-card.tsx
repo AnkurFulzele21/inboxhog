@@ -7,6 +7,7 @@ import { ArrowRight, Check, Copy, Terminal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type BillingCycle = "monthly" | "annually";
+export type PricingCurrency = "usd" | "inr";
 
 export interface PricingFeature {
   name: string;
@@ -20,6 +21,8 @@ export interface PriceTier {
   name: string;
   description: string;
   priceMonthly: number;
+  launchPriceUsd: number;
+  priceMonthlyInr: number;
   priceAnnually: number;
   monthlyEquivalentAnnually: number;
   isPopular: boolean;
@@ -32,8 +35,10 @@ export interface PriceTier {
 export interface PricingComponentProps
   extends React.HTMLAttributes<HTMLDivElement> {
   plans: [PriceTier, PriceTier, PriceTier];
-  billingCycle: BillingCycle;
-  onCycleChange: (cycle: BillingCycle) => void;
+  billingCycle?: BillingCycle;
+  onCycleChange?: (cycle: BillingCycle) => void;
+  currency?: PricingCurrency;
+  onCurrencyChange?: (currency: PricingCurrency) => void;
   onPlanSelect: (planId: string, cycle: BillingCycle) => void;
   heading?: React.ReactNode;
   subheading?: string;
@@ -129,6 +134,8 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     description:
       "Solo creators turning Instagram Reels into inbound DM leads.",
     priceMonthly: 29,
+    launchPriceUsd: 23.2,
+    priceMonthlyInr: 2499,
     priceAnnually: 278,
     monthlyEquivalentAnnually: 23,
     isPopular: false,
@@ -146,6 +153,8 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     description:
       "Growing brands running AI Closer, CLI & Remote MCP agents.",
     priceMonthly: 79,
+    launchPriceUsd: 63.2,
+    priceMonthlyInr: 6499,
     priceAnnually: 758,
     monthlyEquivalentAnnually: 63,
     isPopular: true,
@@ -164,6 +173,8 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     description:
       "Studios managing creator portfolios, BYO AI keys & client agents.",
     priceMonthly: 199,
+    launchPriceUsd: 159.2,
+    priceMonthlyInr: 16499,
     priceAnnually: 1910,
     monthlyEquivalentAnnually: 159,
     isPopular: false,
@@ -260,8 +271,10 @@ function ComparisonCell({
 
 export function PricingComponent({
   plans,
-  billingCycle,
-  onCycleChange,
+  billingCycle: _billingCycle,
+  onCycleChange: _onCycleChange,
+  currency: controlledCurrency,
+  onCurrencyChange,
   onPlanSelect,
   heading,
   subheading,
@@ -269,6 +282,13 @@ export function PricingComponent({
   className,
   ...props
 }: PricingComponentProps) {
+  const [internalCurrency, setInternalCurrency] =
+    React.useState<PricingCurrency>("usd");
+  const activeCurrency = controlledCurrency ?? internalCurrency;
+  const setCurrency = (next: PricingCurrency) => {
+    if (onCurrencyChange) onCurrencyChange(next);
+    else setInternalCurrency(next);
+  };
   const [copiedDocker, setCopiedDocker] = React.useState(false);
   const [expandedPlanIds, setExpandedPlanIds] = React.useState<string[]>([]);
 
@@ -321,26 +341,26 @@ export function PricingComponent({
         </header>
       )}
 
-      {/* Monthly / Annually Pill Toggle */}
+      {/* Currency Pill Toggle (USD Global / INR India) */}
       <div className="mb-10 flex justify-center">
         <div
           role="group"
-          aria-label="Select billing cycle"
+          aria-label="Select currency"
           className="inline-flex items-center rounded-full border border-[#E4E7EC] bg-white p-1 shadow-[0_2px_10px_rgba(11,13,18,0.05)]"
         >
           {(
             [
-              { id: "monthly", label: "Monthly" },
-              { id: "annually", label: "Annually" },
+              { id: "usd", label: "Global · USD $", badge: "VIBE20 −20%" },
+              { id: "inr", label: "India · INR ₹", badge: "UPI & Cards" },
             ] as const
           ).map((option) => {
-            const active = billingCycle === option.id;
+            const active = activeCurrency === option.id;
             return (
               <button
                 key={option.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onCycleChange(option.id)}
+                onClick={() => setCurrency(option.id)}
                 className={cn(
                   "relative inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
                   active ? "text-white" : "text-[#525866] hover:text-[#0B0D12]"
@@ -348,24 +368,22 @@ export function PricingComponent({
               >
                 {active && (
                   <motion.span
-                    layoutId="pricing-billing-pill"
+                    layoutId="pricing-currency-pill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
                     className="absolute inset-0 rounded-full bg-[#1D4ED8] shadow-[0_4px_14px_rgba(29,78,216,0.28)]"
                   />
                 )}
                 <span className="relative z-10">{option.label}</span>
-                {option.id === "annually" && (
-                  <span
-                    className={cn(
-                      "relative z-10 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors",
-                      active
-                        ? "bg-white/20 text-white"
-                        : "bg-[#EFF6FF] text-[#1D4ED8]"
-                    )}
-                  >
-                    Save 20%
-                  </span>
-                )}
+                <span
+                  className={cn(
+                    "relative z-10 hidden rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:inline-block",
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-[#EFF6FF] text-[#1D4ED8]"
+                  )}
+                >
+                  {option.badge}
+                </span>
               </button>
             );
           })}
@@ -377,10 +395,10 @@ export function PricingComponent({
         <div className="grid items-stretch gap-6 md:grid-cols-3 lg:gap-7">
           {plans.map((plan) => {
             const isFeatured = plan.isPopular;
-            const displayMonthly =
-              billingCycle === "monthly"
-                ? plan.priceMonthly
-                : plan.monthlyEquivalentAnnually;
+            const displayPrice =
+              activeCurrency === "inr"
+                ? `₹${plan.priceMonthlyInr.toLocaleString("en-IN")}`
+                : `$${plan.launchPriceUsd.toFixed(2)}`;
             const suffix = "/mo";
             const extraCount = Math.max(0, plan.features.length - 6);
             const isExpanded = expandedPlanIds.includes(plan.id);
@@ -416,24 +434,26 @@ export function PricingComponent({
 
                 {/* Price */}
                 <div className="mt-5">
-                  <div className="flex items-baseline gap-1">
+                  <div className="flex items-baseline gap-2">
                     <span className="font-display text-[2.75rem] font-semibold leading-none tracking-[-0.04em] text-[#0B0D12] tabular-nums">
-                      ${displayMonthly}
+                      {displayPrice}
                     </span>
+                    {activeCurrency === "usd" && (
+                      <span className="text-sm text-[#94A3B8] line-through tabular-nums">
+                        ${plan.priceMonthly}
+                      </span>
+                    )}
                     <span className="text-sm font-medium text-[#64748B]">
                       {suffix}
                     </span>
                   </div>
-                  {billingCycle === "annually" ? (
-                    <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#525866] tabular-nums">
-                      <span>Billed annually (${plan.priceAnnually}/yr)</span>
-                      <span className="text-[#94A3B8] line-through">
-                        ${plan.priceMonthly}/mo
-                      </span>
+                  {activeCurrency === "inr" ? (
+                    <p className="mt-2 text-xs text-[#525866]">
+                      Billed monthly via Razorpay (UPI &amp; Cards) · 7-day trial
                     </p>
                   ) : (
                     <p className="mt-2 text-xs text-[#525866]">
-                      7-day free trial · Cancel anytime
+                      Launch rate (VIBE20) · Billed monthly · 7-day trial
                     </p>
                   )}
                 </div>
@@ -478,8 +498,8 @@ export function PricingComponent({
                 <div className="mt-6 pt-2">
                   <button
                     type="button"
-                    onClick={() => onPlanSelect(plan.id, billingCycle)}
-                    aria-label={`Select ${plan.name} plan for $${displayMonthly}${suffix}`}
+                    onClick={() => onPlanSelect(plan.id, "monthly")}
+                    aria-label={`Select ${plan.name} plan for ${displayPrice}${suffix}`}
                     className={cn(
                       "inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
                       isFeatured
@@ -631,17 +651,17 @@ export function PricingComponent({
 }
 
 export default function InboxHogPricingCard() {
-  const [cycle, setCycle] = React.useState<BillingCycle>("annually");
+  const [currency, setCurrency] = React.useState<PricingCurrency>("usd");
 
-  const handlePlanSelect = (planId: string, currentCycle: BillingCycle) => {
-    window.location.href = `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(currentCycle)}`;
+  const handlePlanSelect = (planId: string) => {
+    window.location.href = `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=monthly`;
   };
 
   return (
     <PricingComponent
       plans={INBOXHOG_PRICING_PLANS}
-      billingCycle={cycle}
-      onCycleChange={setCycle}
+      currency={currency}
+      onCurrencyChange={setCurrency}
       onPlanSelect={handlePlanSelect}
     />
   );

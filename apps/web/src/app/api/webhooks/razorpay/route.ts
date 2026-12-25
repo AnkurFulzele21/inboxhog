@@ -75,6 +75,42 @@ function toIsoFromUnixSeconds(value: number | null | undefined): string | undefi
   return new Date(value * 1000).toISOString();
 }
 
+function isMissingEventOrderingCol(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  return (
+    err?.code === "42703" ||
+    err?.code === "PGRST204" ||
+    /last_provider_event_at/i.test(err?.message ?? "")
+  );
+}
+
+interface ExistingSubRow {
+  workspace_id: string;
+  provider: string | null;
+  plan: string | null;
+  status: string | null;
+  external_subscription_id: string | null;
+  updated_at: string | null;
+  last_provider_event_at?: string | null;
+}
+
+function resolveAnyRazorpayPlan(
+  planId: string | undefined
+): "starter" | "pro" | "agency" | undefined {
+  const monthly = resolveRazorpayPlanFromPlanId(planId, {
+    starter: process.env.RAZORPAY_PLAN_STARTER_ID,
+    pro: process.env.RAZORPAY_PLAN_PRO_ID,
+    agency: process.env.RAZORPAY_PLAN_AGENCY_ID,
+  });
+  if (monthly) return monthly;
+  return resolveRazorpayPlanFromPlanId(planId, {
+    starter: process.env.RAZORPAY_PLAN_STARTER_ANNUAL_ID,
+    pro: process.env.RAZORPAY_PLAN_PRO_ANNUAL_ID,
+    agency: process.env.RAZORPAY_PLAN_AGENCY_ANNUAL_ID,
+  });
+}
+
 export async function POST(request: NextRequest) {
   const rl = enforceRateLimit(request, "webhooks:razorpay", {
     windowMs: 60_000,
@@ -179,32 +215,46 @@ export async function POST(request: NextRequest) {
   let effectivePlan: "free" | "starter" | "pro" | "agency" | undefined;
   let ignoredReason: string | undefined;
 
-  const resolvedPlan = resolveRazorpayPlanFromPlanId(entity.plan_id, {
-    starter: process.env.RAZORPAY_PLAN_STARTER_ID,
-    pro: process.env.RAZORPAY_PLAN_PRO_ID,
-    agency: process.env.RAZORPAY_PLAN_AGENCY_ID,
-  });
+  const resolvedPlan = resolveAnyRazorpayPlan(entity.plan_id);
   const nextStatus = mapRazorpaySubscriptionStatus(entity.status);
   const eventCreatedMs =
     typeof parsed.data.created_at === "number" && Number.isFinite(parsed.data.created_at)
       ? parsed.data.created_at * 1000
       : null;
+  const eventIso =
+    eventCreatedMs !== null
+      ? new Date(eventCreatedMs).toISOString()
+      : new Date().toISOString();
 
   try {
+    let hasEventOrderingCol = true;
     // 1. Prefer existing Razorpay binding so mutable notes can never hijack an existing sub.
-    const existingBySubRes = await admin
+    let existingBySubRes = await admin
       .from("subscriptions")
-      .select("workspace_id, provider, plan, status, external_subscription_id, updated_at")
+      .select(
+        "workspace_id, provider, plan, status, external_subscription_id, updated_at, last_provider_event_at"
+      )
       .eq("provider", "razorpay")
       .eq("external_subscription_id", entity.id)
       .limit(1)
       .maybeSingle();
 
+    if (existingBySubRes.error && isMissingEventOrderingCol(existingBySubRes.error)) {
+      hasEventOrderingCol = false;
+      existingBySubRes = await admin
+        .from("subscriptions")
+        .select("workspace_id, provider, plan, status, external_subscription_id, updated_at")
+        .eq("provider", "razorpay")
+        .eq("external_subscription_id", entity.id)
+        .limit(1)
+        .maybeSingle();
+    }
+
     if (existingBySubRes.error) {
       throw new Error(existingBySubRes.error.message);
     }
 
-    let existingRow = existingBySubRes.data;
+    let existingRow = existingBySubRes.data as ExistingSubRow | null;
     if (existingRow?.workspace_id) {
       workspaceId = existingRow.workspace_id;
     } else {
@@ -214,15 +264,30 @@ export async function POST(request: NextRequest) {
           : "";
       if (rawNoteWorkspaceId && UUID_RE.test(rawNoteWorkspaceId)) {
         workspaceId = rawNoteWorkspaceId;
-        const existingWsRes = await admin
+        const wsSelect = hasEventOrderingCol
+          ? "workspace_id, provider, plan, status, external_subscription_id, updated_at, last_provider_event_at"
+          : "workspace_id, provider, plan, status, external_subscription_id, updated_at";
+        let existingWsRes = await admin
           .from("subscriptions")
-          .select("workspace_id, provider, plan, status, external_subscription_id, updated_at")
+          .select(wsSelect)
           .eq("workspace_id", workspaceId)
           .maybeSingle();
+        if (
+          hasEventOrderingCol &&
+          existingWsRes.error &&
+          isMissingEventOrderingCol(existingWsRes.error)
+        ) {
+          hasEventOrderingCol = false;
+          existingWsRes = await admin
+            .from("subscriptions")
+            .select("workspace_id, provider, plan, status, external_subscription_id, updated_at")
+            .eq("workspace_id", workspaceId)
+            .maybeSingle();
+        }
         if (existingWsRes.error) {
           throw new Error(existingWsRes.error.message);
         }
-        existingRow = existingWsRes.data;
+        existingRow = existingWsRes.data as ExistingSubRow | null;
 
         // Refuse to overwrite an active/pending paid subscription bound to another ID or provider.
         // No-card InboxHog trials ("inboxhog_trial") are allowed to upgrade cleanly to Razorpay.
@@ -242,13 +307,15 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Drop stale out-of-order events delivered after a newer update.
+    const storedTimestamp =
+      existingRow?.last_provider_event_at ?? existingRow?.updated_at ?? null;
     if (
       workspaceId &&
       existingRow?.external_subscription_id === entity.id &&
-      existingRow.updated_at &&
+      storedTimestamp &&
       eventCreatedMs !== null
     ) {
-      const storedMs = Date.parse(existingRow.updated_at);
+      const storedMs = Date.parse(storedTimestamp);
       if (Number.isFinite(storedMs) && eventCreatedMs < storedMs - 5_000) {
         ignoredReason = "stale_event";
         workspaceId = "";
@@ -273,29 +340,42 @@ export async function POST(request: NextRequest) {
         ignoredReason = "unmapped_plan_id";
       } else {
         // `public.subscriptions` is the single source of truth for workspace plan & quotas.
-        const subUpsert = await admin
+        const baseUpsert: Record<string, unknown> = {
+          workspace_id: workspaceId,
+          provider: "razorpay",
+          external_subscription_id: entity.id,
+          ...(entity.customer_id
+            ? { external_customer_id: entity.customer_id }
+            : {}),
+          plan: effectivePlan,
+          status: nextStatus,
+          cancel_at_period_end: nextStatus === "cancelled",
+          ...(currentPeriodEnd ? { current_period_end: currentPeriodEnd } : {}),
+        };
+
+        let subUpsert = await admin
           .from("subscriptions")
           .upsert(
-            {
-              workspace_id: workspaceId,
-              provider: "razorpay",
-              external_subscription_id: entity.id,
-              ...(entity.customer_id
-                ? { external_customer_id: entity.customer_id }
-                : {}),
-              plan: effectivePlan,
-              status: nextStatus,
-              cancel_at_period_end: nextStatus === "cancelled",
-              ...(currentPeriodEnd ? { current_period_end: currentPeriodEnd } : {}),
-              updated_at:
-                eventCreatedMs !== null
-                  ? new Date(eventCreatedMs).toISOString()
-                  : new Date().toISOString(),
-            },
+            hasEventOrderingCol
+              ? { ...baseUpsert, last_provider_event_at: eventIso }
+              : baseUpsert,
             { onConflict: "workspace_id" }
           )
           .select("workspace_id")
           .single();
+
+        if (
+          hasEventOrderingCol &&
+          subUpsert.error &&
+          isMissingEventOrderingCol(subUpsert.error)
+        ) {
+          hasEventOrderingCol = false;
+          subUpsert = await admin
+            .from("subscriptions")
+            .upsert(baseUpsert, { onConflict: "workspace_id" })
+            .select("workspace_id")
+            .single();
+        }
 
         if (subUpsert.error) {
           if (subUpsert.error.code === "23503") {

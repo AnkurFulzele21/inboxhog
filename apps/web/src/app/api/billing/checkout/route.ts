@@ -6,12 +6,21 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
-  cycle: z.enum(["monthly", "annually"]).optional(),
+  cycle: z.enum(["monthly", "annually"]).default("monthly"),
   applyLaunchCoupon: z.boolean().default(true),
 });
+
+const BLOCKED_SUBSCRIPTION_STATUSES = new Set([
+  "active",
+  "trialing",
+  "paused",
+  "on_hold",
+  "pending",
+]);
 
 function getDodoBaseUrl(): string {
   const env = process.env.DODO_PAYMENTS_ENVIRONMENT?.trim().toLowerCase();
@@ -26,7 +35,21 @@ function getDodoProductId(plan: "starter" | "pro" | "agency"): string {
   return process.env.DODO_PRODUCT_AGENCY_ID?.trim() ?? "";
 }
 
+function getDodoAnnualProductId(plan: "starter" | "pro" | "agency"): string {
+  if (plan === "starter") return process.env.DODO_PRODUCT_STARTER_ANNUAL_ID?.trim() ?? "";
+  if (plan === "pro") return process.env.DODO_PRODUCT_PRO_ANNUAL_ID?.trim() ?? "";
+  return process.env.DODO_PRODUCT_AGENCY_ANNUAL_ID?.trim() ?? "";
+}
+
 export async function POST(request: NextRequest) {
+  const rl = enforceRateLimit(request, "billing:dodo:checkout", {
+    windowMs: 5 * 60 * 1000,
+    maxRequests: 20,
+  });
+  if (!rl.ok) {
+    return rateLimitJsonResponse(rl.retryAfterSec);
+  }
+
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
     return NextResponse.json(
@@ -82,7 +105,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid plan." }, { status: 400 });
   }
 
-  const productId = getDodoProductId(parsed.data.plan);
+  const annualProductId = getDodoAnnualProductId(parsed.data.plan);
+  const effectiveCycle: "monthly" | "annually" =
+    parsed.data.cycle === "annually" && annualProductId ? "annually" : "monthly";
+  const productId =
+    effectiveCycle === "annually"
+      ? annualProductId
+      : getDodoProductId(parsed.data.plan);
   if (!productId) {
     return NextResponse.json(
       {
@@ -90,6 +119,15 @@ export async function POST(request: NextRequest) {
       },
       { status: 503 }
     );
+  }
+
+  const wsRl = enforceRateLimit(
+    request,
+    `billing:dodo:checkout:ws:${context.workspaceId}`,
+    { windowMs: 5 * 60 * 1000, maxRequests: 10 }
+  );
+  if (!wsRl.ok) {
+    return rateLimitJsonResponse(wsRl.retryAfterSec);
   }
 
   const supabase = await createSupabaseServerClient();
@@ -118,12 +156,12 @@ export async function POST(request: NextRequest) {
   if (
     !isNoCardTrial &&
     subRes.data?.external_subscription_id &&
-    (subRes.data.status === "active" || subRes.data.status === "trialing")
+    BLOCKED_SUBSCRIPTION_STATUSES.has((subRes.data.status ?? "").toLowerCase())
   ) {
     return NextResponse.json(
       {
         error:
-          "This workspace already has an active subscription. Use Manage Billing Portal to change plans.",
+          "This workspace already has an active or pending subscription. Use Manage Billing Portal to change plans.",
       },
       { status: 409 }
     );
@@ -149,7 +187,7 @@ export async function POST(request: NextRequest) {
           metadata: {
             workspace_id: context.workspaceId,
             user_id: context.userId,
-            ...(parsed.data.cycle ? { cycle: parsed.data.cycle } : {}),
+            cycle: effectiveCycle,
           },
         }),
         signal: AbortSignal.timeout(15_000),
@@ -164,7 +202,7 @@ export async function POST(request: NextRequest) {
       return { res: response, data: payload };
     };
 
-    let couponApplied = parsed.data.applyLaunchCoupon;
+    let couponApplied = parsed.data.applyLaunchCoupon && effectiveCycle === "monthly";
     let { res, data } = await requestCheckout(couponApplied);
 
     if (
@@ -195,6 +233,7 @@ export async function POST(request: NextRequest) {
       checkoutUrl: data.checkout_url,
       sessionId: data.session_id ?? null,
       couponApplied,
+      effectiveCycle,
     });
   } catch {
     return NextResponse.json(

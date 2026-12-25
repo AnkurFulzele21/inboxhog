@@ -96,7 +96,7 @@ const KEYWORD_PRESETS: KeywordPreset[] = [
   {
     keyword: "GUIDE",
     publicReply: "Just sent the full setup guide to your DMs!",
-    dmText: "Hey! Here is the InboxHog guide you asked for. Want the Docker Compose template too?",
+    dmText: "Hey! Here is the creator guide you asked for. Want our 3-step Reel launch checklist too?",
     approvedUrl: "https://yourbrand.com/guide",
   },
   {

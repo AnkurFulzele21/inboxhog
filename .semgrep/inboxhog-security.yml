@@ -31,7 +31,9 @@ rules:
     languages: [typescript, tsx, javascript, jsx]
     severity: ERROR
     message: Avoid dangerouslySetInnerHTML, innerHTML, document.write, eval(), and new Function().
-    pattern-regex: \b(dangerouslySetInnerHTML|innerHTML|document\.write|eval\s*\(|new\s+Function\s*\()
+    patterns:
+      - pattern-regex: \b(dangerouslySetInnerHTML|innerHTML|document\.write|eval\s*\(|new\s+Function\s*\()
+      - pattern-not-regex: dangerouslySetInnerHTML=\{\{\s*__html:\s*serializeJsonLd\(
 
   - id: inboxhog-no-raw-signature-equality
     languages: [typescript, tsx, javascript, jsx]

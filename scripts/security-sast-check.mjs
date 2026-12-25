@@ -40,6 +40,16 @@ const RULES = [
     severity: "ERROR",
     applies: () => true,
     regex: /\b(dangerouslySetInnerHTML|innerHTML|document\.write|eval\s*\(|new\s+Function\s*\()/g,
+    isAllowlisted: (text, match) => {
+      if (match[0] !== "dangerouslySetInnerHTML") return false;
+      const start = Math.max(0, match.index - 160);
+      const end = Math.min(text.length, match.index + 160);
+      const snippet = text.slice(start, end);
+      return (
+        /type=["']application\/ld\+json["']/.test(snippet) &&
+        /dangerouslySetInnerHTML=\{\{\s*__html:\s*serializeJsonLd\(/.test(snippet)
+      );
+    },
     message: "Forbidden XSS/injection sink detected.",
   },
   {
@@ -80,6 +90,7 @@ for (const file of files) {
     rule.regex.lastIndex = 0;
     let match;
     while ((match = rule.regex.exec(text)) !== null) {
+      if (rule.isAllowlisted && rule.isAllowlisted(text, match)) continue;
       const line = text.slice(0, match.index).split("\n").length;
       findings.push({ rule: rule.id, severity: rule.severity, rel, line, message: rule.message });
     }

@@ -51,6 +51,16 @@ export default async function SubscribePage(props: {
   }
 
   const env = getEnvReadiness();
+  const hasAnnualDodo = Boolean(
+    process.env.DODO_PRODUCT_STARTER_ANNUAL_ID?.trim() &&
+      process.env.DODO_PRODUCT_PRO_ANNUAL_ID?.trim() &&
+      process.env.DODO_PRODUCT_AGENCY_ANNUAL_ID?.trim()
+  );
+  const hasAnnualRazorpay = Boolean(
+    process.env.RAZORPAY_PLAN_STARTER_ANNUAL_ID?.trim() &&
+      process.env.RAZORPAY_PLAN_PRO_ANNUAL_ID?.trim() &&
+      process.env.RAZORPAY_PLAN_AGENCY_ANNUAL_ID?.trim()
+  );
 
   return (
     <SubscribeGateClient
@@ -58,6 +68,8 @@ export default async function SubscribePage(props: {
       launchCoupon={DODO_LAUNCH_COUPON}
       dodoReady={env.dodoPayments.ready}
       razorpayReady={env.razorpay.ready}
+      hasAnnualDodo={hasAnnualDodo}
+      hasAnnualRazorpay={hasAnnualRazorpay}
       noCardTrialEnabled={isNoCardTrialEnabled()}
       trialUsed={context?.trialUsed ?? false}
       trialExpired={

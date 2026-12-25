@@ -26,6 +26,16 @@ export default async function BillingPage(props: {
 
   const { context } = await getActiveWorkspaceContext();
   const env = getEnvReadiness();
+  const hasAnnualDodo = Boolean(
+    process.env.DODO_PRODUCT_STARTER_ANNUAL_ID?.trim() &&
+      process.env.DODO_PRODUCT_PRO_ANNUAL_ID?.trim() &&
+      process.env.DODO_PRODUCT_AGENCY_ANNUAL_ID?.trim()
+  );
+  const hasAnnualRazorpay = Boolean(
+    process.env.RAZORPAY_PLAN_STARTER_ANNUAL_ID?.trim() &&
+      process.env.RAZORPAY_PLAN_PRO_ANNUAL_ID?.trim() &&
+      process.env.RAZORPAY_PLAN_AGENCY_ANNUAL_ID?.trim()
+  );
 
   if (params.checkout === "success" && context) {
     const sb = await createSupabaseServerClient();
@@ -117,7 +127,7 @@ export default async function BillingPage(props: {
                 ? `₹${planDef.monthlyPriceInr.toLocaleString("en-IN")}/mo`
                 : "Active"
               : planDef
-                ? `$${planDef.discountedLaunchUsd.toFixed(2)}/mo`
+                ? `$${(planDef.monthlyPriceUsd * 0.8).toFixed(2)}/mo`
                 : "Active",
           status:
             currentStatus === "active" || currentStatus === "trialing"
@@ -145,6 +155,8 @@ export default async function BillingPage(props: {
       isAdmin={context?.role === "owner" || context?.role === "admin"}
       dodoReady={env.dodoPayments.ready}
       razorpayReady={env.razorpay.ready}
+      hasAnnualDodo={hasAnnualDodo}
+      hasAnnualRazorpay={hasAnnualRazorpay}
       checkoutSuccess={params.checkout === "success"}
       selectedPlan={selectedPlan}
       initialCycle={initialCycle}
