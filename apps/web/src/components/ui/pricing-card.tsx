@@ -31,6 +31,7 @@ export interface PriceTier {
   badge?: string;
   buttonLabel: string;
   quotaSummary: string;
+  highlights: string[];
   features: PricingFeature[];
 }
 
@@ -75,10 +76,10 @@ const SHARED_FEATURE_ROWS: Array<{
     agency: { isIncluded: true, value: "200,000 / mo" },
   },
   {
-    name: "Visual Reel scheduler & smart auto-publish queue",
-    starter: { isIncluded: true },
-    pro: { isIncluded: true },
-    agency: { isIncluded: true },
+    name: "Scheduled Reels per month",
+    starter: { isIncluded: true, value: "300 / mo" },
+    pro: { isIncluded: true, value: "750 / mo" },
+    agency: { isIncluded: true, value: "2,500 / mo" },
   },
   {
     name: "Custom multi-step Comment-to-DM flows",
@@ -87,43 +88,55 @@ const SHARED_FEATURE_ROWS: Array<{
     agency: { isIncluded: true },
   },
   {
-    name: "Draft & Approve + URL whitelist guard",
+    name: "Draft & Approve + approved-link guard",
     starter: { isIncluded: true },
     pro: { isIncluded: true },
     agency: { isIncluded: true },
   },
   {
-    name: "Formula-safe CSV & JSON lead export",
+    name: "One-click CSV & JSON contact export",
     starter: { isIncluded: true },
     pro: { isIncluded: true },
     agency: { isIncluded: true },
   },
   {
-    name: "AI Closer (OpenAI / Anthropic / Gemini)",
+    name: "AI DM Closer replies",
+    starter: { isIncluded: true, value: "250 / mo" },
+    pro: { isIncluded: true, value: "2,500 / mo" },
+    agency: { isIncluded: true, value: "10,000 / mo" },
+  },
+  {
+    name: "Claude & ChatGPT integration (Remote MCP)",
+    starter: { isIncluded: true },
+    pro: { isIncluded: true },
+    agency: { isIncluded: true },
+  },
+  {
+    name: "Terminal CLI (npx inboxhog) & agent skill",
+    starter: { isIncluded: true },
+    pro: { isIncluded: true },
+    agency: { isIncluded: true },
+  },
+  {
+    name: "Agent & API requests per month",
+    starter: { isIncluded: true, value: "10,000 / mo" },
+    pro: { isIncluded: true, value: "150,000 / mo" },
+    agency: { isIncluded: true, value: "600,000 / mo" },
+  },
+  {
+    name: "REST API keys + n8n, Make & Zapier webhooks",
     starter: { isIncluded: false },
     pro: { isIncluded: true },
     agency: { isIncluded: true },
   },
   {
-    name: "npx inboxhog CLI & SKILL.md",
+    name: "Bring your own AI key (OpenAI / Claude / Gemini)",
     starter: { isIncluded: false },
-    pro: { isIncluded: true },
+    pro: { isIncluded: false },
     agency: { isIncluded: true },
   },
   {
-    name: "Remote OAuth 2.1 MCP Server (/api/mcp)",
-    starter: { isIncluded: false },
-    pro: { isIncluded: true },
-    agency: { isIncluded: true },
-  },
-  {
-    name: "Static ih_live_ API keys & signed n8n webhooks",
-    starter: { isIncluded: false },
-    pro: { isIncluded: true },
-    agency: { isIncluded: true },
-  },
-  {
-    name: "Encrypted BYO LLM key & priority onboarding",
+    name: "Team roles, audit logs & priority onboarding",
     starter: { isIncluded: false },
     pro: { isIncluded: false },
     agency: { isIncluded: true },
@@ -135,7 +148,7 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     id: "starter",
     name: "Starter",
     description:
-      "Solo creators turning Instagram Reels into inbound DM leads.",
+      "Solo creators & indie builders automating Reels with AI agents.",
     priceMonthly: 29,
     launchPriceUsd: 23,
     priceMonthlyInr: 2499,
@@ -145,7 +158,15 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     monthlyEquivalentAnnually: 23,
     isPopular: false,
     buttonLabel: "Start 7-day trial",
-    quotaSummary: "1 IG account · 5,000 DMs/mo · 300 Reels/mo",
+    quotaSummary: "1 IG account · 5K DMs · 250 AI replies · MCP & CLI",
+    highlights: [
+      "Unlimited contacts & keyword triggers",
+      "Visual Reel scheduler (300 Reels/mo)",
+      "Custom multi-step Comment-to-DM flows",
+      "AI DM Closer (250 replies/mo included)",
+      "Claude & ChatGPT Remote MCP included",
+      "Terminal CLI (npx inboxhog) & CSV export",
+    ],
     features: SHARED_FEATURE_ROWS.map((row) => ({
       name: row.name,
       isIncluded: row.starter.isIncluded,
@@ -156,7 +177,7 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     id: "pro",
     name: "Pro",
     description:
-      "Growing brands running AI Closer, CLI & Remote MCP agents.",
+      "Growing brands scaling DMs, AI replies & workflow automations.",
     priceMonthly: 79,
     launchPriceUsd: 63,
     priceMonthlyInr: 6499,
@@ -167,7 +188,15 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     isPopular: true,
     badge: "Most Popular",
     buttonLabel: "Start 7-day Pro trial",
-    quotaSummary: "5 IG accounts · 50,000 DMs/mo · 750 Reels/mo",
+    quotaSummary: "5 IG accounts · 50K DMs · 2,500 AI replies · API",
+    highlights: [
+      "Everything in Starter, scaled 10x",
+      "5 Instagram accounts & 50,000 DMs/mo",
+      "AI DM Closer (2,500 replies/mo included)",
+      "REST API keys + n8n, Make & Zapier webhooks",
+      "150,000 agent & API calls/mo (120 req/min)",
+      "Draft & Approve + approved-link guard",
+    ],
     features: SHARED_FEATURE_ROWS.map((row) => ({
       name: row.name,
       isIncluded: row.pro.isIncluded,
@@ -178,7 +207,7 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     id: "agency",
     name: "Agency",
     description:
-      "Studios managing creator portfolios, BYO AI keys & client agents.",
+      "Studios managing creator portfolios, client agents & BYO AI keys.",
     priceMonthly: 199,
     launchPriceUsd: 159,
     priceMonthlyInr: 16499,
@@ -188,7 +217,15 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     monthlyEquivalentAnnually: 159,
     isPopular: false,
     buttonLabel: "Start Agency trial",
-    quotaSummary: "25 IG accounts · 200,000 DMs/mo · 2,500 Reels/mo",
+    quotaSummary: "25 IG accounts · 200K DMs · 10K AI replies · BYO AI",
+    highlights: [
+      "Everything in Pro, built for teams",
+      "25 Instagram accounts & 200,000 DMs/mo",
+      "AI DM Closer (10,000 replies/mo included)",
+      "Bring your own AI key (OpenAI / Claude / Gemini)",
+      "600,000 agent & API calls/mo (300 req/min)",
+      "Team roles, audit logs & priority onboarding",
+    ],
     features: SHARED_FEATURE_ROWS.map((row) => ({
       name: row.name,
       isIncluded: row.agency.isIncluded,
@@ -501,14 +538,14 @@ export function PricingComponent({
                   {activeCurrency === "inr" ? (
                     <p className="mt-2 text-xs text-[#525866] tabular-nums">
                       {isAnnual
-                        ? `Billed yearly (₹${plan.priceAnnuallyInr.toLocaleString("en-IN")}/yr) via Razorpay`
+                        ? `Billed yearly (₹${plan.priceAnnuallyInr.toLocaleString("en-IN")}/yr) · UPI & Cards · 7-day trial`
                         : "Billed monthly via Razorpay (UPI & Cards) · 7-day trial"}
                     </p>
                   ) : (
                     <p className="mt-2 text-xs text-[#525866] tabular-nums">
                       {isAnnual
-                        ? `Billed yearly ($${plan.priceAnnually.toLocaleString("en-US")}/yr) via Dodo · 7-day trial`
-                        : "Billed monthly via Dodo Payments · 7-day trial"}
+                        ? `Billed yearly ($${plan.priceAnnually.toLocaleString("en-US")}/yr) · 7-day free trial · Cancel anytime`
+                        : "Billed monthly · 7-day free trial · Cancel anytime"}
                     </p>
                   )}
                 </div>
@@ -521,12 +558,19 @@ export function PricingComponent({
                 {/* Key Features */}
                 <div className="mt-6 flex-1 border-t border-[#E4E7EC] pt-5">
                   <p className="font-display mb-2 text-xs font-semibold text-[#475569]">
-                    Key Features
+                    What&apos;s included
                   </p>
                   <ul className="space-y-0.5">
-                    {(isExpanded ? plan.features : plan.features.slice(0, 6)).map((feature) => (
-                      <FeatureItem key={feature.name} feature={feature} />
-                    ))}
+                    {isExpanded
+                      ? plan.features.map((feature) => (
+                          <FeatureItem key={feature.name} feature={feature} />
+                        ))
+                      : plan.highlights.map((label) => (
+                          <FeatureItem
+                            key={label}
+                            feature={{ name: label, isIncluded: true }}
+                          />
+                        ))}
                   </ul>
                   {extraCount > 0 && (
                     <>
@@ -537,13 +581,13 @@ export function PricingComponent({
                       >
                         {isExpanded
                           ? "Show fewer features ↑"
-                          : `+ ${extraCount} more features ↓`}
+                          : "See full feature list ↓"}
                       </button>
                       <a
                         href="#detailed-comparison"
                         className="mt-3 hidden text-xs font-semibold text-[#1D4ED8] hover:underline md:inline-block"
                       >
-                        + {extraCount} more in comparison table ↓
+                        Compare all features ↓
                       </a>
                     </>
                   )}
@@ -702,7 +746,17 @@ export function PricingComponent({
           </div>
         </div>
       </section>
-      ) : null}
+      ) : (
+        <p className="mt-8 text-center text-sm text-[#525866]">
+          Running your own server?{" "}
+          <Link
+            href="/docs#self-hosting"
+            className="font-semibold text-[#1D4ED8] hover:underline"
+          >
+            Self-host free under AGPL-3.0 on GitHub &rarr;
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

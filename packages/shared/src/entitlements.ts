@@ -7,6 +7,7 @@ export type PlanFeature =
   | "ai_closer"
   | "mcp_server"
   | "cli_and_api"
+  | "static_api_keys"
   | "outbound_webhooks"
   | "byo_llm_key";
 
@@ -208,10 +209,11 @@ export function minimumPlanForFeature(
     case "dashboard_access":
     case "dm_automations":
     case "reel_scheduler":
-      return "starter";
     case "ai_closer":
     case "mcp_server":
     case "cli_and_api":
+      return "starter";
+    case "static_api_keys":
     case "outbound_webhooks":
       return "pro";
     case "byo_llm_key":
@@ -228,7 +230,10 @@ export function hasFeatureAccess(plan: PlanId, feature: PlanFeature): boolean {
     return (
       feature === "dashboard_access" ||
       feature === "dm_automations" ||
-      feature === "reel_scheduler"
+      feature === "reel_scheduler" ||
+      feature === "ai_closer" ||
+      feature === "mcp_server" ||
+      feature === "cli_and_api"
     );
   }
   return false;
@@ -248,6 +253,8 @@ export function featureLabel(feature: PlanFeature): string {
       return "Remote MCP Server";
     case "cli_and_api":
       return "CLI & API access";
+    case "static_api_keys":
+      return "REST API keys";
     case "outbound_webhooks":
       return "Outbound webhooks";
     case "byo_llm_key":

@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
   const entitlementErr = await requireWorkspaceAccessResponse(
     admin,
     context.workspaceId,
-    "cli_and_api",
+    "static_api_keys",
     context.email,
     NO_STORE
   );

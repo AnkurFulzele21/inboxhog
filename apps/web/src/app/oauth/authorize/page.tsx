@@ -131,18 +131,17 @@ export default async function OAuthAuthorizePage(props: {
 
           <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-10">
             <h1 className="font-editorial-serif text-[clamp(2.6rem,4.2vw,3.5rem)] font-normal leading-[1.04] tracking-[-0.025em] text-[#0B0D12]">
-              Upgrade to <span className="italic text-[#1D4ED8]">Pro</span>
+              Start your <span className="italic text-[#1D4ED8]">7-day trial</span>
             </h1>
             <p className="mt-4 text-[16px] leading-[1.6] text-[#475467]">
-              Connecting <strong>{clientName}</strong> via Remote OAuth MCP and CLI requires an active InboxHog <strong>Pro</strong> or <strong>Agency</strong> plan. Your workspace is currently on{" "}
-              <span className="font-medium capitalize">{context.plan}</span>.
+              Connecting <strong>{clientName}</strong> via Remote MCP &amp; CLI is included on every paid InboxHog plan (<strong>Starter, Pro &amp; Agency</strong>). Your workspace currently has no active plan.
             </p>
             <div className="mt-7 flex flex-col gap-3.5">
               <Link
-                href="/subscribe?plan=pro"
+                href="/subscribe?plan=starter"
                 className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF]"
               >
-                {context.hasActiveAccess ? "View Pro & Agency plans" : "Start 7-day Pro trial"}
+                {context.hasActiveAccess ? "View plans" : "Start your 7-day trial"}
               </Link>
               <Link
                 href="/dashboard/billing"
@@ -173,7 +172,7 @@ export default async function OAuthAuthorizePage(props: {
               <span className="italic text-[#1D4ED8]">any agent.</span>
             </h2>
             <p className="mt-3.5 text-[15px] leading-relaxed text-[#475467]">
-              Pro & Agency unlock Remote OAuth MCP (/api/mcp), npx inboxhog CLI, static API keys, signed webhooks, and AI Closer credits.
+              Every paid plan includes Claude &amp; ChatGPT Remote MCP, the npx inboxhog CLI, and AI DM Closer replies. Pro &amp; Agency add REST API keys and n8n, Make &amp; Zapier webhooks.
             </p>
           </div>
         </div>

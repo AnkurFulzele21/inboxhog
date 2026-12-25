@@ -19,10 +19,11 @@ export interface PlanQuotaLimits {
 }
 
 /**
- * Option A paywall quotas aligned 1:1 with pricing-card.tsx:
+ * Option 1 paywall quotas aligned 1:1 with pricing-card.tsx:
  * - "free" is unpaid/expired and has ZERO cloud execution quotas.
- * - "starter" covers core DM automations & Reel scheduling (no AI/MCP/API).
- * - "pro" & "agency" unlock AI Closer, Remote MCP, CLI, and REST API.
+ * - "starter" includes core DM automations, Reel scheduling, Remote MCP, CLI, & 250 AI replies/mo.
+ * - "pro" scales volume + unlocks REST API keys & n8n/Make/Zapier webhooks.
+ * - "agency" adds 25 IG accounts, 200K DMs/mo, 10K AI replies/mo, & BYO AI keys.
  */
 export const PLAN_QUOTAS: Readonly<Record<PlanId, PlanQuotaLimits>> = {
   free: {
@@ -37,13 +38,13 @@ export const PLAN_QUOTAS: Readonly<Record<PlanId, PlanQuotaLimits>> = {
   },
   starter: {
     plan: "starter",
-    aiCallsPerMonth: 0,
+    aiCallsPerMonth: 250,
     dmsPerMonth: 5_000,
     reelsPerMonth: 300,
-    apiRequestsPerMinute: 0,
-    apiRequestsPerMonth: 0,
+    apiRequestsPerMinute: 60,
+    apiRequestsPerMonth: 10_000,
     maxIgAccounts: 1,
-    estimatedMonthlyAiCapUsd: 0,
+    estimatedMonthlyAiCapUsd: 1.0,
   },
   pro: {
     plan: "pro",
@@ -74,13 +75,13 @@ export const PLAN_QUOTAS: Readonly<Record<PlanId, PlanQuotaLimits>> = {
 export const TRIAL_QUOTAS: Readonly<Record<"starter" | "pro", PlanQuotaLimits>> = {
   starter: {
     plan: "starter",
-    aiCallsPerMonth: 0,
+    aiCallsPerMonth: 10,
     dmsPerMonth: 150,
     reelsPerMonth: 5,
-    apiRequestsPerMinute: 0,
-    apiRequestsPerMonth: 0,
+    apiRequestsPerMinute: 20,
+    apiRequestsPerMonth: 200,
     maxIgAccounts: 1,
-    estimatedMonthlyAiCapUsd: 0,
+    estimatedMonthlyAiCapUsd: 0.05,
   },
   pro: {
     plan: "pro",

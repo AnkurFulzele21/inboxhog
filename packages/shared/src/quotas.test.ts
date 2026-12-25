@@ -24,7 +24,9 @@ describe("quotas", () => {
     expect(getPlanQuotas("free").apiRequestsPerMonth).toBe(0);
     expect(getPlanQuotas("starter").dmsPerMonth).toBe(5_000);
     expect(getPlanQuotas("starter").reelsPerMonth).toBe(300);
-    expect(getPlanQuotas("starter").aiCallsPerMonth).toBe(0);
+    expect(getPlanQuotas("starter").aiCallsPerMonth).toBe(250);
+    expect(getPlanQuotas("starter").apiRequestsPerMonth).toBe(10_000);
+    expect(getPlanQuotas("starter").apiRequestsPerMinute).toBe(60);
     expect(getPlanQuotas("pro").dmsPerMonth).toBe(50_000);
     expect(getPlanQuotas("pro").reelsPerMonth).toBe(750);
     expect(getPlanQuotas("pro").apiRequestsPerMinute).toBe(120);
@@ -34,6 +36,8 @@ describe("quotas", () => {
     expect(getEffectivePlanQuotas("pro", true).aiCallsPerMonth).toBe(25);
     expect(getEffectivePlanQuotas("pro", true).dmsPerMonth).toBe(250);
     expect(getEffectivePlanQuotas("starter", true).reelsPerMonth).toBe(5);
+    expect(getEffectivePlanQuotas("starter", true).aiCallsPerMonth).toBe(10);
+    expect(getEffectivePlanQuotas("starter", true).apiRequestsPerMonth).toBe(200);
     expect(getEffectivePlanQuotas("pro", false).aiCallsPerMonth).toBe(2_500);
   });
 

@@ -106,27 +106,35 @@ describe("entitlements", () => {
     expect(owner.isBypassed).toBe(true);
   });
 
-  it("enforces strict plan feature gates", () => {
+  it("enforces Option 1 plan feature gates", () => {
     expect(hasFeatureAccess("free", "dashboard_access")).toBe(false);
     expect(hasFeatureAccess("free", "mcp_server")).toBe(false);
+    expect(hasFeatureAccess("free", "static_api_keys")).toBe(false);
 
     expect(hasFeatureAccess("starter", "dashboard_access")).toBe(true);
     expect(hasFeatureAccess("starter", "dm_automations")).toBe(true);
     expect(hasFeatureAccess("starter", "reel_scheduler")).toBe(true);
-    expect(hasFeatureAccess("starter", "ai_closer")).toBe(false);
-    expect(hasFeatureAccess("starter", "mcp_server")).toBe(false);
-    expect(hasFeatureAccess("starter", "cli_and_api")).toBe(false);
+    expect(hasFeatureAccess("starter", "ai_closer")).toBe(true);
+    expect(hasFeatureAccess("starter", "mcp_server")).toBe(true);
+    expect(hasFeatureAccess("starter", "cli_and_api")).toBe(true);
+    expect(hasFeatureAccess("starter", "static_api_keys")).toBe(false);
+    expect(hasFeatureAccess("starter", "outbound_webhooks")).toBe(false);
+    expect(hasFeatureAccess("starter", "byo_llm_key")).toBe(false);
 
     expect(hasFeatureAccess("pro", "ai_closer")).toBe(true);
     expect(hasFeatureAccess("pro", "mcp_server")).toBe(true);
     expect(hasFeatureAccess("pro", "cli_and_api")).toBe(true);
+    expect(hasFeatureAccess("pro", "static_api_keys")).toBe(true);
     expect(hasFeatureAccess("pro", "outbound_webhooks")).toBe(true);
     expect(hasFeatureAccess("pro", "byo_llm_key")).toBe(false);
 
     expect(hasFeatureAccess("agency", "byo_llm_key")).toBe(true);
 
     expect(minimumPlanForFeature("dm_automations")).toBe("starter");
-    expect(minimumPlanForFeature("mcp_server")).toBe("pro");
+    expect(minimumPlanForFeature("mcp_server")).toBe("starter");
+    expect(minimumPlanForFeature("cli_and_api")).toBe("starter");
+    expect(minimumPlanForFeature("static_api_keys")).toBe("pro");
+    expect(minimumPlanForFeature("outbound_webhooks")).toBe("pro");
     expect(minimumPlanForFeature("byo_llm_key")).toBe("agency");
   });
 

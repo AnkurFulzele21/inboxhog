@@ -31,7 +31,7 @@ export function PricingSection() {
           <>
             Build your growth engine now.
             <span className="block font-editorial-serif font-normal italic text-[#1D4ED8]">
-              Start for free.
+              Start your 7-day trial.
             </span>
           </>
         }
