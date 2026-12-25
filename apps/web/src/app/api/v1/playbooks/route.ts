@@ -121,7 +121,12 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
-  const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+  const quota = await enforceWorkspaceApiQuota(
+    admin,
+    auth.agent.workspaceId,
+    undefined,
+    { authMethod: auth.agent.authMethod }
+  );
   if (!quota.ok) return quota.response;
   const res = await createOrUpdatePlaybookForWorkspace(
     admin,

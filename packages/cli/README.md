@@ -21,8 +21,8 @@ Tokens are acquired via browser OAuth 2.1 + PKCE and stored locally at `~/.inbox
 | `logout [--json]` | Remove local credentials |
 | `playbooks:list [--json]` | List automations (alias: `automations:list`) |
 | `playbooks:create --keyword <WORD> --offer <url> [--name "..."] [--mode draft_approve\|auto_send]` | Create an automation (alias: `automations:create`) |
-| `reels:schedule --video <path.mp4> --caption "..." --at <ISO8601> [--playbook <id>]` | Upload MP4 and schedule an Instagram Reel |
-| `inbox:list [--status all\|pending_drafts\|unread\|paused]` | List live Instagram DM threads & AI drafts |
+| `reels:schedule --video <path.mp4> --at <ISO8601-with-tz> [--caption "..."] [--playbook <id>]` | Upload MP4 (≤100 MB) and schedule an Instagram Reel (`--at` requires timezone offset, e.g. `2026-12-30T15:00:00Z`) |
+| `inbox:list [--status all\|pending_drafts\|unread\|paused] [--conversation <id>]` | List live Instagram DM threads & AI drafts, or inspect one thread |
 | `inbox:reply --conversation <id> (--approve \| --text "...")` | Approve an AI draft or send a manual DM |
 | `leads:export [--intent hot\|warm\|cold] [--format json\|csv]` | Export captured handles & emails |
 | `stats:daily [--json]` | Daily inbound, DM, lead, and publish outcome metrics |

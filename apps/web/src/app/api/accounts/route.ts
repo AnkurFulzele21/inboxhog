@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 
@@ -203,11 +204,11 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient();
   const selectCols = parsed.data.clearCircuitBreaker
     ? "id, circuit_breaker_until, circuit_breaker_reason"
     : "id, is_pinned, is_hidden";
-  const updated = await supabase
+  const updated = await admin
     .from("social_accounts")
     .update(updatePayload)
     .eq("id", parsed.data.accountId)
@@ -241,7 +242,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (parsed.data.clearCircuitBreaker === true) {
-    const auditRes = await supabase.from("audit_logs").insert({
+    const auditRes = await admin.from("audit_logs").insert({
       workspace_id: context.workspaceId,
       actor_user_id: context.userId,
       action: "account.circuit_breaker_cleared",

@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const DEFAULT_BASE_URL = "https://inboxhog.com";
 const CREDENTIALS_DIR = path.join(os.homedir(), ".inboxhog");
 const CREDENTIALS_PATH = path.join(CREDENTIALS_DIR, "credentials.json");
@@ -298,6 +298,18 @@ async function apiRequest(
   };
 }
 
+function extractApiError(text: string, status: number, fallback: string): string {
+  const json = safeJsonParse<{ error?: string; error_description?: string }>(text);
+  const detail = json?.error_description || json?.error;
+  return detail || `${fallback} (${status}): ${text.slice(0, 180)}`;
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISO_OFFSET_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/i;
+const MAX_REEL_UPLOAD_BYTES = 100 * 1024 * 1024;
+
 function printOutput(data: unknown, asJson: boolean, humanText?: string): void {
   if (asJson || !humanText) {
     console.log(JSON.stringify(data, null, 2));
@@ -542,7 +554,9 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
               dashboardUrl,
             })
           );
+          clearTimeout(timeout);
           server.close();
+          server.closeIdleConnections?.();
           server.unref();
           reject(new Error(`OAuth denied: ${errParam}`));
           return;
@@ -579,6 +593,7 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
             dashboardUrl,
           })
         );
+        clearTimeout(timeout);
         server.close();
         server.closeIdleConnections?.();
         server.unref();
@@ -590,6 +605,7 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
         server.closeAllConnections?.();
         reject(new Error("Login timed out after 3 minutes."));
       }, 180_000);
+      timeout.unref?.();
 
       server.on("error", (err) => {
         clearTimeout(timeout);
@@ -674,7 +690,17 @@ async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> 
   const playbookId = getFlag(args, "--playbook");
 
   if (!videoPath || !at) {
-    throw new Error('Required flags: --video <path.mp4> --at <ISO8601> [--caption "..."] [--playbook <id>]');
+    throw new Error(
+      'Required flags: --video <path.mp4> --at <ISO8601-with-tz> [--caption "..."] [--playbook <id>]'
+    );
+  }
+  if (!ISO_OFFSET_RE.test(at.trim()) || Number.isNaN(Date.parse(at.trim()))) {
+    throw new Error(
+      'Invalid --at timestamp. Use ISO-8601 with a timezone offset (e.g. "2026-12-30T15:00:00Z" or "2026-12-30T20:30:00+05:30").'
+    );
+  }
+  if (playbookId && !UUID_RE.test(playbookId.trim())) {
+    throw new Error(`Invalid --playbook UUID: ${playbookId}`);
   }
   const resolved = path.resolve(videoPath);
   if (!fs.existsSync(resolved)) {
@@ -685,6 +711,14 @@ async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> 
   }
 
   const stat = fs.statSync(resolved);
+  if (!stat.isFile()) {
+    throw new Error(`Video path is not a regular file: ${resolved}`);
+  }
+  if (stat.size <= 0 || stat.size > MAX_REEL_UPLOAD_BYTES) {
+    throw new Error(
+      `Video file size must be between 1 byte and 100 MB (got ${(stat.size / (1024 * 1024)).toFixed(1)} MB).`
+    );
+  }
   const presignRes = await apiRequest("/api/v1/media/presign", {
     method: "POST",
     body: { mimeType: "video/mp4", fileSizeBytes: stat.size },
@@ -692,12 +726,9 @@ async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> 
   const presignJson = safeJsonParse<{
     uploadUrl?: string;
     objectKey?: string;
-    error?: string;
   }>(presignRes.text);
   if (!presignRes.ok || !presignJson?.uploadUrl || !presignJson.objectKey) {
-    throw new Error(
-      presignJson?.error || `Presign failed (${presignRes.status}): ${presignRes.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(presignRes.text, presignRes.status, "Presign failed"));
   }
 
   const fileBuf = fs.readFileSync(resolved);
@@ -719,21 +750,19 @@ async function runReelsSchedule(args: string[], asJson: boolean): Promise<void> 
     body: {
       mediaObjectKey: presignJson.objectKey,
       caption,
-      scheduledFor: at,
-      ...(playbookId ? { playbookId } : {}),
+      scheduledFor: at.trim(),
+      ...(playbookId ? { playbookId: playbookId.trim() } : {}),
     },
   });
-  const schedJson = safeJsonParse<{ post?: unknown; error?: string }>(schedRes.text);
+  const schedJson = safeJsonParse<{ post?: unknown }>(schedRes.text);
   if (!schedRes.ok || !schedJson) {
-    throw new Error(
-      schedJson?.error || `Schedule failed (${schedRes.status}): ${schedRes.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(schedRes.text, schedRes.status, "Schedule failed"));
   }
 
   printOutput(
     { ok: true, post: schedJson.post },
     asJson,
-    `Scheduled Reel successfully for ${at}.`
+    `Scheduled Reel successfully for ${at.trim()}.`
   );
 }
 
@@ -795,9 +824,7 @@ async function runPlaybooksList(asJson: boolean): Promise<void> {
     error?: string;
   }>(res.text);
   if (!res.ok || !json) {
-    throw new Error(
-      json?.error || `Automations fetch failed (${res.status}): ${res.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(res.text, res.status, "Automations fetch failed"));
   }
   const list = json.playbooks ?? [];
   const summary =
@@ -816,11 +843,16 @@ async function runPlaybooksCreate(args: string[], asJson: boolean): Promise<void
   const keyword = getFlag(args, "--keyword");
   const offerUrl = getFlag(args, "--offer");
   const name = getFlag(args, "--name");
-  const mode = getFlag(args, "--mode") ?? "draft_approve";
+  const mode = (getFlag(args, "--mode") ?? "draft_approve").trim().toLowerCase();
 
   if (!keyword || !offerUrl) {
     throw new Error(
       "Required flags: --keyword <WORD> --offer <url> [--name <name>] [--mode draft_approve|auto_send]"
+    );
+  }
+  if (mode !== "draft_approve" && mode !== "auto_send") {
+    throw new Error(
+      `Invalid --mode "${mode}". Use "draft_approve" or "auto_send".`
     );
   }
 
@@ -828,6 +860,9 @@ async function runPlaybooksCreate(args: string[], asJson: boolean): Promise<void
     .split(",")
     .map((k) => k.trim())
     .filter(Boolean);
+  if (keywords.length === 0) {
+    throw new Error("Provide at least one non-empty keyword in --keyword.");
+  }
 
   const res = await apiRequest("/api/v1/playbooks", {
     method: "POST",
@@ -836,22 +871,21 @@ async function runPlaybooksCreate(args: string[], asJson: boolean): Promise<void
       triggerType: "keyword",
       triggerKeywords: keywords,
       approvedLinks: [{ label: "Offer Link", url: offerUrl }],
-      safetyMode: mode === "auto_send" ? "auto_send" : "draft_approve",
+      safetyMode: mode,
     },
   });
-  const json = safeJsonParse<{ playbook?: { id?: string; name?: string }; error?: string }>(
-    res.text
-  );
+  const json = safeJsonParse<{
+    playbook?: { id?: string; name?: string; safety_mode?: string };
+  }>(res.text);
   if (!res.ok || !json) {
-    throw new Error(
-      json?.error || `Playbook creation failed (${res.status}): ${res.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(res.text, res.status, "Playbook creation failed"));
   }
 
+  const effectiveMode = json.playbook?.safety_mode ?? mode;
   printOutput(
     { ok: true, playbook: json.playbook },
     asJson,
-    `Created Playbook "${json.playbook?.name}" (id: ${json.playbook?.id}, mode: ${mode}).`
+    `Created Playbook "${json.playbook?.name}" (id: ${json.playbook?.id}, mode: ${effectiveMode}).`
   );
 }
 
@@ -870,23 +904,35 @@ async function runInboxList(args: string[], asJson: boolean): Promise<void> {
       pending_drafts: unknown[];
       last_message_preview: string;
     }>;
-    error?: string;
+    messages?: Array<{
+      direction: string;
+      delivery_state: string;
+      body: string;
+      created_at?: string;
+    }>;
   }>(res.text);
   if (!res.ok || !json) {
-    throw new Error(
-      json?.error || `Inbox fetch failed (${res.status}): ${res.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(res.text, res.status, "Inbox fetch failed"));
   }
 
   const summary =
-    (json.conversations ?? []).length === 0
-      ? "No conversations match that filter."
-      : (json.conversations ?? [])
-          .map(
-            (c) =>
-              `- @${c.participant_handle} (${c.id}) | drafts=${c.pending_drafts.length} | ai_paused=${c.ai_paused}\n  "${c.last_message_preview}"`
-          )
-          .join("\n");
+    conversationId && Array.isArray(json.messages)
+      ? json.messages.length === 0
+        ? "No messages found in this conversation."
+        : json.messages
+            .map(
+              (m) =>
+                `[${m.direction} · ${m.delivery_state}] ${m.body.replace(/\s+/g, " ").trim()}`
+            )
+            .join("\n")
+      : (json.conversations ?? []).length === 0
+        ? "No conversations match that filter."
+        : (json.conversations ?? [])
+            .map(
+              (c) =>
+                `- @${c.participant_handle} (${c.id}) | drafts=${c.pending_drafts.length} | ai_paused=${c.ai_paused}\n  "${c.last_message_preview}"`
+            )
+            .join("\n");
   printOutput({ ok: true, ...json }, asJson, summary);
 }
 
@@ -908,11 +954,9 @@ async function runInboxReply(args: string[], asJson: boolean): Promise<void> {
       body: { approve, ...(text ? { text } : {}) },
     }
   );
-  const json = safeJsonParse<{ mode?: string; message?: unknown; error?: string }>(res.text);
+  const json = safeJsonParse<{ mode?: string; message?: unknown }>(res.text);
   if (!res.ok || !json) {
-    throw new Error(
-      json?.error || `Reply failed (${res.status}): ${res.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(res.text, res.status, "Reply failed"));
   }
 
   printOutput(
@@ -923,8 +967,17 @@ async function runInboxReply(args: string[], asJson: boolean): Promise<void> {
 }
 
 async function runLeadsExport(args: string[], asJson: boolean): Promise<void> {
-  const intent = getFlag(args, "--intent");
-  const format = getFlag(args, "--format") ?? "json";
+  const intentRaw = getFlag(args, "--intent");
+  const intent = intentRaw ? intentRaw.trim().toLowerCase() : undefined;
+  if (intent && intent !== "hot" && intent !== "warm" && intent !== "cold") {
+    throw new Error(`Invalid --intent "${intentRaw}". Use "hot", "warm", or "cold".`);
+  }
+  const format = (getFlag(args, "--format") ?? (asJson ? "json" : "csv"))
+    .trim()
+    .toLowerCase();
+  if (format !== "csv" && format !== "json") {
+    throw new Error(`Invalid --format "${format}". Use "csv" or "json".`);
+  }
   const qs = new URLSearchParams({ format });
   if (intent) qs.set("intent", intent);
 
@@ -932,11 +985,15 @@ async function runLeadsExport(args: string[], asJson: boolean): Promise<void> {
     accept: format === "csv" ? "text/csv" : "application/json",
   });
   if (!res.ok) {
-    throw new Error(`Lead export failed (${res.status}): ${res.text.slice(0, 180)}`);
+    throw new Error(extractApiError(res.text, res.status, "Lead export failed"));
   }
 
   if (format === "csv") {
-    console.log(res.text);
+    if (asJson) {
+      printOutput({ ok: true, format: "csv", csv: res.text }, true);
+    } else {
+      console.log(res.text);
+    }
     return;
   }
   const json = safeJsonParse<{ leads?: unknown[] }>(res.text);
@@ -958,12 +1015,9 @@ async function runStatsDaily(asJson: boolean): Promise<void> {
     hotLeadsTotal?: number;
     emailsCapturedTotal?: number;
     failedPublishes?: number;
-    error?: string;
   }>(res.text);
   if (!res.ok || !json) {
-    throw new Error(
-      json?.error || `Stats fetch failed (${res.status}): ${res.text.slice(0, 180)}`
-    );
+    throw new Error(extractApiError(res.text, res.status, "Stats fetch failed"));
   }
 
   const summary = [
