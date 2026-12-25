@@ -10,7 +10,7 @@ const STEPS = [
   {
     num: "01",
     title: "Build It",
-    body: "Upload your Reel to Cloudflare R2 and fill three plain-English Playbook fields. Zero 40-box flowcharts.",
+    body: "Upload your Reel directly and fill three plain-English Automation fields. Zero 40-box flowcharts.",
     graphic: "build",
   },
   {
@@ -22,7 +22,7 @@ const STEPS = [
   {
     num: "03",
     title: "Turn it on",
-    body: "Webhooks verify HMAC signatures, add a 3–15s human jitter, and rotate public replies automatically.",
+    body: "Signed webhooks verify every event, add a natural 3–15s pacing delay, and rotate public replies automatically.",
     graphic: "toggle",
   },
   {

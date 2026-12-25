@@ -18,7 +18,7 @@ export function PricingSection() {
 
   const handlePlanSelect = (planId: string, cycle: BillingCycle) => {
     router.push(
-      `/login?plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
+      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
     );
   };
 

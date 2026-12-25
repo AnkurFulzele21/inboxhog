@@ -56,10 +56,15 @@ function getSafeNextPath(override?: string | null): string {
   if (typeof window === "undefined") return "/subscribe";
   const sp = new URLSearchParams(window.location.search);
   const rawPlan = (sp.get("plan") ?? "").trim().toLowerCase();
-  const defaultDest =
-    rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency"
-      ? `/subscribe?plan=${rawPlan}`
-      : "/subscribe";
+  const rawCycle = (sp.get("cycle") ?? "").trim().toLowerCase();
+  const qs = new URLSearchParams();
+  if (rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency") {
+    qs.set("plan", rawPlan);
+  }
+  if (rawCycle === "monthly" || rawCycle === "annually") {
+    qs.set("cycle", rawCycle);
+  }
+  const defaultDest = qs.toString() ? `/subscribe?${qs.toString()}` : "/subscribe";
   const raw =
     override !== undefined ? (override ?? "") : (sp.get("next") ?? "");
   if (
@@ -648,7 +653,7 @@ export default function LoginPage() {
                 <div className="mt-6 space-y-1 text-xs font-medium">
                   {[
                     { label: "Overview", icon: House, active: true },
-                    { label: "Playbooks", icon: FilmSlate, active: false },
+                    { label: "Automations", icon: FilmSlate, active: false },
                     { label: "Inbox", icon: ChatCircleDots, active: false },
                     { label: "Leads", icon: Users, active: false },
                     { label: "Agent Connect", icon: Robot, active: false },
@@ -743,12 +748,12 @@ export default function LoginPage() {
 
                 <div className="mt-4">
                   <div className="flex items-center justify-between border-b border-[#EAECF0] pb-2 text-[0.68rem] font-semibold text-[#667085]">
-                    <span>Active Playbooks</span>
+                    <span>Active Automations</span>
                     <span>DMs · Leads</span>
                   </div>
                   <div className="divide-y divide-[#F2F4F7] text-xs">
                     {[
-                      { name: 'Keyword "GUIDE" — Free SaaS Playbook', stats: "4,920 · 612", color: "bg-[#1D4ED8]" },
+                      { name: 'Keyword "GUIDE" — Free SaaS Automation', stats: "4,920 · 612", color: "bg-[#1D4ED8]" },
                       { name: 'Keyword "TEMPLATE" — n8n Automation', stats: "2,180 · 348", color: "bg-[#0B0D12]" },
                       { name: 'Keyword "MCP" — Agent Quickstart', stats: "1,405 · 219", color: "bg-[#667085]" },
                     ].map((row) => (

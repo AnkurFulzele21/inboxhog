@@ -67,7 +67,7 @@ export function ScrollLitStatement() {
             3 fields
           </span>
           <span className="text-xs leading-snug text-[var(--color-text-muted)]">
-            Replace 40-box flowcharts with one plain-English Playbook
+            Replace 40-box flowcharts with one plain-English Automation
           </span>
         </div>
         <div className="flex items-center gap-3.5 md:border-l md:border-[var(--color-border-hairline)] md:pl-8">

@@ -55,7 +55,7 @@ const TIERS: Record<
     launch: 159,
     igLimit: 25,
     dmQuota: 200000,
-    reelsQuota: 1500,
+    reelsQuota: 2500,
     aiIncluded: true,
     mcpIncluded: true,
     summary: "Studios managing creator portfolios and client agents.",
@@ -70,11 +70,11 @@ export function PricingCalculatorClient() {
   const [reelsPerMonth, setReelsPerMonth] = useState(20);
   const [dmLeads, setDmLeads] = useState(3000);
   const [needsAiAndMcp, setNeedsAiAndMcp] = useState(true);
-  const [billing, setBilling] = useState<"monthly" | "launch">("launch");
+  const [billing, setBilling] = useState<"monthly" | "annually">("annually");
 
   const handlePlanSelect = (planId: string, cycle: BillingCycle) => {
     router.push(
-      `/login?plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
+      `/login?mode=signup&plan=${encodeURIComponent(planId)}&cycle=${encodeURIComponent(cycle)}`
     );
   };
 
@@ -87,7 +87,7 @@ export function PricingCalculatorClient() {
   }, [igAccounts, dmLeads, reelsPerMonth, needsAiAndMcp]);
 
   const tier = TIERS[recommendedId];
-  const price = billing === "launch" ? tier.launch : tier.monthly;
+  const price = billing === "annually" ? tier.launch : tier.monthly;
   const igPct = Math.min(100, Math.round((igAccounts / tier.igLimit) * 100));
   const dmPct = Math.min(100, Math.round((dmLeads / tier.dmQuota) * 100));
   const reelPct = Math.min(100, Math.round((reelsPerMonth / tier.reelsQuota) * 100));
@@ -275,15 +275,15 @@ export function PricingCalculatorClient() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBilling("launch")}
+                      onClick={() => setBilling("annually")}
                       className={cn(
                         "rounded-md px-2.5 py-1 font-medium transition-colors",
-                        billing === "launch"
+                        billing === "annually"
                           ? "bg-[#EFF6FF] text-[#1D4ED8] shadow-xs"
                           : "text-[#667085]"
                       )}
                     >
-                      VIBE20 (-20%)
+                      Annually (Save 20%)
                     </button>
                   </div>
                 </div>
@@ -298,9 +298,9 @@ export function PricingCalculatorClient() {
                   <span className="text-sm text-[#525866]">/ month</span>
                 </div>
                 <p className="mt-1.5 text-xs text-[#525866]">
-                  {billing === "launch"
-                    ? `Saves $${tier.monthly - tier.launch}/mo with launch coupon VIBE20 · 7-day trial`
-                    : `${tier.summary} · 7-day trial`}
+                  {billing === "annually"
+                    ? `Saves $${tier.monthly - tier.launch}/mo billed annually · 7-day free trial`
+                    : `${tier.summary} · 7-day free trial`}
                 </p>
 
                 {/* Live Quota Bars */}
@@ -355,7 +355,7 @@ export function PricingCalculatorClient() {
 
               <div className="mt-8 space-y-3">
                 <Link
-                  href="/login"
+                  href={`/login?mode=signup&plan=${encodeURIComponent(recommendedId)}&cycle=${encodeURIComponent(billing)}`}
                   className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(29,78,216,0.22)] transition-colors hover:bg-[#1E40AF]"
                 >
                   Get started with {tier.name}
@@ -378,7 +378,7 @@ export function PricingCalculatorClient() {
           {/* Crisp trust note pill matching MailCheap's bottom card */}
           <div className="mx-auto mt-8 max-w-xl rounded-2xl border border-[#E4E7EC] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
             <p className="font-editorial-serif text-lg leading-snug text-[#0B0D12]">
-              &ldquo;Schedule your Reel, attach one 3-field Playbook, and own your entire lead list — without paying a contact tax when you go viral.&rdquo;
+              &ldquo;Schedule your Reel, attach one 3-field Automation, and own your entire lead list — without paying a contact tax when you go viral.&rdquo;
             </p>
             <p className="mt-1.5 text-xs text-[#667085]">
               InboxHog · Official Meta Instagram API · GNU AGPL-3.0

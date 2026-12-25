@@ -12,7 +12,7 @@ const ECOSYSTEM = [
   "Claude MCP",
   "ChatGPT",
   "Docker Compose",
-  "Cloudflare R2",
+  "Zapier",
   "n8n",
 ];
 

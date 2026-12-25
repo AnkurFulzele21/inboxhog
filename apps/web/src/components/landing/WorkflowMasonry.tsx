@@ -31,7 +31,7 @@ const DEMO_THREADS: ThreadDemo[] = [
     handle: "@maya.builds",
     avatar: "/images/creator-card-1.jpg",
     inbound: 'VIBE — can you send the self-host Docker Compose file?',
-    draft: "Sent it right over! Grab it at inboxhog.com/guide and reply with your email for updates.",
+    draft: "Sent it right over! Grab it at yourbrand.com/guide and reply with your email for updates.",
     window: "23h 58m",
   },
   {
@@ -94,7 +94,7 @@ export function WorkflowMasonry() {
               </h3>
               <p className="mt-2.5 text-sm leading-relaxed text-[#475569]">
                 New offers start in Draft &amp; Approve mode with a strict URL
-                whitelist blocking any link outside your Playbook.
+                whitelist blocking any link outside your Automation.
               </p>
               <button
                 type="button"
@@ -129,7 +129,7 @@ export function WorkflowMasonry() {
                     &ldquo;Comment VIBE for the checklist&rdquo;
                   </p>
                   <p className="mt-1 text-[0.72rem] text-white/80">
-                    Creator lead magnet · Playbook
+                    Creator lead magnet · Automation
                   </p>
                 </div>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/90 text-[#0B0D12]">
@@ -156,7 +156,7 @@ export function WorkflowMasonry() {
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
               <div className="absolute inset-x-4 bottom-4 text-white">
                 <p className="text-sm font-semibold leading-tight">
-                  Direct Cloudflare R2 Reel publishing
+                  Direct HD Reel publishing
                 </p>
                 <p className="mt-1 text-[0.72rem] text-white/80">
                   Zero third-party upload relay
@@ -173,7 +173,7 @@ export function WorkflowMasonry() {
                 3–15s jitter on viral spikes
               </h3>
               <p className="mt-2.5 text-sm leading-relaxed text-[#475569]">
-                Upstash QStash staggers comment replies and rotates wording so
+                Smart queuing staggers comment replies and rotates wording so
                 sudden Reel spikes look genuinely human.
               </p>
             </div>

@@ -123,7 +123,7 @@ function PhoneScreenSystem() {
               Comment includes &ldquo;VIBE&rdquo;
             </p>
             <p className="mt-0.5 text-[0.65rem] text-[#64748B]">
-              HMAC-SHA256 verified · deduplicated
+              Verified Meta webhook · deduplicated
             </p>
           </div>
 
@@ -223,7 +223,7 @@ function PhoneScreenPipeline() {
               </span>
             </div>
             <p className="mt-1 text-[0.68rem] leading-snug text-[#1E293B]">
-              Sent the Docker guide! Drop your email for the Playbook template.
+              Sent the setup guide! Drop your email for the Automation template.
             </p>
             <button
               type="button"

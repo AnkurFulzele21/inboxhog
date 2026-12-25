@@ -14,19 +14,32 @@ export const metadata: Metadata = {
 };
 
 export default async function SubscribePage(props: {
-  searchParams: Promise<{ plan?: string; reason?: string }>;
+  searchParams: Promise<{ plan?: string; cycle?: string; reason?: string }>;
 }) {
   const searchParams = await props.searchParams;
+  const rawPlan = (searchParams.plan ?? "").trim().toLowerCase();
+  const selectedPlan =
+    rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency"
+      ? rawPlan
+      : null;
+  const rawCycle = (searchParams.cycle ?? "").trim().toLowerCase();
+  const initialCycle: "monthly" | "annually" =
+    rawCycle === "monthly" ? "monthly" : "annually";
+
   const { authenticated, userEmail, context } = await getActiveWorkspaceContext();
 
   if (!authenticated) {
     const qs = new URLSearchParams();
-    if (searchParams.plan) qs.set("plan", searchParams.plan);
+    if (selectedPlan) qs.set("plan", selectedPlan);
+    if (rawCycle === "monthly" || rawCycle === "annually") qs.set("cycle", rawCycle);
     const nextPath = qs.toString() ? `/subscribe?${qs.toString()}` : "/subscribe";
     redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   }
 
   if (context?.hasActiveAccess) {
+    if (selectedPlan) {
+      redirect(`/dashboard/billing?plan=${selectedPlan}&cycle=${initialCycle}`);
+    }
     const supabase = await createSupabaseServerClient();
     const acctRes = await supabase
       .from("social_accounts")
@@ -38,11 +51,6 @@ export default async function SubscribePage(props: {
   }
 
   const env = getEnvReadiness();
-  const rawPlan = (searchParams.plan ?? "").trim().toLowerCase();
-  const selectedPlan =
-    rawPlan === "starter" || rawPlan === "pro" || rawPlan === "agency"
-      ? rawPlan
-      : null;
 
   return (
     <SubscribeGateClient
@@ -57,6 +65,7 @@ export default async function SubscribePage(props: {
         searchParams.reason === "trial_expired"
       }
       selectedPlan={selectedPlan}
+      initialCycle={initialCycle}
       userEmail={context?.email ?? userEmail ?? ""}
       workspaceName={context?.workspaceName ?? "your workspace"}
       isAdmin={!context || context.role === "owner" || context.role === "admin"}

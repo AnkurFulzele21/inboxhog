@@ -24,8 +24,8 @@ export const DODO_PLANS: ReadonlyArray<DodoPlanDefinition> = [
     summary: "Solo creators turning Reels into inbound DM leads.",
     features: [
       "Unlimited contacts & captured leads",
-      "Reel scheduler + R2 direct upload",
-      "3-field Playbooks with Draft & Approve default",
+      "Visual Reel scheduler + HD upload",
+      "3-field Automations with Draft & Approve default",
       "Signed CSV/JSON lead export",
     ],
   },

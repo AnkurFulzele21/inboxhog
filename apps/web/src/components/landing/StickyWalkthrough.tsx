@@ -17,15 +17,15 @@ const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const STEPS = [
   {
     index: "01",
-    eyebrow: "Schedule + Playbook",
-    title: "Attach a Playbook right to your Reel",
-    body: "Upload MP4s directly to Cloudflare R2, choose a publish time, and fill three plain-English fields: Trigger, AI Goal & Approved Links, and Safety Mode.",
+    eyebrow: "Schedule + Automation",
+    title: "Attach an Automation right to your Reel",
+    body: "Upload MP4s directly, choose a publish time, and fill three plain-English fields: Trigger, AI Goal & Approved Links, and Safety Mode.",
   },
   {
     index: "02",
     eyebrow: "Anti-Ban Triggers",
     title: "Human-paced replies when Reels spike",
-    body: "Meta webhooks pass HMAC-SHA256 verification and deduplicate once. Upstash QStash adds a 3–15s random pause, rotates your public reply, and opens a private DM.",
+    body: "Meta webhooks verify every event and deduplicate once. Smart queuing adds a 3–15s random pause, rotates your public reply, and opens a private DM.",
   },
   {
     index: "03",
@@ -47,7 +47,7 @@ function StepVisualCard({ stepIndex }: { stepIndex: number }) {
             <div>
               <p className="text-sm font-semibold">reel-launch-demo.mp4</p>
               <p className="font-mono text-xs text-[var(--color-text-muted)]">
-                Cloudflare R2 · Scheduled Tue 14:00
+                Direct HD Upload · Scheduled Tue 14:00
               </p>
             </div>
           </div>
@@ -93,7 +93,7 @@ function StepVisualCard({ stepIndex }: { stepIndex: number }) {
           </div>
           <div className="mt-3 flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
             <LockKey className="h-4 w-4 text-[var(--color-accent-solid)]" />
-            <span>HMAC-SHA256 verified · deduplicated in Postgres</span>
+            <span>Verified webhook · deduplicated automatically</span>
           </div>
         </div>
 
@@ -135,7 +135,7 @@ function StepVisualCard({ stepIndex }: { stepIndex: number }) {
           </span>
         </div>
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-[var(--color-text-primary)]">
-          Got your email saved — I sent the Compose file and Playbook template
+          Got your email saved — I sent the guide and Automation template
           right over. Reply here anytime if setup gets stuck.
         </p>
         <div className="mt-4 flex items-center gap-2 text-xs font-medium text-[var(--color-status-ok)]">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   AnimatePresence,
@@ -32,62 +32,6 @@ import { cn } from "@/lib/utils";
 import { InboxHogLogo } from "./InboxHogLogo";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-interface HeadlineSlide {
-  id: string;
-  accent: string;
-  connector: string;
-  badgeText?: string;
-  badgeBg: string;
-  badgeKind: "text" | "mcp" | "oss";
-  subject: string;
-}
-
-const HEADLINE_SLIDES: HeadlineSlide[] = [
-  {
-    id: "manychat",
-    accent: "80% cheaper",
-    connector: "than",
-    badgeText: "MC",
-    badgeBg: "#0084FF",
-    badgeKind: "text",
-    subject: "ManyChat",
-  },
-  {
-    id: "linkdm",
-    accent: "70% cheaper",
-    connector: "than",
-    badgeText: "LD",
-    badgeBg: "#7C3AED",
-    badgeKind: "text",
-    subject: "LinkDM",
-  },
-  {
-    id: "inro",
-    accent: "80% cheaper",
-    connector: "than",
-    badgeText: "IN",
-    badgeBg: "#10B981",
-    badgeKind: "text",
-    subject: "Inrō",
-  },
-  {
-    id: "agents",
-    accent: "straight from",
-    connector: "",
-    badgeBg: "#1D4ED8",
-    badgeKind: "mcp",
-    subject: "AI agents",
-  },
-  {
-    id: "oss",
-    accent: "100% free",
-    connector: "&",
-    badgeBg: "#0B132B",
-    badgeKind: "oss",
-    subject: "self-hosted",
-  },
-];
 
 type TabId = "playbooks" | "schedule" | "inbox" | "leads" | "agents";
 
@@ -143,24 +87,24 @@ const KEYWORD_PRESETS: KeywordPreset[] = [
     keyword: "GUIDE",
     publicReply: "Just sent the full setup guide to your DMs!",
     dmText: "Hey! Here is the InboxHog guide you asked for. Want the Docker Compose template too?",
-    approvedUrl: "https://inboxhog.com/guide",
+    approvedUrl: "https://yourbrand.com/guide",
   },
   {
     keyword: "LINK",
     publicReply: "Check your DMs — dropped the direct link.",
-    dmText: "Here is the direct link to the live playbook checklist. Reply with your email for updates.",
+    dmText: "Here is the direct link to the live automation checklist. Reply with your email for updates.",
     approvedUrl: "https://inboxhog.com/docs",
   },
   {
     keyword: "TEMPLATE",
-    publicReply: "Sent our 3-field Playbook template right over!",
-    dmText: "Here is the exact Reel-to-DM Playbook template we use on launch videos.",
-    approvedUrl: "https://inboxhog.com/templates",
+    publicReply: "Sent our 3-field Automation template right over!",
+    dmText: "Here is the exact Reel-to-DM Automation template we use on launch videos.",
+    approvedUrl: "https://yourbrand.com/checklist",
   },
   {
     keyword: "PRICE",
     publicReply: "DM'd you the flat pricing breakdown (no viral overage).",
-    dmText: "InboxHog Cloud starts at $29/mo with unlimited contacts — or self-host free under AGPL-3.0.",
+    dmText: "InboxHog Cloud starts at $29/mo with unlimited contacts and a 7-day free trial.",
     approvedUrl: "https://inboxhog.com/pricing",
   },
 ];
@@ -223,7 +167,7 @@ const AGENT_SNIPPETS: Record<
   },
   cli: {
     label: "CLI (npx)",
-    caption: "Operate Playbooks, Reels & CRM from terminal",
+    caption: "Operate Automations, Reels & CRM from terminal",
     command: `npx inboxhog login
 npx inboxhog leads export --intent hot --format csv`,
   },
@@ -289,14 +233,10 @@ export function ScrollInsetHero() {
   const heroRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  // Rotating MailCheap-style headline
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [headlinePaused, setHeadlinePaused] = useState(false);
-
   // Interactive tutorial tabs
   const [activeTab, setActiveTab] = useState<TabId>("playbooks");
 
-  // Tab 1: Playbooks state
+  // Tab 1: Automations state
   const [selectedKeyword, setSelectedKeyword] = useState<string>("GUIDE");
   const [safetyMode, setSafetyMode] = useState<"draft" | "auto">("draft");
   const [simulated, setSimulated] = useState(false);
@@ -339,15 +279,6 @@ export function ScrollInsetHero() {
   });
   const backdropY = useTransform(scrollYProgress, [0, 1], [-18, 22]);
 
-  useEffect(() => {
-    if (prefersReducedMotion || headlinePaused) return;
-    const timer = window.setInterval(() => {
-      setSlideIndex((prev) => (prev + 1) % HEADLINE_SLIDES.length);
-    }, 3400);
-    return () => window.clearInterval(timer);
-  }, [prefersReducedMotion, headlinePaused]);
-
-  const currentSlide = HEADLINE_SLIDES[slideIndex];
   const currentTabIndex = TUTORIAL_TABS.findIndex((t) => t.id === activeTab);
   const currentTab = TUTORIAL_TABS[currentTabIndex];
   const nextTab = TUTORIAL_TABS[(currentTabIndex + 1) % TUTORIAL_TABS.length];
@@ -461,80 +392,16 @@ export function ScrollInsetHero() {
             <ArrowRight className="h-3 w-3 shrink-0" weight="bold" />
           </a>
 
-          <h1 className="font-display mt-5 text-[2.15rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] sm:mt-6 sm:text-[3.1rem] lg:text-[4.25rem]">
-            <span className="block">Run your Instagram DMs</span>
-
-            <span
-              className="mt-1 flex min-h-[2.35em] cursor-pointer select-none items-center justify-center sm:mt-0.5 sm:min-h-[1.22em]"
-              onMouseEnter={() => setHeadlinePaused(true)}
-              onMouseLeave={() => setHeadlinePaused(false)}
-              onFocus={() => setHeadlinePaused(true)}
-              onBlur={() => setHeadlinePaused(false)}
-              onClick={() => setSlideIndex((prev) => (prev + 1) % HEADLINE_SLIDES.length)}
-              role="button"
-              tabIndex={0}
-              aria-label={`Comparison highlight: ${currentSlide.accent} ${currentSlide.connector} ${currentSlide.subject}. Click to cycle.`}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSlideIndex((prev) => (prev + 1) % HEADLINE_SLIDES.length);
-                }
-              }}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={currentSlide.id}
-                  initial={
-                    prefersReducedMotion
-                      ? { opacity: 1 }
-                      : { opacity: 0, y: 10 }
-                  }
-                  animate={
-                    prefersReducedMotion
-                      ? { opacity: 1 }
-                      : { opacity: 1, y: 0 }
-                  }
-                  exit={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: -10 }
-                  }
-                  transition={{ duration: 0.34, ease: EDITORIAL_EASE }}
-                  className="inline-flex flex-wrap items-center justify-center gap-x-[0.22em] gap-y-1"
-                >
-                  <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
-                    {currentSlide.accent}
-                  </span>
-                  {currentSlide.connector && (
-                    <span className="font-display font-semibold text-[#0B0D12]">
-                      {currentSlide.connector}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-[0.18em]">
-                    <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: currentSlide.badgeBg }}
-                      className="inline-flex h-[0.86em] w-[0.86em] items-center justify-center rounded-[0.22em] align-[-0.08em] font-mono text-[0.36em] font-bold text-white shadow-[0_4px_14px_rgba(11,19,43,0.18)]"
-                    >
-                      {currentSlide.badgeKind === "text" && currentSlide.badgeText}
-                      {currentSlide.badgeKind === "mcp" && (
-                        <Robot className="h-[1.55em] w-[1.55em]" weight="fill" />
-                      )}
-                      {currentSlide.badgeKind === "oss" && (
-                        <TerminalWindow className="h-[1.55em] w-[1.55em]" weight="bold" />
-                      )}
-                    </span>
-                    <span className="font-display font-semibold text-[#0B0D12]">
-                      {currentSlide.subject}
-                    </span>
-                  </span>
-                </motion.span>
-              </AnimatePresence>
-            </span>
+          <h1 className="font-display mx-auto mt-5 max-w-[920px] text-[2.1rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0B0D12] [text-wrap:balance] sm:mt-6 sm:text-[3.05rem] lg:text-[4.1rem]">
+            Turn every Instagram Reel into{" "}
+            <span className="font-editorial-serif font-normal italic tracking-[-0.015em] text-[#1D4ED8]">
+              DM leads &amp; sales
+            </span>{" "}
+            — automatically.
           </h1>
 
-          <p className="mx-auto mt-4 max-w-[560px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.125rem]">
-            Schedule Reels, auto-reply to comments, and close DMs with AI. Flat pricing from $29/mo with unlimited contacts — zero viral overage bills.
+          <p className="mx-auto mt-4 max-w-[600px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.125rem]">
+            Schedule Reels, auto-reply to comments, and close DMs with AI — 80% cheaper than ManyChat. Flat pricing from $29/mo with unlimited contacts.
           </p>
 
           <div className="mx-auto mt-6 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
@@ -542,7 +409,7 @@ export function ScrollInsetHero() {
               href="/login?mode=signup"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-[0.95rem] font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.24)] transition-all hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
             >
-              <span>Get started</span>
+              <span>Start 7-day free trial</span>
               <ArrowRight className="h-4 w-4" weight="bold" />
             </Link>
             <a
@@ -552,6 +419,10 @@ export function ScrollInsetHero() {
               See pricing
             </a>
           </div>
+
+          <p className="mt-3 text-xs font-medium text-[#64748B]">
+            7-day free trial · 90-second setup · Cancel anytime
+          </p>
         </div>
 
         {/* Folio-Topaz Scenic Cobalt Meadow Showcase Frame + Interactive Browser Window */}
@@ -710,7 +581,7 @@ export function ScrollInsetHero() {
                           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3.5">
                             <div>
                               <p className="text-[11px] font-medium text-[#64748B]">
-                                Playbooks &rsaquo; <span className="font-semibold text-[#0B0D12]">Reel Launch Funnel</span>
+                                Automations &rsaquo; <span className="font-semibold text-[#0B0D12]">Reel Launch Funnel</span>
                               </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -850,7 +721,7 @@ export function ScrollInsetHero() {
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="rounded-full bg-[#F1F5F9] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#475569]">
-                                Direct R2 MP4
+                                HD Direct Upload
                               </span>
                               <button
                                 type="button"
@@ -929,14 +800,14 @@ export function ScrollInsetHero() {
                             <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#E4E7EC] bg-white px-3 py-2 text-xs text-[#334155]">
                               <Lightning className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="fill" />
                               <span className="truncate">
-                                Attached Playbook:{" "}
+                                Attached Automation:{" "}
                                 <strong className="text-[#0B0D12]">Reel Launch Funnel (GUIDE)</strong>
                               </span>
                             </div>
 
                             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E7EC] pt-3.5">
                               <p className="font-mono text-xs text-[#475569]">
-                                {selectedDay}, {selectedTime} · QStash Worker
+                                {selectedDay}, {selectedTime} · Auto-Publish Queue
                               </p>
                               {scheduled ? (
                                 <div className="flex items-center gap-2">

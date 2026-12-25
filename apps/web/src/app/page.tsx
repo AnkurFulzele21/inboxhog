@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     absolute: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
   },
   description:
-    "Open-source ManyChat alternative for Instagram DM automation, direct-to-R2 Reel scheduling, and AI closer agents. Unlimited contacts from $29/mo or self-host free under GNU AGPL-3.0.",
+    "Open-source ManyChat alternative for Instagram DM automation, direct Reel scheduling, and AI closer agents. Unlimited contacts from $29/mo or self-host free under GNU AGPL-3.0.",
   alternates: {
     canonical: "/",
   },
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
     description:
-      "Open-source ManyChat alternative with 3-field Comment-to-DM Playbooks, direct R2 Reel scheduling, CLI, and 8 Remote MCP tools.",
+      "Open-source ManyChat alternative with 3-field Comment-to-DM Automations, direct Reel scheduling, CLI, and 8 Remote MCP tools.",
     images: ["/brand/inboxhog-og.png"],
   },
 };

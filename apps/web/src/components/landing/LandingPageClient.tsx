@@ -2,7 +2,6 @@
 
 import { MotionConfig } from "motion/react";
 import { SmoothScrollProvider } from "@/components/landing/SmoothScrollProvider";
-import { OpeningCurtain } from "@/components/landing/OpeningCurtain";
 import { FloatingNav } from "@/components/landing/FloatingNav";
 import { ScrollInsetHero } from "@/components/landing/ScrollInsetHero";
 import { PhoneJourneySection } from "@/components/landing/PhoneJourneySection";
@@ -19,7 +18,6 @@ export function LandingPageClient() {
     <MotionConfig reducedMotion="user">
       <SmoothScrollProvider>
         <div className="min-h-screen bg-white text-[#0B0D12]">
-          <OpeningCurtain />
           <FloatingNav />
           <main>
             <ScrollInsetHero />

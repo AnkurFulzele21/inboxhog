@@ -67,13 +67,13 @@ const SHARED_FEATURE_ROWS: Array<{
     agency: { isIncluded: true, value: "200,000 / mo" },
   },
   {
-    name: "Direct R2 Reel scheduler & QStash worker",
+    name: "Visual Reel scheduler & smart auto-publish queue",
     starter: { isIncluded: true },
     pro: { isIncluded: true },
     agency: { isIncluded: true },
   },
   {
-    name: "3-field Comment-to-DM Playbooks",
+    name: "3-field Comment-to-DM Automations",
     starter: { isIncluded: true },
     pro: { isIncluded: true },
     agency: { isIncluded: true },
@@ -168,7 +168,7 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     monthlyEquivalentAnnually: 159,
     isPopular: false,
     buttonLabel: "Start Agency trial",
-    quotaSummary: "25 IG accounts · 200,000 DMs/mo · 1,500 Reels/mo",
+    quotaSummary: "25 IG accounts · 200,000 DMs/mo · 2,500 Reels/mo",
     features: SHARED_FEATURE_ROWS.map((row) => ({
       name: row.name,
       isIncluded: row.agency.isIncluded,

@@ -36,7 +36,7 @@ const THREADS: ThreadItem[] = [
     unread: true,
     inbound: "VIBE — can you send me the setup guide and self-host Docker file?",
     draft:
-      "Sent it right over! Grab the guide at inboxhog.com/guide — reply with your best email if you want the Compose file too.",
+      "Sent it right over! Grab the guide at yourbrand.com/guide — reply with your best email if you want the checklist too.",
     email: "maya@studio.example",
   },
   {

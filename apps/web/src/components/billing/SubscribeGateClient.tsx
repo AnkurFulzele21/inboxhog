@@ -20,6 +20,7 @@ interface SubscribeGateClientProps {
   trialUsed: boolean;
   trialExpired: boolean;
   selectedPlan: "starter" | "pro" | "agency" | null;
+  initialCycle?: "monthly" | "annually";
   userEmail: string;
   workspaceName: string;
   isAdmin: boolean;
@@ -57,18 +58,19 @@ const FEATURE_MATRIX: Record<
 
 export function SubscribeGateClient({
   plans,
-  launchCoupon,
   dodoReady,
   razorpayReady,
   noCardTrialEnabled,
   trialUsed,
   trialExpired,
   selectedPlan,
+  initialCycle = "annually",
   userEmail,
   workspaceName,
   isAdmin,
 }: SubscribeGateClientProps) {
   const router = useRouter();
+  const [cycle, setCycle] = useState<"monthly" | "annually">(initialCycle);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -219,17 +221,30 @@ export function SubscribeGateClient({
             {trialExpired
               ? "Choose a plan below to unlock your dashboard, Instagram automations, and Remote MCP again."
               : "Start your 7-day trial or subscribe to unlock Instagram onboarding, Comment-to-DM automations, and Remote MCP."}
-            {dodoReady && (
-              <>
-                {" "}
-                Use launch code{" "}
-                <span className="font-mono text-xs font-semibold text-[#0132CD]">
-                  {launchCoupon}
-                </span>{" "}
-                at checkout for 20% off.
-              </>
-            )}
           </p>
+
+          <div className="mt-6 inline-flex items-center rounded-full border border-[#D4E0FA] bg-white p-1 text-xs shadow-xs">
+            <button
+              type="button"
+              onClick={() => setCycle("monthly")}
+              className={cn(
+                "rounded-full px-4 py-1.5 font-semibold transition-colors",
+                cycle === "monthly" ? "bg-[#0B0D12] text-white" : "text-[#52607A]"
+              )}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setCycle("annually")}
+              className={cn(
+                "rounded-full px-4 py-1.5 font-semibold transition-colors",
+                cycle === "annually" ? "bg-[#0132CD] text-white" : "text-[#52607A]"
+              )}
+            >
+              Annually · Save 20%
+            </button>
+          </div>
         </div>
 
         {!isAdmin && (
@@ -289,7 +304,7 @@ export function SubscribeGateClient({
 
                 <div className="mt-5 flex items-baseline gap-1.5 border-b border-[#E4ECFA] pb-5">
                   <span className="font-sans text-4xl font-semibold tracking-tight text-[#0B0D12] tabular-nums">
-                    ${plan.monthlyPriceUsd}
+                    ${cycle === "annually" ? plan.discountedLaunchUsd : plan.monthlyPriceUsd}
                   </span>
                   <span className="text-sm text-[#52607A]">/ month</span>
                   <span className="ml-auto rounded-full bg-[#F4F8FF] px-2 py-0.5 text-[11px] font-medium text-[#52607A]">
