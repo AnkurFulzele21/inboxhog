@@ -25,6 +25,7 @@ export function PricingSection() {
     <section id="pricing" className="bg-transparent py-16 md:py-24">
       <PricingComponent
         plans={INBOXHOG_PRICING_PLANS}
+        showSelfHostBanner={false}
         onPlanSelect={handlePlanSelect}
         heading={
           <>
@@ -34,7 +35,7 @@ export function PricingSection() {
             </span>
           </>
         }
-        subheading="Flat pricing with unlimited contacts on every tier — 7-day Cloud trial or self-host free forever under GNU AGPL-3.0."
+        subheading="Simple flat pricing with unlimited contacts on every tier — start with a 7-day free trial."
       />
     </section>
   );

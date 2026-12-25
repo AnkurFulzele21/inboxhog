@@ -794,7 +794,7 @@ const MRF_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: clamp(72px, 9svh, 108px) 20px 0;
+  padding: clamp(24px, 3.5svh, 48px) 20px 0;
   text-align: center;
   transform: translate3d(0, calc((1 - var(--mrf-k, 1)) * 56px), 0);
 }

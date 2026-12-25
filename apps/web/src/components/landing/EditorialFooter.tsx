@@ -16,7 +16,7 @@ export function EditorialFooter() {
         brandHref="/"
         logo={<InboxHogLogo size={28} withWordmark={false} inverted />}
         heading={"Turn your *next Reel*\ninto InboxHog leads."}
-        subheading="Self-host free under GNU AGPL-3.0, or launch on Cloud with a 7-day trial."
+        subheading=""
         cta={{ label: "Start your 7-day trial", href: "/login?mode=signup" }}
         tagline="The agentic social media scheduling & inbound platform for Instagram Reels, DMs, and AI leads."
         newsletter={false}
@@ -107,7 +107,7 @@ export function EditorialFooter() {
         fontFamily="var(--font-display)"
         serifFamily="var(--font-serif)"
         height="clamp(660px, 85svh, 760px)"
-        heroHeight="clamp(310px, 42svh, 450px)"
+        heroHeight="clamp(330px, 44svh, 460px)"
         palette={{
           sky: ["#FFFFFF", "#E6F1FC"],
           haze: "#DCEBF8",

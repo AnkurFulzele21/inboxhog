@@ -11,19 +11,18 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://inboxhog.com"),
   title: {
-    default: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    default: "InboxHog — The Agentic Instagram Scheduling & Inbound DM Platform",
     template: "%s — InboxHog",
   },
   description:
-    "Open-source ManyChat alternative for Instagram DM automation, direct-to-R2 Reel scheduling, and AI closer agents. Unlimited contacts on flat monthly pricing or self-host free under GNU AGPL-3.0.",
+    "Run your Instagram Reels, Comment-to-DM automations, and AI lead closing on autopilot from Web Studio, CLI, or Claude & ChatGPT.",
   keywords: [
-    "open-source ManyChat alternative",
+    "agentic Instagram scheduling",
     "Instagram DM automation",
     "Instagram Reel scheduler",
     "Instagram MCP server",
     "Comment to DM",
     "AI DM closer",
-    "self-hosted Instagram automation",
     "Instagram Platform API automation",
   ],
   applicationName: "InboxHog",
@@ -38,23 +37,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/",
     siteName: "InboxHog",
-    title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    title: "InboxHog — The Agentic Instagram Scheduling & Inbound DM Platform",
     description:
-      "Schedule Reels, catch every comment, and turn Instagram DMs into qualified leads via Web UI, CLI, or ChatGPT/Claude Remote MCP. Unlimited contacts, zero viral overage.",
+      "Schedule Reels, catch every comment, and turn Instagram DMs into qualified leads via Web Studio, CLI, or ChatGPT & Claude Remote MCP.",
     images: [
       {
         url: "/brand/inboxhog-og.png",
         width: 1200,
         height: 630,
-        alt: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+        alt: "InboxHog — The Agentic Instagram Scheduling & Inbound DM Platform",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InboxHog — Open-Source Instagram Reel Scheduler & AI DM Closer",
+    title: "InboxHog — The Agentic Instagram Scheduling & Inbound DM Platform",
     description:
-      "Schedule Reels, automate Comment-to-DM Automations, and close leads via Web UI, npx inboxhog CLI, or Remote MCP. Self-host free under GNU AGPL-3.0.",
+      "Schedule Reels, automate Comment-to-DM flows, and close leads via Web Studio, CLI, or Remote MCP.",
     images: ["/brand/inboxhog-og.png"],
   },
   icons: {

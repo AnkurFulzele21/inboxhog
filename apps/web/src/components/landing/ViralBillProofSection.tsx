@@ -154,7 +154,7 @@ export function ViralBillProofSection() {
                   href="/compare"
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
                 >
-                  See full ManyChat comparison
+                  See full comparison
                   <ArrowRight className="h-4 w-4" weight="bold" />
                 </Link>
               </div>
@@ -191,7 +191,7 @@ export function ViralBillProofSection() {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
                     <span className="font-display text-lg font-semibold text-[#0B0D12]">
-                      ManyChat / Contact-tiered tools
+                      Contact-tiered DM tools
                     </span>
                     <span className="ml-2.5 text-sm text-[#525866]">
                       Scales with every follower

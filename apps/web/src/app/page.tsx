@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     absolute: "InboxHog — The Agentic Social Media Scheduling & Inbound Platform",
   },
   description:
-    "The agentic social media scheduling & inbound platform with Instagram DM automation. Schedule Reels, run Comment-to-DM flows, and close leads from Web Studio, CLI, or AI agents (Claude, ChatGPT, Antigravity) — 80% cheaper than ManyChat, from $29/mo.",
+    "The agentic social media scheduling & inbound platform for Instagram. Schedule Reels, run Comment-to-DM flows, and close leads from Web Studio, CLI, or AI agents (Claude, ChatGPT, Antigravity).",
   alternates: {
     canonical: "/",
   },

@@ -45,6 +45,7 @@ export interface PricingComponentProps
   heading?: React.ReactNode;
   subheading?: string;
   hideHeader?: boolean;
+  showSelfHostBanner?: boolean;
 }
 
 const DOCKER_COMMAND = "docker compose up -d";
@@ -287,6 +288,7 @@ export function PricingComponent({
   heading,
   subheading,
   hideHeader = false,
+  showSelfHostBanner = true,
   className,
   ...props
 }: PricingComponentProps) {
@@ -651,6 +653,7 @@ export function PricingComponent({
       </section>
 
       {/* Self-Host Open-Source Banner (Monid Cobalt Clean Light) */}
+      {showSelfHostBanner ? (
       <section className="mt-10">
         <div className="flex flex-col items-start justify-between gap-5 rounded-[22px] border border-[#DBEAFE] bg-white p-6 shadow-[0_8px_30px_rgba(29,78,216,0.06)] sm:flex-row sm:items-center sm:p-7">
           <div className="space-y-2">
@@ -699,6 +702,7 @@ export function PricingComponent({
           </div>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

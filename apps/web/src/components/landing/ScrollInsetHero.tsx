@@ -372,7 +372,7 @@ export function ScrollInsetHero() {
           </h1>
 
           <p className="mx-auto mt-4 max-w-[660px] text-[0.98rem] leading-[1.58] text-[#475569] sm:mt-5 sm:text-[1.1rem]">
-            Schedule Reels, automate Comment-to-DM flows, and close inbound leads from our Web Studio, CLI, or AI agents (Claude, ChatGPT, Antigravity). 80% cheaper than ManyChat — flat pricing from $29/mo.
+            Schedule Instagram Reels, run instant Comment-to-DM flows, and let AI agents qualify and close inbound leads around the clock — from our Web Studio, CLI, or Claude &amp; ChatGPT.
           </p>
 
           <div className="mx-auto mt-6 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3">
