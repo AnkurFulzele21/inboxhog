@@ -262,7 +262,7 @@ export function HelpCenterClient() {
                     >
                       {copiedId === activeArticle.id ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-emerald-400" weight="bold" />
+                          <Check className="h-3.5 w-3.5 text-[#60A5FA]" weight="bold" />
                           Copied
                         </>
                       ) : (

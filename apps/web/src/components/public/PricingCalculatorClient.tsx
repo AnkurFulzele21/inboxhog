@@ -405,7 +405,7 @@ export function PricingCalculatorClient() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-1 font-medium text-[#1D4ED8]">
                     <CheckCircle className="h-3.5 w-3.5" weight="fill" />
                     Unlimited contacts
                   </span>

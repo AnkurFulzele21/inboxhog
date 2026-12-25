@@ -6,15 +6,8 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  ChatCircleDots,
   Eye,
   EyeSlash,
-  FilmSlate,
-  House,
-  Key,
-  Robot,
-  UserPlus,
-  Users,
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { StatusNotice } from "@/components/ui/status-notice";
@@ -633,150 +626,33 @@ export default function LoginPage() {
         </p>
       </div>
 
-      {/* Right Column — Editorial Pitch & Cropped Dashboard Preview */}
+      {/* Right Column — Editorial Pitch & Uplifted Real Dashboard Preview */}
       <div className="relative hidden flex-col justify-between overflow-hidden border-l border-[#E4E7EC] bg-gradient-to-b from-[#F4F8FF] via-[#EDF4FF] to-[#E3EEFF] pl-12 pt-12 lg:flex xl:pl-16 xl:pt-14">
         <div className="max-w-md pr-10">
           <h2 className="font-editorial-serif text-[2.5rem] font-normal leading-[1.08] tracking-[-0.02em] text-[#0B0D12] xl:text-[2.85rem]">
             Turn every Reel into closed DM leads
           </h2>
           <p className="mt-3.5 text-sm leading-relaxed text-[#475569]">
-            Schedule Reels, auto-DM every comment, and qualify leads with AI — or let your coding agent run everything via CLI &amp; MCP.
+            Schedule Reels, automate Comment-to-DM flows, and capture leads around the clock — from Web Studio or your AI agent.
           </p>
         </div>
 
-        {/* Cropped Elevated Dashboard Mockup */}
-        <div className="relative mt-10 flex-1 overflow-hidden">
-          <div className="h-full min-h-[440px] rounded-tl-2xl border-l border-t border-[#D8E2F0] bg-white shadow-[0_24px_64px_rgba(29,78,216,0.08)]">
-            <div className="grid h-full grid-cols-[180px_minmax(0,1fr)]">
-              <div className="border-r border-[#E4E7EC] bg-[#F8F9FB] p-4">
-                <InboxHogLogo size={20} wordmarkClassName="text-sm" />
-                <div className="mt-6 space-y-1 text-xs font-medium">
-                  {[
-                    { label: "Overview", icon: House, active: true },
-                    { label: "Automations", icon: FilmSlate, active: false },
-                    { label: "Inbox", icon: ChatCircleDots, active: false },
-                    { label: "Leads", icon: Users, active: false },
-                    { label: "Agent Connect", icon: Robot, active: false },
-                    { label: "API keys", icon: Key, active: false },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <div
-                        key={item.label}
-                        className={`flex items-center gap-2 rounded-lg px-2.5 py-2 ${
-                          item.active
-                            ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                            : "text-[#525866]"
-                        }`}
-                      >
-                        <Icon
-                          className="h-4 w-4 shrink-0"
-                          weight={item.active ? "fill" : "regular"}
-                        />
-                        <span>{item.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="p-6">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1D4ED8] text-[0.7rem] font-semibold text-white">
-                    IH
-                  </span>
-                  <span className="text-sm font-semibold text-[#0B0D12]">
-                    Creator Studio
-                  </span>
-                </div>
-
-                <div className="mt-5 grid grid-cols-3 gap-4 border-y border-[#EAECF0] py-4">
-                  {[
-                    { label: "DMs sent", value: "14.2K", delta: "+18%" },
-                    { label: "Reply rate", value: "48.6%", delta: "+4.2%" },
-                    { label: "Emails captured", value: "1,304", delta: "+12%" },
-                  ].map((kpi) => (
-                    <div key={kpi.label}>
-                      <p className="text-[0.68rem] text-[#667085]">{kpi.label}</p>
-                      <p className="mt-1 font-mono text-lg font-semibold text-[#0B0D12] tabular-nums">
-                        {kpi.value}
-                      </p>
-                      <p className="font-mono text-[0.65rem] font-medium text-[#1D4ED8]">
-                        {kpi.delta}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-5">
-                  <span className="text-xs font-medium text-[#667085]">
-                    Captured leads
-                  </span>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <span className="font-mono text-2xl font-semibold text-[#0B0D12] tabular-nums">
-                      15,541
-                    </span>
-                    <span className="font-mono text-[0.68rem] font-medium text-[#1D4ED8]">
-                      +1,304 in 30 days
-                    </span>
-                  </div>
-                  <svg
-                    viewBox="0 0 380 86"
-                    className="mt-3 h-20 w-full"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <linearGradient id="leadArea" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.18" />
-                        <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M0 72 L45 64 L95 60 L145 50 L195 44 L245 36 L295 26 L340 20 L380 12 L380 86 L0 86 Z"
-                      fill="url(#leadArea)"
-                    />
-                    <path
-                      d="M0 72 L45 64 L95 60 L145 50 L195 44 L245 36 L295 26 L340 20 L380 12"
-                      fill="none"
-                      stroke="#1D4ED8"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-
-                <div className="mt-4">
-                  <div className="flex items-center justify-between border-b border-[#EAECF0] pb-2 text-[0.68rem] font-semibold text-[#667085]">
-                    <span>Active Automations</span>
-                    <span>DMs · Leads</span>
-                  </div>
-                  <div className="divide-y divide-[#F2F4F7] text-xs">
-                    {[
-                      { name: 'Keyword "GUIDE" — Free SaaS Automation', stats: "4,920 · 612", color: "bg-[#1D4ED8]" },
-                      { name: 'Keyword "TEMPLATE" — n8n Automation', stats: "2,180 · 348", color: "bg-[#0B0D12]" },
-                      { name: 'Keyword "MCP" — Agent Quickstart', stats: "1,405 · 219", color: "bg-[#667085]" },
-                    ].map((row) => (
-                      <div key={row.name} className="flex items-center justify-between py-2.5">
-                        <span className="flex items-center gap-2 truncate pr-3 font-medium text-[#0B0D12]">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${row.color}`} />
-                          <span className="truncate">{row.name}</span>
-                        </span>
-                        <span className="shrink-0 font-mono text-[0.7rem] text-[#525866] tabular-nums">
-                          {row.stats}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
+        {/* Uplifted Real Dashboard Window matching reference curve & drop shadow */}
+        <div className="relative mt-8 flex-1">
+          <div className="-mr-28 h-full min-h-[470px] overflow-hidden rounded-tl-[26px] border-l border-t border-white/95 bg-white ring-1 ring-[#0B132B]/[0.08] shadow-[-24px_28px_72px_-16px_rgba(11,19,43,0.24),-6px_12px_28px_-10px_rgba(29,78,216,0.16)] xl:-mr-36">
+            <img
+              src="/images/screens/home-hd.webp"
+              alt="InboxHog live dashboard overview"
+              className="h-full w-full select-none object-cover object-left-top"
+            />
           </div>
 
-          <div className="absolute bottom-6 left-4 flex items-center gap-2.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-2 shadow-[0_10px_28px_rgba(16,24,40,0.12)]">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
-              <UserPlus className="h-3.5 w-3.5" weight="fill" />
-            </span>
+          <div className="absolute bottom-6 left-4 flex items-center gap-2.5 rounded-full border border-[#E4E7EC] bg-white px-3.5 py-2 shadow-[0_12px_32px_rgba(11,19,43,0.16)]">
+            <img
+              src="/logos/instagram.webp"
+              alt="Instagram"
+              className="h-5 w-5 shrink-0 rounded-md object-cover"
+            />
             <span className="text-xs font-medium text-[#0B0D12]">
               New hot lead captured
             </span>

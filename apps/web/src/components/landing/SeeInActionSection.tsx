@@ -19,7 +19,8 @@ const CHANNELS: Record<
   ActionChannel,
   {
     label: string;
-    icon: typeof Robot;
+    icon?: typeof Desktop;
+    logo?: string;
     badge: string;
     promptTitle: string;
     prompt: string;
@@ -30,7 +31,7 @@ const CHANNELS: Record<
 > = {
   claude: {
     label: "Via Claude",
-    icon: Robot,
+    logo: "/logos/claude.webp",
     badge: "One-click secure connect",
     promptTitle: "Your prompt in Claude",
     prompt:
@@ -44,7 +45,7 @@ const CHANNELS: Record<
   },
   chatgpt: {
     label: "Via ChatGPT",
-    icon: ChatCenteredDots,
+    logo: "/logos/chatgpt.webp",
     badge: "No API keys pasted in chat",
     promptTitle: "Your prompt in ChatGPT",
     prompt:
@@ -72,7 +73,7 @@ const CHANNELS: Record<
   },
   cli: {
     label: "Via CLI & n8n",
-    icon: TerminalWindow,
+    logo: "/logos/n8n.webp",
     badge: "Terminal & workflow ready",
     promptTitle: "From your terminal or workflow",
     prompt: `npx inboxhog reels:schedule --video ./launch.mp4 \\
@@ -135,13 +136,22 @@ export function SeeInActionSection() {
                   aria-selected={active}
                   onClick={() => setChannel(id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors duration-200 sm:px-4 sm:text-sm",
+                    "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors duration-200 sm:px-4 sm:text-sm",
                     active
                       ? "bg-[#1D4ED8] text-white shadow-[0_6px_18px_rgba(29,78,216,0.26)]"
                       : "text-[#475569] hover:text-[#0B0D12]"
                   )}
                 >
-                  <Icon className="h-4 w-4" weight={active ? "fill" : "regular"} />
+                  {item.logo ? (
+                    <img
+                      src={item.logo}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-4 w-4 rounded-[4px] bg-white object-contain"
+                    />
+                  ) : Icon ? (
+                    <Icon className="h-4 w-4" weight={active ? "fill" : "regular"} />
+                  ) : null}
                   <span>{item.label}</span>
                 </button>
               );

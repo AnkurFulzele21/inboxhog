@@ -188,7 +188,7 @@ export function ApiDocsClient() {
                     className="rounded-lg border border-[#D0D5DD] bg-white p-2 text-[#344054] hover:bg-[#F2F4F7]"
                   >
                     {copiedId === card.id ? (
-                      <Check className="h-4 w-4 text-emerald-600" weight="bold" />
+                      <Check className="h-4 w-4 text-[#1D4ED8]" weight="bold" />
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
@@ -484,7 +484,7 @@ docker compose up -d --build`}
                           className={cn(
                             "rounded-md px-2 py-0.5 text-[0.68rem] font-bold",
                             ep.method === "GET"
-                              ? "bg-emerald-50 text-emerald-700"
+                              ? "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]"
                               : "bg-[#EFF6FF] text-[#1D4ED8]"
                           )}
                         >
@@ -568,7 +568,7 @@ docker compose up -d --build`}
                         >
                           {copiedId === `req-${ep.id}` ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-emerald-400" weight="bold" />
+                              <Check className="h-3.5 w-3.5 text-[#60A5FA]" weight="bold" />
                               Copied
                             </>
                           ) : (

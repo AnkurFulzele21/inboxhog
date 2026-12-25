@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowRight, TerminalWindow } from "@phosphor-icons/react";
 import { InteractiveDashboardShowcase } from "./InteractiveDashboardShowcase";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -23,7 +23,14 @@ const PROOF_STATS = [
   { value: "24/7", label: "AI replies & lead capture" },
 ] as const;
 
-const AGENT_PLATFORMS = ["Claude", "ChatGPT", "Antigravity", "CLI", "n8n"] as const;
+const AGENT_PLATFORMS: Array<{ name: string; logo?: string }> = [
+  { name: "Claude", logo: "/logos/claude.webp" },
+  { name: "ChatGPT", logo: "/logos/chatgpt.webp" },
+  { name: "n8n", logo: "/logos/n8n.webp" },
+  { name: "Make", logo: "/logos/make.webp" },
+  { name: "Zapier", logo: "/logos/zapier.webp" },
+  { name: "CLI" },
+];
 
 export function ScrollInsetHero() {
   const prefersReducedMotion = useReducedMotion();
@@ -175,12 +182,21 @@ export function ScrollInsetHero() {
             </Link>
           </p>
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-            {AGENT_PLATFORMS.map((name) => (
+            {AGENT_PLATFORMS.map((item) => (
               <span
-                key={name}
-                className="rounded-full border border-[#E4ECFA] bg-[#F4F8FF]/70 px-3.5 py-1 text-xs font-semibold text-[#334155]"
+                key={item.name}
+                className="inline-flex items-center gap-2 rounded-full border border-[#E4ECFA] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#334155] shadow-[0_2px_8px_rgba(11,13,18,0.03)]"
               >
-                {name}
+                {item.logo ? (
+                  <img
+                    src={item.logo}
+                    alt={item.name}
+                    className="h-4 w-4 rounded-[4px] object-contain"
+                  />
+                ) : (
+                  <TerminalWindow className="h-4 w-4 text-[#1D4ED8]" weight="duotone" />
+                )}
+                <span>{item.name}</span>
               </span>
             ))}
           </div>

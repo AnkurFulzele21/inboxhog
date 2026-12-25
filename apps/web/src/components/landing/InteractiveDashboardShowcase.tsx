@@ -352,8 +352,12 @@ function AutomationsScene({
               {/* Instagram DM header */}
               <div className="flex items-center justify-between border-b border-[#E4E7EC] px-2 pb-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1D4ED8] text-[9px] font-bold text-white">
-                    <InstagramLogo className="h-3.5 w-3.5" weight="fill" />
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#E4E7EC]">
+                    <img
+                      src="/logos/instagram.webp"
+                      alt="Instagram"
+                      className="h-full w-full object-cover"
+                    />
                   </span>
                   <div className="leading-tight">
                     <p className="text-[11px] font-semibold text-[#0B0D12]">ankur_mp4</p>
@@ -1189,8 +1193,12 @@ export function InteractiveDashboardShowcase() {
               </div>
 
               <div className="mb-3 flex items-center gap-2 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-                  <InstagramLogo className="h-3.5 w-3.5" weight="fill" />
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-[#E4E7EC]">
+                  <img
+                    src="/logos/instagram.webp"
+                    alt="Instagram"
+                    className="h-full w-full object-cover"
+                  />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-[11px] font-semibold text-[#0B0D12]">

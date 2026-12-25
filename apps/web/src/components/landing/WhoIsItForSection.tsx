@@ -1,7 +1,20 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { Check, Cpu, FilmReel, UsersThree } from "@phosphor-icons/react";
+import {
+  CalendarCheck,
+  Cpu,
+  EnvelopeSimple,
+  Export,
+  FilmReel,
+  PlugsConnected,
+  ShareNetwork,
+  ShieldCheck,
+  SquaresFour,
+  TerminalWindow,
+  UserPlus,
+  UsersThree,
+} from "@phosphor-icons/react";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -11,9 +24,9 @@ const PERSONAS = [
     role: "Creators & Coaches",
     title: "Turn every Reel into emails, followers & booked calls.",
     points: [
-      "Visual Reel calendar in your local timezone",
-      "Follow-to-unlock DM buttons & instant links",
-      "Automatic email & hot-lead capture",
+      { icon: CalendarCheck, text: "Visual Reel calendar in your local timezone" },
+      { icon: UserPlus, text: "Follow-to-unlock DM buttons & instant links" },
+      { icon: EnvelopeSimple, text: "Automatic email & hot-lead capture" },
     ],
   },
   {
@@ -21,9 +34,9 @@ const PERSONAS = [
     role: "AI-First Marketers & Agencies",
     title: "Scale up to 25 Instagram accounts on one flat bill.",
     points: [
-      "Instant multi-account switching & team roles",
-      "Brand-trained AI Closer with approved links",
-      "Clean CSV, JSON & CRM lead exports",
+      { icon: SquaresFour, text: "Instant multi-account switching & team roles" },
+      { icon: ShieldCheck, text: "Brand-trained AI Closer with approved links" },
+      { icon: Export, text: "Clean CSV, JSON & CRM lead exports" },
     ],
   },
   {
@@ -31,9 +44,9 @@ const PERSONAS = [
     role: "Builders & Automation Teams",
     title: "Operate Instagram directly from your AI agents & workflows.",
     points: [
-      "Connect Claude & ChatGPT directly to Instagram",
-      "Automate Reels & DMs from your terminal or scripts",
-      "Instant lead sync to n8n, Make & Zapier",
+      { icon: PlugsConnected, text: "Connect Claude & ChatGPT directly to Instagram" },
+      { icon: TerminalWindow, text: "Automate Reels & DMs from your terminal or scripts" },
+      { icon: ShareNetwork, text: "Instant lead sync to n8n, Make & Zapier" },
     ],
   },
 ] as const;
@@ -78,7 +91,7 @@ export function WhoIsItForSection() {
                 }}
                 className="flex flex-col rounded-[26px] border border-[#E4ECFA] bg-white p-7 shadow-[0_14px_40px_-26px_rgba(11,13,18,0.12)]"
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#1D4ED8]">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#DBEAFE]">
                   <Icon className="h-5.5 w-5.5" weight="duotone" />
                 </span>
                 <p className="mt-5 font-sans text-xs font-semibold tracking-wide text-[#1D4ED8]">
@@ -87,15 +100,18 @@ export function WhoIsItForSection() {
                 <h3 className="font-display mt-2 text-[1.35rem] font-semibold leading-[1.2] tracking-[-0.025em] text-[#0B0D12]">
                   {persona.title}
                 </h3>
-                <ul className="mt-5 flex-1 space-y-2.5 border-t border-[#F1F5F9] pt-5 text-sm text-[#475569]">
-                  {persona.points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
-                        <Check className="h-3 w-3" weight="bold" />
-                      </span>
-                      <span className="leading-snug">{pt}</span>
-                    </li>
-                  ))}
+                <ul className="mt-5 flex-1 space-y-3 border-t border-[#F1F5F9] pt-5 text-sm text-[#475569]">
+                  {persona.points.map((pt) => {
+                    const PointIcon = pt.icon;
+                    return (
+                      <li key={pt.text} className="flex items-start gap-3">
+                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#DBEAFE]">
+                          <PointIcon className="h-3.5 w-3.5" weight="duotone" />
+                        </span>
+                        <span className="pt-0.5 leading-snug">{pt.text}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </motion.article>
             );

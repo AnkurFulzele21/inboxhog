@@ -11,93 +11,56 @@ import { cn } from "@/lib/utils";
 
 type VolumeKey = "c500" | "c5000" | "c25000";
 
-function CompetitorBrandIcon({ id }: { id: string }) {
-  const frame =
-    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white shadow-[0_2px_6px_rgba(11,13,18,0.05)]";
+const LOGO_MAP: Record<string, string> = {
+  manychat: "/logos/manychat.webp",
+  linkdm: "/logos/linkdm.webp",
+  instantdm: "/logos/instantdm.webp",
+  inro: "/logos/inro.webp",
+  creatorflow: "/logos/creatorflow.webp",
+};
 
-  switch (id) {
-    case "manychat":
-      return (
-        <span className={frame} aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-            <path
-              d="M4 17V7l4.2 5.2L12.4 7l3.6 5.2V17"
-              stroke="#0B0D12"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="19" cy="14" r="2.6" fill="#0084FF" />
-          </svg>
-        </span>
-      );
-    case "linkdm":
-      return (
-        <span className={frame} aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-            <path
-              d="M10 14a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 1 0-5.66-5.66L11.5 6.84"
-              stroke="#5B21B6"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M14 10a4 4 0 0 0-5.66 0l-2.83 2.83a4 4 0 1 0 5.66 5.66l1.33-1.33"
-              stroke="#0B0D12"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </span>
-      );
-    case "instantdm":
-      return (
-        <span className={frame} aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-            <path
-              d="M13 3L5.5 13h5.2L10 21l8.5-10h-5.2L13 3z"
-              fill="#0284C7"
-              stroke="#0284C7"
-              strokeWidth="1.2"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      );
-    case "inro":
-      return (
-        <span className={frame} aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-            <rect x="4" y="6" width="16" height="12" rx="6" stroke="#0B0D12" strokeWidth="2" />
-            <circle cx="9.5" cy="12" r="1.8" fill="#1D4ED8" />
-            <circle cx="14.5" cy="12" r="1.8" fill="#1D4ED8" />
-          </svg>
-        </span>
-      );
-    case "creatorflow":
-      return (
-        <span className={frame} aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-            <path
-              d="M4 8.5c2.2-2.2 4.8-2.2 7 0s4.8 2.2 7 0M4 15.5c2.2-2.2 4.8-2.2 7 0s4.8 2.2 7 0"
-              stroke="#0B0D12"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <circle cx="19" cy="12" r="1.6" fill="#1D4ED8" />
-          </svg>
-        </span>
-      );
-    default:
-      return (
-        <span className={frame} aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-            <rect x="4" y="10" width="12" height="10" rx="2.5" stroke="#475569" strokeWidth="1.8" />
-            <rect x="8" y="4" width="12" height="10" rx="2.5" fill="white" stroke="#0B0D12" strokeWidth="1.8" />
-          </svg>
-        </span>
-      );
+function CompetitorBrandIcon({ id, name }: { id: string; name: string }) {
+  const frame =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_2px_6px_rgba(11,13,18,0.05)]";
+
+  if (id === "stack") {
+    return (
+      <span
+        className="flex h-10 w-12 shrink-0 items-center justify-center -space-x-2 rounded-xl border border-[#E4E7EC] bg-white px-1 shadow-[0_2px_6px_rgba(11,13,18,0.05)]"
+        aria-hidden="true"
+      >
+        <img
+          src="/logos/postiz.webp"
+          alt="Postiz"
+          className="h-5 w-5 rounded-md bg-white object-contain ring-1 ring-white"
+        />
+        <img
+          src="/logos/manychat.webp"
+          alt="ManyChat"
+          className="h-5 w-5 rounded-md bg-white object-contain ring-1 ring-white"
+        />
+      </span>
+    );
   }
+
+  const src = LOGO_MAP[id];
+  return (
+    <span className={frame}>
+      {src ? (
+        <img
+          src={src}
+          alt={name}
+          className="h-6 w-6 rounded-md object-contain"
+        />
+      ) : (
+        <img
+          src="/logos/inboxhog.webp"
+          alt={name}
+          className="h-6 w-6 rounded-md object-contain"
+        />
+      )}
+    </span>
+  );
 }
 
 const VOLUME_LABELS: Array<{ key: VolumeKey; label: string }> = [
@@ -260,7 +223,7 @@ export function ComparePageClient() {
               >
                 <div>
                   <div className="flex items-center gap-3">
-                    <CompetitorBrandIcon id={comp.id} />
+                    <CompetitorBrandIcon id={comp.id} name={comp.name} />
                     <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
                       InboxHog vs {comp.name}
                     </h2>

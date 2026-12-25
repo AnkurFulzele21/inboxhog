@@ -95,6 +95,15 @@ export default function CompareManyChatPage() {
           >
             ← All comparisons
           </Link>
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_6px_16px_rgba(11,13,18,0.06)]">
+              <img src="/logos/inboxhog.webp" alt="InboxHog" className="h-full w-full rounded-lg object-contain" />
+            </span>
+            <span className="text-sm font-semibold text-[#94A3B8]">vs</span>
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E4E7EC] bg-white p-2 shadow-[0_6px_16px_rgba(11,13,18,0.06)]">
+              <img src="/logos/manychat.webp" alt="ManyChat" className="h-full w-full rounded-md object-contain" />
+            </span>
+          </div>
           <h1 className="font-display mx-auto mt-4 max-w-3xl text-[clamp(2.2rem,4.6vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#0B0D12]">
             InboxHog vs{" "}
             <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">

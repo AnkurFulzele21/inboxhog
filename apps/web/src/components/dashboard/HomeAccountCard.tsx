@@ -64,9 +64,13 @@ function AccountRow({
           </span>
           <span
             aria-hidden="true"
-            className="absolute -bottom-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-white text-[#1D4ED8] ring-2 ring-[#FAFAFB]"
+            className="absolute -bottom-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center overflow-hidden rounded-full bg-white ring-2 ring-[#FAFAFB]"
           >
-            <InstagramLogo className="h-3 w-3" weight="fill" />
+            <img
+              src="/logos/instagram.webp"
+              alt="Instagram"
+              className="h-3.5 w-3.5 rounded-[4px] object-cover"
+            />
           </span>
         </div>
 

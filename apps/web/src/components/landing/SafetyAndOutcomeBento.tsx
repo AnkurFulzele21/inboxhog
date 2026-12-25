@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, PaperPlaneTilt } from "@phosphor-icons/react";
+import {
+  ArrowsClockwise,
+  Check,
+  ClockCountdown,
+  LinkBreak,
+  PaperPlaneTilt,
+  Timer,
+} from "@phosphor-icons/react";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -125,18 +132,21 @@ export function SafetyAndOutcomeBento() {
 
             <ul className="mt-6 space-y-3 text-sm text-[#0B0D12]">
               {[
-                "3–15s natural staggered pacing on viral spikes",
-                "Rotating public comment replies to avoid repetition",
-                "Strict 24-hour messaging window enforcement",
-                "Instant one-click account disconnect anytime",
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
-                    <Check className="h-3 w-3" weight="bold" />
-                  </span>
-                  <span className="leading-snug">{item}</span>
-                </li>
-              ))}
+                { icon: Timer, text: "3–15s natural staggered pacing on viral spikes" },
+                { icon: ArrowsClockwise, text: "Rotating public comment replies to avoid repetition" },
+                { icon: ClockCountdown, text: "Strict 24-hour messaging window enforcement" },
+                { icon: LinkBreak, text: "Instant one-click account disconnect anytime" },
+              ].map((item) => {
+                const ItemIcon = item.icon;
+                return (
+                  <li key={item.text} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#DBEAFE]">
+                      <ItemIcon className="h-3.5 w-3.5" weight="duotone" />
+                    </span>
+                    <span className="pt-0.5 leading-snug">{item.text}</span>
+                  </li>
+                );
+              })}
             </ul>
           </motion.article>
 

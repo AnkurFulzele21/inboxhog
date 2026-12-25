@@ -196,9 +196,13 @@ function SidebarNavInner({
             }
             className="flex w-full items-center gap-2.5 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white px-2 py-2 text-left shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-[#BFDBFE]"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-[0.68rem] font-semibold text-white">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#1D4ED8] text-[0.68rem] font-semibold text-white">
               {currentAccount ? (
-                <InstagramLogo className="h-4 w-4" weight="fill" />
+                <img
+                  src="/logos/instagram.webp"
+                  alt="Instagram"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 initials
               )}
