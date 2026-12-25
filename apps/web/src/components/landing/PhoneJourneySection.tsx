@@ -198,15 +198,31 @@ function PhoneSplashScreen({
       />
 
       <div className="relative flex flex-col items-center">
-        <div className="relative flex h-24 w-24 items-center justify-center rounded-[28px] bg-white p-4 shadow-[0_22px_50px_rgba(11,19,43,0.42)] ring-8 ring-white/12">
-          <img
-            src="/logos/inboxhog.webp"
-            alt="InboxHog app logo"
-            className="h-14 w-14 object-contain"
+        <div className="relative flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute h-28 w-28 rounded-full bg-white/16 blur-2xl"
           />
+          <svg
+            width="88"
+            height="88"
+            viewBox="0 0 28 28"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-label="InboxHog app logo"
+            className="relative shrink-0 drop-shadow-[0_14px_30px_rgba(11,19,43,0.34)]"
+          >
+            <path
+              d="M6.5 8.5L4.5 4.8L9.6 6.7C10.9 6.3 12.4 6 14 6C15.6 6 17.1 6.3 18.4 6.7L23.5 4.8L21.5 8.5C23.1 10.1 24 12.2 24 14.6V17.5C24 21.1 21.1 24 17.5 24H10.5C6.9 24 4 21.1 4 17.5V14.6C4 12.2 4.9 10.1 6.5 8.5Z"
+              fill="#FFFFFF"
+            />
+            <rect x="9.5" y="13.2" width="9" height="5.6" rx="2.8" fill="#1D4ED8" />
+            <circle cx="12.2" cy="16" r="1.05" fill="#FFFFFF" />
+            <circle cx="15.8" cy="16" r="1.05" fill="#FFFFFF" />
+          </svg>
         </div>
 
-        <p className="font-display mt-6 text-[1.65rem] font-semibold tracking-[-0.03em] text-white">
+        <p className="font-display mt-5 text-[1.65rem] font-semibold tracking-[-0.03em] text-white">
           InboxHog
         </p>
         <p className="mt-1 text-xs font-medium text-[#BFDBFE]">

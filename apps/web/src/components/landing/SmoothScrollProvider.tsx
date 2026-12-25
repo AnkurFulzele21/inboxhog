@@ -1,15 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
 /**
- * Provides slow, weighty inertia scrolling on fine-pointer desktop screens,
- * while letting native 60–120Hz OS momentum scrolling run freely on touch/mobile
- * devices so Framer Motion scroll animations feel buttery without touch lag.
+ * Provides silky 60fps weighted inertia scrolling across all public pages on
+ * fine-pointer desktop screens, while keeping native scrolling on touch/mobile
+ * devices and inside the authenticated `/dashboard/*` app shell.
  */
 export function SmoothScrollProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isDashboard = pathname?.startsWith("/dashboard") ?? false;
+  const lenisRef = useRef<Lenis | null>(null);
+
   useEffect(() => {
+    if (isDashboard) {
+      lenisRef.current?.destroy();
+      lenisRef.current = null;
+      return;
+    }
+
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) {
       return;
@@ -38,11 +49,13 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     }
 
     const lenis = new Lenis({
-      lerp: 0.042,
-      wheelMultiplier: 0.55,
-      touchMultiplier: 0.9,
+      lerp: 0.065,
+      wheelMultiplier: 0.78,
+      touchMultiplier: 1,
       smoothWheel: true,
+      prevent: (node) => Boolean(node.closest("[data-lenis-prevent], [role='dialog']")),
     });
+    lenisRef.current = lenis;
 
     const handleAnchorClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -56,7 +69,7 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       event.preventDefault();
       lenis.scrollTo(el, {
         offset: -72,
-        duration: 1.75,
+        duration: 1.5,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       });
     };
@@ -74,8 +87,22 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       document.removeEventListener("click", handleAnchorClick);
       window.cancelAnimationFrame(rafId);
       lenis.destroy();
+      if (lenisRef.current === lenis) {
+        lenisRef.current = null;
+      }
     };
-  }, []);
+  }, [isDashboard]);
+
+  // Reset scroll cleanly to the top on public route transitions without a hash
+  useEffect(() => {
+    if (isDashboard) return;
+    if (typeof window === "undefined" || window.location.hash) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
+  }, [pathname, isDashboard]);
 
   return <>{children}</>;
 }

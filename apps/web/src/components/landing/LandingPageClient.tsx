@@ -1,7 +1,6 @@
 "use client";
 
 import { MotionConfig } from "motion/react";
-import { SmoothScrollProvider } from "@/components/landing/SmoothScrollProvider";
 import { FloatingNav } from "@/components/landing/FloatingNav";
 import { ScrollInsetHero } from "@/components/landing/ScrollInsetHero";
 import { WhoIsItForSection } from "@/components/landing/WhoIsItForSection";
@@ -16,29 +15,27 @@ import { EditorialFooter } from "@/components/landing/EditorialFooter";
 export function LandingPageClient() {
   return (
     <MotionConfig reducedMotion="user">
-      <SmoothScrollProvider>
-        <div className="min-h-screen bg-white text-[#0B0D12]">
-          <FloatingNav />
-          <main>
-            <ScrollInsetHero />
-            <WhoIsItForSection />
-            <SeeInActionSection />
-            <PhoneJourneySection />
-            <SafetyAndOutcomeBento />
-            <div
-              style={{
-                background:
-                  "linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 24%, #E4F0FB 82%, #DCEBF8 100%)",
-              }}
-            >
-              <PricingSection />
-            </div>
-            <PreFaqCtaBanner />
-            <FaqAccordion />
-          </main>
-          <EditorialFooter />
-        </div>
-      </SmoothScrollProvider>
+      <div className="min-h-screen bg-white text-[#0B0D12]">
+        <FloatingNav />
+        <main>
+          <ScrollInsetHero />
+          <WhoIsItForSection />
+          <SeeInActionSection />
+          <PhoneJourneySection />
+          <SafetyAndOutcomeBento />
+          <div
+            style={{
+              background:
+                "linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 24%, #E4F0FB 82%, #DCEBF8 100%)",
+            }}
+          >
+            <PricingSection />
+          </div>
+          <PreFaqCtaBanner />
+          <FaqAccordion />
+        </main>
+        <EditorialFooter />
+      </div>
     </MotionConfig>
   );
 }
