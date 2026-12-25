@@ -4,27 +4,38 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
 import {
   ArrowClockwise,
+  ArrowLeft,
   CalendarBlank,
+  Camera,
+  CaretLeft,
+  CaretRight,
   ChartBar,
   ChatCircleDots,
   Check,
+  CheckCircle,
   Clock,
+  ClockCounterClockwise,
   DeviceMobile,
   FilmSlate,
   FlowArrow,
   GearSix,
   House,
-  InstagramLogo,
+  Image as ImageIcon,
   Lightning,
   LockKey,
+  Microphone,
   PaperPlaneTilt,
   Pause,
+  Phone,
   Play,
+  Plus,
   Robot,
   ShieldCheck,
   SquaresFour,
   UserCheck,
   Users,
+  VideoCamera,
+  X,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { InboxHogLogo } from "./InboxHogLogo";
@@ -55,7 +66,7 @@ const SCENES: SceneMeta[] = [
     id: "schedule",
     label: "Schedule",
     url: "inboxhog.com/dashboard/schedule?tab=calendar",
-    durationMs: 6500,
+    durationMs: 8500,
     icon: CalendarBlank,
     sidebarKey: "Automations",
   },
@@ -104,17 +115,6 @@ const SIDEBAR_GROUPS = [
       { label: "Settings", icon: GearSix, scene: null as SceneId | null },
     ],
   },
-];
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-const TIMES = ["9:00 AM", "12:00 PM", "3:00 PM", "6:00 PM"] as const;
-
-// 7 columns (Mon..Sun) x 4 rows (9a..6p) engagement intensity
-const HEATMAP_OPACITY = [
-  [0.18, 0.25, 0.32, 0.45, 0.35, 0.22, 0.2],
-  [0.24, 0.42, 0.38, 0.58, 0.46, 0.3, 0.26],
-  [0.3, 0.48, 0.55, 0.72, 0.52, 0.36, 0.28],
-  [0.28, 0.5, 0.66, 1.0, 0.68, 0.44, 0.34],
 ];
 
 const KEYWORD_TARGET = "GUIDE";
@@ -212,7 +212,7 @@ function AutomationsScene({
   };
 
   return (
-    <div className="relative h-full min-h-[410px] sm:min-h-[455px]">
+    <div className="relative h-full min-h-[475px] sm:min-h-[505px]">
       {/* Editor Layer */}
       <motion.div
         animate={{
@@ -333,100 +333,152 @@ function AutomationsScene({
         </div>
       </motion.div>
 
-      {/* Code-rendered iPhone Instagram DM Overlay (MailCheap overlay signature) */}
+      {/* Full-proportion iPhone 16 Pro Instagram DM Overlay */}
       <AnimatePresence>
         {phoneOverlay && (
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 72, scale: 0.96 }}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 56, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 50, scale: 0.97 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 40, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="absolute inset-0 z-20 flex flex-col items-center justify-center p-2"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center"
           >
-            <div className="w-full max-w-[272px] rounded-[34px] border-[5px] border-[#0B132B] bg-white p-2.5 shadow-[0_28px_70px_-14px_rgba(11,19,43,0.45)]">
-              {/* Notch */}
-              <div className="mx-auto mb-2 flex h-4 w-20 items-center justify-center rounded-full bg-[#0B132B]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1E293B]" />
-              </div>
+            {/* Floating Back to Editor button outside the phone */}
+            <button
+              type="button"
+              onClick={handleTogglePhone}
+              className="absolute right-0 top-0 z-30 inline-flex items-center gap-1.5 rounded-full border border-[#DCE6F7] bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#0B0D12] shadow-[0_8px_22px_rgba(11,19,43,0.12)] backdrop-blur-md transition-colors hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" weight="bold" />
+              Back to editor
+            </button>
 
-              {/* Instagram DM header */}
-              <div className="flex items-center justify-between border-b border-[#E4E7EC] px-2 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#E4E7EC]">
-                    <img
-                      src="/logos/instagram.webp"
-                      alt="Instagram"
-                      className="h-full w-full object-cover"
-                    />
-                  </span>
-                  <div className="leading-tight">
-                    <p className="text-[11px] font-semibold text-[#0B0D12]">ankur_mp4</p>
-                    <p className="text-[9px] text-[#64748B]">Instagram DM</p>
+            {/* Realistic iPhone 16 Pro Frame */}
+            <div className="relative flex h-[468px] w-[244px] flex-col rounded-[44px] border-[6px] border-[#0F172A] bg-white ring-1 ring-[#334155]/35 shadow-[0_32px_80px_-14px_rgba(11,19,43,0.48),0_10px_28px_-10px_rgba(29,78,216,0.2)] sm:h-[498px] sm:w-[264px]">
+              {/* Side hardware buttons */}
+              <span aria-hidden="true" className="absolute -left-[8px] top-20 h-6 w-[2.5px] rounded-l-full bg-[#334155]" />
+              <span aria-hidden="true" className="absolute -left-[8px] top-30 h-10 w-[2.5px] rounded-l-full bg-[#334155]" />
+              <span aria-hidden="true" className="absolute -left-[8px] top-43 h-10 w-[2.5px] rounded-l-full bg-[#334155]" />
+              <span aria-hidden="true" className="absolute -right-[8px] top-32 h-14 w-[2.5px] rounded-r-full bg-[#334155]" />
+
+              <div className="flex h-full flex-col overflow-hidden rounded-[38px] bg-white">
+                {/* iOS Status Bar + Dynamic Island */}
+                <div className="relative flex h-10 shrink-0 items-center justify-between px-5 pt-1 text-[10px] font-semibold text-[#0B0D12]">
+                  <span className="tabular-nums">9:41</span>
+                  <div
+                    aria-hidden="true"
+                    className="absolute left-1/2 top-2 flex h-[22px] w-[78px] -translate-x-1/2 items-center justify-end rounded-full bg-[#0B0D12] pr-2"
+                  >
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#1E293B] ring-1 ring-[#334155]/60" />
+                  </div>
+                  <div className="flex items-center gap-1" aria-hidden="true">
+                    <span className="text-[9px] font-bold tracking-tight">5G</span>
+                    <span className="inline-flex h-2.5 w-4.5 items-center rounded-[3px] border border-[#0B0D12]/60 p-[1px]">
+                      <span className="h-full w-3 rounded-[1px] bg-[#0B0D12]" />
+                    </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleTogglePhone}
-                  className="rounded-full border border-[#E4E7EC] bg-[#F8FAFC] px-2 py-0.5 text-[9.5px] font-semibold text-[#475569] hover:text-[#0B0D12]"
-                >
-                  Editor
-                </button>
-              </div>
 
-              {/* DM Messages */}
-              <div className="min-h-[255px] space-y-2 px-1.5 py-2.5 text-[10.5px]">
-                <motion.div
-                  initial={false}
-                  animate={{ opacity: phoneStage >= 1 ? 1 : 0, y: phoneStage >= 1 ? 0 : 8 }}
-                  className="ml-auto w-fit rounded-2xl rounded-tr-sm bg-[#1D4ED8] px-3 py-1.5 font-semibold text-white"
-                >
-                  GUIDE
-                </motion.div>
-
-                <motion.div
-                  initial={false}
-                  animate={{ opacity: phoneStage >= 2 ? 1 : 0, y: phoneStage >= 2 ? 0 : 8 }}
-                  className="max-w-[90%] rounded-2xl rounded-tl-sm bg-[#F4F8FF] p-2.5 text-[#0B0D12]"
-                >
-                  <p className="leading-snug">
-                    Hey! Tap below and I&apos;ll send your guide right over.
-                  </p>
-                  <div
-                    className={cn(
-                      "mt-2 rounded-lg border px-2 py-1 text-center text-[10px] font-semibold transition-colors",
-                      phoneStage >= 3
-                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                        : "border-[#BFDBFE] bg-white text-[#1D4ED8]"
-                    )}
-                  >
-                    Send me the access
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  initial={false}
-                  animate={{ opacity: phoneStage >= 3 ? 1 : 0, scale: phoneStage >= 3 ? 1 : 0.94 }}
-                  className="flex w-fit items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[9.5px] font-semibold text-[#1D4ED8]"
-                >
-                  <UserCheck className="h-3 w-3" weight="fill" />
-                  Following verified
-                </motion.div>
-
-                <motion.div
-                  initial={false}
-                  animate={{ opacity: phoneStage >= 4 ? 1 : 0, y: phoneStage >= 4 ? 0 : 8 }}
-                  className="max-w-[92%] rounded-2xl rounded-tl-sm bg-[#F4F8FF] p-2.5 text-[#0B0D12]"
-                >
-                  <p className="leading-snug">
-                    Here&apos;s your guide!{" "}
-                    <span className="font-semibold text-[#1D4ED8] underline">
-                      yourbrand.com/guide
+                {/* Instagram DM Header */}
+                <div className="flex shrink-0 items-center justify-between border-b border-[#E4E7EC] px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <ArrowLeft className="h-4 w-4 shrink-0 text-[#0B0D12]" />
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#E4E7EC]">
+                      <img
+                        src="/logos/instagram.webp"
+                        alt="Instagram"
+                        className="h-full w-full object-cover"
+                      />
                     </span>
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate text-[11px] font-semibold text-[#0B0D12]">
+                        ankur_mp4
+                      </p>
+                      <p className="text-[9px] text-[#64748B]">Active now</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5 text-[#0B0D12]" aria-hidden="true">
+                    <Phone className="h-4 w-4" />
+                    <VideoCamera className="h-4 w-4" />
+                  </div>
+                </div>
+
+                {/* Full DM Thread */}
+                <div className="flex flex-1 flex-col justify-start space-y-2.5 overflow-hidden px-3 py-3 text-[10.5px]">
+                  <p className="text-center text-[9px] font-medium text-[#94A3B8]">
+                    Today 9:41 AM
                   </p>
-                  <p className="mt-1 text-[9px] text-[#64748B]">
-                    Reply with your email for bonus templates.
-                  </p>
-                </motion.div>
+
+                  <motion.div
+                    initial={false}
+                    animate={{ opacity: phoneStage >= 1 ? 1 : 0, y: phoneStage >= 1 ? 0 : 8 }}
+                    className="ml-auto w-fit rounded-2xl rounded-br-sm bg-[#1D4ED8] px-3 py-1.5 font-semibold text-white"
+                  >
+                    GUIDE
+                  </motion.div>
+
+                  <motion.div
+                    initial={false}
+                    animate={{ opacity: phoneStage >= 2 ? 1 : 0, y: phoneStage >= 2 ? 0 : 8 }}
+                    className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[#F4F8FF] p-2.5 text-[#0B0D12]"
+                  >
+                    <p className="leading-snug">
+                      Hey! Tap below and I&apos;ll send your guide right over.
+                    </p>
+                    <div
+                      className={cn(
+                        "mt-2 rounded-xl border px-2 py-1.5 text-center text-[10px] font-semibold transition-colors",
+                        phoneStage >= 3
+                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          : "border-[#BFDBFE] bg-white text-[#1D4ED8]"
+                      )}
+                    >
+                      Send me the access
+                    </div>
+                  </motion.div>
+
+                  <motion.div
+                    initial={false}
+                    animate={{ opacity: phoneStage >= 3 ? 1 : 0, scale: phoneStage >= 3 ? 1 : 0.94 }}
+                    className="flex w-fit items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[9.5px] font-semibold text-[#1D4ED8]"
+                  >
+                    <UserCheck className="h-3 w-3" weight="fill" />
+                    Following verified
+                  </motion.div>
+
+                  <motion.div
+                    initial={false}
+                    animate={{ opacity: phoneStage >= 4 ? 1 : 0, y: phoneStage >= 4 ? 0 : 8 }}
+                    className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[#F4F8FF] p-2.5 text-[#0B0D12]"
+                  >
+                    <p className="leading-snug">
+                      Here&apos;s your guide!{" "}
+                      <span className="font-semibold text-[#1D4ED8] underline">
+                        yourbrand.com/guide
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[9px] text-[#64748B]">
+                      Reply with your email for bonus templates.
+                    </p>
+                  </motion.div>
+                </div>
+
+                {/* Instagram DM Bottom Composer */}
+                <div className="shrink-0 px-2.5 pb-1.5 pt-1">
+                  <div className="flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-[#F8FAFC] p-1 pr-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-white">
+                      <Camera className="h-3.5 w-3.5" weight="fill" />
+                    </span>
+                    <span className="flex-1 text-[10px] text-[#94A3B8]">Message...</span>
+                    <Microphone className="h-3.5 w-3.5 shrink-0 text-[#475569]" aria-hidden="true" />
+                    <ImageIcon className="h-3.5 w-3.5 shrink-0 text-[#475569]" aria-hidden="true" />
+                  </div>
+                </div>
+
+                {/* iOS Home Indicator */}
+                <div className="flex h-4 shrink-0 items-center justify-center" aria-hidden="true">
+                  <span className="h-1 w-24 rounded-full bg-[#0B0D12]/25" />
+                </div>
               </div>
             </div>
           </motion.div>
@@ -436,7 +488,14 @@ function AutomationsScene({
   );
 }
 
-/* ─────────────────────────── Scene 2: Schedule ─────────────────────────── */
+/* ─────────────────── Scene 2: Real Fullscreen Calendar ─────────────────── */
+const CAL_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const CAL_DAYS: Array<{ num: number; muted?: boolean; today?: boolean; target?: boolean }> = [
+  { num: 13 }, { num: 14 }, { num: 15 }, { num: 16 }, { num: 17 }, { num: 18 }, { num: 19 },
+  { num: 20 }, { num: 21 }, { num: 22 }, { num: 23 }, { num: 24 }, { num: 25, today: true }, { num: 26, target: true },
+  { num: 27 }, { num: 28 }, { num: 29 }, { num: 30 }, { num: 31 }, { num: 1, muted: true }, { num: 2, muted: true },
+];
+
 function ScheduleScene({
   active,
   playing,
@@ -447,170 +506,338 @@ function ScheduleScene({
   onUserInteract: () => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>("Mon");
-  const [selectedTime, setSelectedTime] = useState<(typeof TIMES)[number]>("12:00 PM");
-  const [scheduled, setScheduled] = useState<boolean>(Boolean(prefersReducedMotion));
+  // 0: empty calendar, 1: composer drawer open, 2: Schedule pressed,
+  // 3: scheduled chip + toast, 4: published live + toast
+  const [stage, setStage] = useState<number>(prefersReducedMotion ? 4 : 0);
 
   useEffect(() => {
     if (!active) return;
     if (prefersReducedMotion) {
-      setSelectedDay("Thu");
-      setSelectedTime("6:00 PM");
-      setScheduled(true);
+      setStage(4);
       return;
     }
     if (!playing) return;
 
-    setSelectedDay("Mon");
-    setSelectedTime("12:00 PM");
-    setScheduled(false);
-
+    setStage(0);
     const timers = [
-      window.setTimeout(() => setSelectedDay("Tue"), 900),
-      window.setTimeout(() => setSelectedDay("Thu"), 1650),
-      window.setTimeout(() => setSelectedTime("3:00 PM"), 2450),
-      window.setTimeout(() => setSelectedTime("6:00 PM"), 3150),
-      window.setTimeout(() => setScheduled(true), 4150),
+      window.setTimeout(() => setStage(1), 1000),
+      window.setTimeout(() => setStage(2), 3000),
+      window.setTimeout(() => setStage(3), 3850),
+      window.setTimeout(() => setStage(4), 6000),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [active, playing, prefersReducedMotion]);
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8]">
-            <FilmSlate className="h-4 w-4" weight="fill" />
-          </span>
-          <div>
-            <p className="text-xs font-semibold text-[#0B0D12]">reel-launch-demo.mp4</p>
-            <p className="text-[10.5px] text-[#64748B]">Feed + Reels · Local timezone</p>
-          </div>
-        </div>
+  const drawerOpen = stage === 1 || stage === 2;
+  const isScheduled = stage >= 3;
+  const isPublished = stage >= 4;
 
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
-            scheduled
-              ? "bg-[#1D4ED8] text-white shadow-[0_6px_14px_rgba(29,78,216,0.24)]"
-              : "border border-[#E4E7EC] bg-[#F8FAFC] text-[#475569]"
-          )}
+  const openComposer = () => {
+    onUserInteract();
+    setStage(1);
+  };
+
+  const triggerSchedule = () => {
+    onUserInteract();
+    setStage(2);
+    window.setTimeout(() => setStage(3), 450);
+    window.setTimeout(() => setStage(4), 2200);
+  };
+
+  return (
+    <div className="relative h-full min-h-[455px] overflow-hidden sm:min-h-[490px]">
+      {/* Real Automations Studio Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <div className="min-w-0">
+          <h3 className="font-display text-lg font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-xl">
+            Automations{" "}
+            <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
+              studio
+            </span>
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={openComposer}
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#1D4ED8] px-3.5 text-[11px] font-semibold text-white shadow-[0_6px_16px_rgba(29,78,216,0.26)] transition-colors hover:bg-[#1E40AF]"
         >
-          {scheduled && <Check className="h-3 w-3" weight="bold" />}
-          {scheduled ? `Scheduled · ${selectedDay} ${selectedTime}` : "Draft"}
+          <Plus className="h-3 w-3" weight="bold" />
+          Schedule Reel
+        </button>
+      </div>
+
+      {/* Real Studio Segmented Tabs */}
+      <div className="no-scrollbar mb-3 flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px] font-semibold">
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-[#525866]">
+          Automations (2)
+        </span>
+        <span className="hidden shrink-0 rounded-full px-2.5 py-1 text-[#525866] sm:inline-flex">
+          Sequences (0)
+        </span>
+        <span className="shrink-0 rounded-full bg-[#0B0D12] px-3 py-1 text-white tabular-nums">
+          Calendar ({isScheduled ? 1 : 0})
+        </span>
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-[#525866]">
+          Live Feed
         </span>
       </div>
 
-      {/* Best-time insight + live engagement dot heatmap */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#DCE6F7] bg-[#F4F8FF]/80 p-4 sm:flex-row sm:items-center">
-        <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8]">
-            <Lightning className="h-3.5 w-3.5" weight="fill" />
-            Best time to post
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-[#334155]">
-            Your audience engages most on <strong>Thu around 6:00 PM</strong>.
-          </p>
+      {/* Real Fullscreen Calendar Card */}
+      <div className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_6px_22px_-12px_rgba(11,13,18,0.1)]">
+        {/* Stacked DEC/25 Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] px-3 py-2.5 sm:px-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 flex-col items-center justify-center overflow-hidden rounded-lg border border-[#BFDBFE] bg-white leading-none">
+              <span className="w-full bg-[#1D4ED8] py-0.5 text-center text-[7px] font-bold tracking-wider text-white">
+                DEC
+              </span>
+              <span className="flex flex-1 items-center text-[11.5px] font-bold text-[#0B0D12] tabular-nums">
+                25
+              </span>
+            </div>
+            <div className="min-w-0 leading-tight">
+              <p className="text-xs font-semibold text-[#0B0D12]">December 2026</p>
+              <p className="hidden truncate text-[9.5px] text-[#64748B] sm:block">
+                1 Dec – 31 Dec, 2026 · Local timezone
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <div className="hidden items-center rounded-full border border-[#E4E7EC] bg-white text-[10px] font-medium text-[#344054] sm:inline-flex">
+              <span className="px-1.5 py-1 text-[#64748B]"><CaretLeft className="h-3 w-3" /></span>
+              <span className="border-x border-[#E4E7EC] px-2 py-0.5">Today</span>
+              <span className="px-1.5 py-1 text-[#64748B]"><CaretRight className="h-3 w-3" /></span>
+            </div>
+            <span className="hidden items-center gap-1 rounded-full border border-[#E4E7EC] bg-white px-2.5 py-1 text-[10px] font-medium text-[#344054] sm:inline-flex">
+              <ClockCounterClockwise className="h-3 w-3 text-[#1D4ED8]" />
+              Activity
+            </span>
+            <div className="hidden rounded-full border border-[#E4E7EC] bg-[#F8FAFC] p-0.5 text-[9.5px] font-medium text-[#64748B] sm:inline-flex">
+              <span className="rounded-full bg-white px-2 py-0.5 font-semibold text-[#0B0D12] shadow-xs">Month</span>
+              <span className="px-2 py-0.5">Week</span>
+              <span className="px-2 py-0.5">Agenda</span>
+            </div>
+          </div>
         </div>
 
-        <div className="grid shrink-0 grid-cols-7 gap-1.5" aria-hidden="true">
-          {HEATMAP_OPACITY.map((row, ri) =>
-            row.map((op, ci) => {
-              const isPeak = ri === 3 && ci === 3;
-              return (
-                <motion.span
-                  key={`${ri}-${ci}`}
-                  initial={false}
-                  animate={{
-                    scale: isPeak && selectedDay === "Thu" && selectedTime === "6:00 PM" ? 1.25 : 1,
-                    opacity: op,
-                  }}
-                  transition={{ duration: 0.28 }}
-                  className={cn(
-                    "h-3 w-3 rounded-[4px] bg-[#1D4ED8]",
-                    isPeak && "ring-2 ring-[#1D4ED8]/35"
-                  )}
-                />
-              );
-            })
-          )}
+        {/* 7-Column Real Sun-Sat Weekday Row */}
+        <div className="grid grid-cols-7 border-b border-[#E4E7EC] bg-[#F8FAFC]/80 text-center text-[9.5px] font-semibold text-[#64748B]">
+          {CAL_WEEKDAYS.map((d) => (
+            <div key={d} className="border-r border-[#F1F5F9] py-1.5 last:border-r-0">
+              {d}
+            </div>
+          ))}
         </div>
-      </div>
 
-      {/* Day picker */}
-      <div>
-        <p className="text-[11px] font-semibold text-[#475569]">Day</p>
-        <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-          {DAYS.map((day) => {
-            const sel = selectedDay === day;
-            return (
-              <button
-                key={day}
-                type="button"
-                onClick={() => {
-                  onUserInteract();
-                  setSelectedDay(day);
-                  setScheduled(false);
-                }}
+        {/* 3-Week Roomy Calendar Grid (Dec 13 – Jan 2) */}
+        <div className="grid grid-cols-7">
+          {CAL_DAYS.map((day, idx) => (
+            <div
+              key={`${day.num}-${idx}`}
+              onClick={day.target ? openComposer : undefined}
+              className={cn(
+                "relative min-h-[82px] border-b border-r border-[#F1F5F9] p-1.5 sm:min-h-[92px] sm:p-2",
+                (idx + 1) % 7 === 0 && "border-r-0",
+                idx >= 14 && "border-b-0",
+                day.muted && "bg-[#F8FAFC]/70",
+                day.today && "bg-[#EFF6FF]/45 ring-1 ring-inset ring-[#BFDBFE]/80",
+                day.target && "cursor-pointer hover:bg-[#EFF6FF]/35"
+              )}
+            >
+              <span
                 className={cn(
-                  "rounded-lg border px-2 py-2 text-xs font-semibold transition-all",
-                  sel
-                    ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-[0_6px_14px_rgba(29,78,216,0.22)]"
-                    : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#BFDBFE]"
+                  "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums",
+                  day.today
+                    ? "bg-[#1D4ED8] text-white"
+                    : day.muted
+                      ? "text-[#94A3B8]"
+                      : "text-[#0B0D12]"
                 )}
               >
-                {day}
-              </button>
-            );
-          })}
+                {day.num}
+              </span>
+
+              {/* Scheduled / Published Reel Chip on Dec 26 */}
+              <AnimatePresence>
+                {day.target && isScheduled && (
+                  <motion.div
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.88, y: 4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ type: "spring", stiffness: 360, damping: 24 }}
+                    className={cn(
+                      "mt-1 rounded-lg border px-1.5 py-1 text-[8.5px] leading-tight transition-colors sm:text-[9px]",
+                      isPublished
+                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-[0_4px_12px_rgba(29,78,216,0.28)]"
+                        : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                    )}
+                  >
+                    <div className="flex items-center gap-1 font-semibold">
+                      {isPublished ? (
+                        <img
+                          src="/logos/instagram.webp"
+                          alt=""
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-white object-cover"
+                        />
+                      ) : (
+                        <Clock className="h-2.5 w-2.5 shrink-0" weight="fill" />
+                      )}
+                      <span className="truncate">{isPublished ? "Live" : "6:00 PM"}</span>
+                    </div>
+                    <p
+                      className={cn(
+                        "mt-0.5 hidden truncate font-medium sm:block",
+                        isPublished ? "text-white/90" : "text-[#0B0D12]"
+                      )}
+                    >
+                      reel-launch.mp4
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Time picker */}
-      <div>
-        <p className="text-[11px] font-semibold text-[#475569]">Time</p>
-        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {TIMES.map((time) => {
-            const sel = selectedTime === time;
-            return (
+      {/* Real Right-Side Reel Composer Drawer */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <>
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+              onClick={() => {
+                onUserInteract();
+                setStage(0);
+              }}
+              className="absolute inset-0 z-20 rounded-xl bg-[#0B0D12]/20 backdrop-blur-[1.5px]"
+            />
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1 } : { x: "100%" }}
+              animate={{ x: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
+              transition={{ type: "spring", stiffness: 360, damping: 32 }}
+              className="absolute inset-y-0 right-0 z-30 flex w-[90%] max-w-[300px] flex-col justify-between rounded-l-2xl border-l border-[#E4E7EC] bg-white p-4 shadow-[-16px_0_48px_rgba(11,19,43,0.18)]"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-2.5">
+                  <p className="font-display text-xs font-semibold text-[#0B0D12]">
+                    Schedule Reel
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="Close composer"
+                    onClick={() => {
+                      onUserInteract();
+                      setStage(0);
+                    }}
+                    className="rounded-full p-1 text-[#64748B] hover:bg-[#F2F4F7]"
+                  >
+                    <X className="h-3.5 w-3.5" weight="bold" />
+                  </button>
+                </div>
+
+                {/* Video thumbnail card */}
+                <div className="flex items-center gap-2.5 rounded-xl border border-[#E4ECFA] bg-[#F4F8FF]/80 p-2">
+                  <img
+                    src="/images/creator-card-1.jpg"
+                    alt="Reel preview"
+                    className="h-12 w-9 shrink-0 rounded-lg object-cover object-top"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-semibold text-[#0B0D12]">
+                      reel-launch-demo.mp4
+                    </p>
+                    <p className="text-[10px] text-[#1D4ED8] font-medium">
+                      0:28 · HD Ready
+                    </p>
+                  </div>
+                </div>
+
+                {/* Caption */}
+                <div>
+                  <p className="text-[10px] font-semibold text-[#64748B]">Caption</p>
+                  <p className="mt-1 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] px-2.5 py-2 text-[10.5px] leading-snug text-[#0B0D12]">
+                    Comment GUIDE for the full setup checklist
+                  </p>
+                </div>
+
+                {/* Publish time */}
+                <div>
+                  <p className="text-[10px] font-semibold text-[#64748B]">Publish slot</p>
+                  <div className="mt-1 flex items-center justify-between rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-2 text-[10.5px] font-semibold text-[#1D4ED8]">
+                    <span>Dec 26 · 6:00 PM</span>
+                    <CalendarBlank className="h-3.5 w-3.5" weight="fill" />
+                  </div>
+                </div>
+
+                {/* Attached automation */}
+                <div>
+                  <p className="text-[10px] font-semibold text-[#64748B]">Attached automation</p>
+                  <div className="mt-1 flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-2 text-[10.5px] font-medium text-[#0B0D12]">
+                    <Lightning className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="fill" />
+                    <span className="truncate">Lead magnet drop (GUIDE)</span>
+                  </div>
+                </div>
+              </div>
+
               <button
-                key={time}
                 type="button"
-                onClick={() => {
-                  onUserInteract();
-                  setSelectedTime(time);
-                  setScheduled(false);
-                }}
+                onClick={triggerSchedule}
                 className={cn(
-                  "rounded-lg border px-2.5 py-2 text-xs font-semibold transition-all",
-                  sel
-                    ? "border-[#0B132B] bg-[#0B132B] text-white"
-                    : "border-[#E4E7EC] bg-white text-[#475569] hover:border-[#BFDBFE]"
+                  "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-white transition-all",
+                  stage === 2
+                    ? "scale-[0.97] bg-[#1E40AF] ring-4 ring-[#BFDBFE]"
+                    : "bg-[#1D4ED8] hover:bg-[#1E40AF]"
                 )}
               >
-                {time}
+                <CalendarBlank className="h-3.5 w-3.5" weight="bold" />
+                {stage === 2 ? "Scheduling…" : "Schedule Reel"}
               </button>
-            );
-          })}
-        </div>
-      </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E7EC] pt-3.5">
-        <p className="text-xs text-[#525866]">
-          Attached: <strong className="text-[#0B0D12]">Lead magnet drop (GUIDE)</strong>
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            onUserInteract();
-            setScheduled(true);
-          }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
-        >
-          {scheduled ? <Check className="h-3.5 w-3.5" weight="bold" /> : <CalendarBlank className="h-3.5 w-3.5" weight="bold" />}
-          {scheduled ? "Reel scheduled" : "Schedule Reel"}
-        </button>
-      </div>
+      {/* Real Bottom-Right Dashboard Toast Notification */}
+      <AnimatePresence>
+        {isScheduled && (
+          <motion.div
+            key={isPublished ? "toast-live" : "toast-scheduled"}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
+            className="absolute bottom-2 right-2 z-20 flex max-w-[270px] items-start gap-2 rounded-2xl border border-[#E4E7EC] bg-white px-3.5 py-2.5 text-[11px] text-[#0B0D12] shadow-[0_14px_36px_rgba(11,13,18,0.16)] sm:bottom-3 sm:right-3"
+          >
+            {isPublished ? (
+              <img
+                src="/logos/instagram.webp"
+                alt="Instagram"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] object-cover"
+              />
+            ) : (
+              <CheckCircle weight="fill" className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" />
+            )}
+            <div className="min-w-0 leading-snug">
+              <p className="font-semibold text-[#0B0D12]">
+                {isPublished
+                  ? "Reel posted live on @ankur_mp4"
+                  : "Reel scheduled for Dec 26, 6:00 PM"}
+              </p>
+              <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-[#1D4ED8]">
+                <ClockCounterClockwise className="h-3 w-3" />
+                {isPublished ? 'Watching for "GUIDE"' : "View activity"}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1253,7 +1480,7 @@ export function InteractiveDashboardShowcase() {
 
           {/* Right Animated Canvas */}
           <div className="flex min-w-0 flex-col bg-white">
-            <div className="min-h-[420px] flex-1 p-4 sm:min-h-[465px] sm:p-6">
+            <div className="min-h-[490px] flex-1 p-4 sm:min-h-[530px] sm:p-5">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={`${currentScene.id}-${cycleKey}`}
