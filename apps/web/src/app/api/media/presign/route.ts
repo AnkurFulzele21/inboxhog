@@ -10,6 +10,7 @@ import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { presignWorkspaceUpload } from "@/lib/r2";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const PresignRequestSchema = z.object({
   mimeType: z.enum(ALLOWED_MEDIA_MIME_TYPES),
@@ -17,6 +18,12 @@ const PresignRequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const rl = enforceRateLimit(request, "media:presign", {
+    windowMs: 5 * 60 * 1000,
+    maxRequests: 30,
+  });
+  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
     return NextResponse.json(

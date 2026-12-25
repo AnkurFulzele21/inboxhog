@@ -1,12 +1,16 @@
 import dns from "node:dns/promises";
 import https from "node:https";
+import net from "node:net";
 import {
   decryptSecret,
+  hasFeatureAccess,
   isPrivateOrReservedIp,
   isSafeOutboundWebhookUrl,
   signOutboundWebhookPayload,
 } from "@inboxhog/shared";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getCanonicalAppUrl } from "@/lib/qstash";
+import { resolveWorkspaceEntitlementAdmin } from "@/lib/usage-quotas";
 
 export type OutboundWebhookEvent =
   | "lead.captured"
@@ -22,6 +26,16 @@ function postPinnedHttps(params: {
   timeoutMs: number;
 }): Promise<number> {
   return new Promise((resolve, reject) => {
+    const cleanHost = params.url.hostname.replace(/^\[|\]$/g, "");
+    let settled = false;
+    const deadline = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        req.destroy(new Error("Webhook request timed out"));
+        reject(new Error("Webhook request timed out"));
+      }
+    }, params.timeoutMs);
+
     const req = https.request(
       {
         host: params.ip,
@@ -29,7 +43,8 @@ function postPinnedHttps(params: {
         path: `${params.url.pathname}${params.url.search}`,
         method: "POST",
         family: params.family,
-        servername: params.url.hostname.replace(/^\[|\]$/g, ""),
+        servername: net.isIP(cleanHost) === 0 ? cleanHost : undefined,
+        rejectUnauthorized: true,
         headers: {
           ...params.headers,
           Host: params.url.host,
@@ -38,15 +53,26 @@ function postPinnedHttps(params: {
         timeout: params.timeoutMs,
       },
       (res) => {
-        res.resume();
-        resolve(res.statusCode ?? 0);
+        const status = res.statusCode ?? 0;
+        res.destroy();
+        if (!settled) {
+          settled = true;
+          clearTimeout(deadline);
+          resolve(status);
+        }
       }
     );
 
     req.on("timeout", () => {
       req.destroy(new Error("Webhook request timed out"));
     });
-    req.on("error", reject);
+    req.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(deadline);
+        reject(err);
+      }
+    });
     req.write(params.body);
     req.end();
   });
@@ -79,6 +105,11 @@ export async function dispatchWorkspaceWebhook(
       return { dispatched: false, skipped: true };
     }
 
+    const ent = await resolveWorkspaceEntitlementAdmin(admin, params.workspaceId);
+    if (!hasFeatureAccess(ent.effectivePlan, "outbound_webhooks")) {
+      return { dispatched: false, skipped: true, reason: "plan_upgrade_required" };
+    }
+
     if (!isSafeOutboundWebhookUrl(webhookUrl)) {
       await admin.from("audit_logs").insert({
         workspace_id: params.workspaceId,
@@ -91,6 +122,21 @@ export async function dispatchWorkspaceWebhook(
     }
 
     const parsedUrl = new URL(webhookUrl);
+    try {
+      const canonicalOrigin = getCanonicalAppUrl();
+      if (parsedUrl.origin === new URL(canonicalOrigin).origin) {
+        await admin.from("audit_logs").insert({
+          workspace_id: params.workspaceId,
+          action: "webhook.outbound_blocked_ssrf",
+          resource_type: "workspace",
+          resource_id: params.workspaceId,
+          metadata: { event: params.event, reason: "self_origin" },
+        });
+        return { dispatched: false, reason: "unsafe_webhook_url" };
+      }
+    } catch {
+      // Ignore if canonical URL unset in isolated tests.
+    }
     const hostname = parsedUrl.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
     const resolvedIps = await dns.lookup(hostname, { all: true });
     if (

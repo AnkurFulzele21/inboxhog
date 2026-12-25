@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { encryptSecret, sanitizeMetaReturnTo } from "@inboxhog/shared";
+import {
+  encryptSecret,
+  getEffectivePlanQuotas,
+  sanitizeMetaReturnTo,
+} from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
@@ -65,6 +69,10 @@ export async function GET(request: NextRequest) {
 
   if (context.role !== "owner" && context.role !== "admin") {
     return redirectWithError("forbidden");
+  }
+
+  if (!context.hasActiveAccess) {
+    return redirectWithError("subscription_required");
   }
 
   const params = request.nextUrl.searchParams;
@@ -173,6 +181,19 @@ export async function GET(request: NextRequest) {
         .eq("id", accountId)
         .eq("workspace_id", context.workspaceId);
     } else {
+      // Enforce plan maxIgAccounts quota only when adding a NEW account (reconnects above stay unrestricted).
+      const quotas = getEffectivePlanQuotas(context.plan, context.isNoCardTrial);
+      const countRes = await admin
+        .from("social_accounts")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", context.workspaceId);
+      if (countRes.error) {
+        return redirectWithError("save_failed");
+      }
+      if ((countRes.count ?? 0) >= quotas.maxIgAccounts) {
+        return redirectWithError("account_limit_reached");
+      }
+
       const baseInsert = {
         workspace_id: context.workspaceId,
         channel: "instagram",

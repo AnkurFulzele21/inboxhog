@@ -1,4 +1,3 @@
-import { isIP } from "node:net";
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -6,6 +5,12 @@ import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { verifyTurnstileServer } from "@/lib/turnstile";
 import { sendFounderWelcomeEmail } from "@/lib/email";
+import {
+  enforceRateLimit,
+  enforceRateLimitByKey,
+  getClientIp,
+  rateLimitJsonResponse,
+} from "@/lib/rate-limit";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -41,15 +46,15 @@ function sanitizeNextPath(raw: string | undefined, canonicalOrigin: string): str
   }
 }
 
-function getClientIp(request: NextRequest): string | undefined {
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfIp && isIP(cfIp)) return cfIp;
-  const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (xff && isIP(xff)) return xff;
-  return undefined;
-}
-
 export async function POST(request: NextRequest) {
+  const ipRl = enforceRateLimit(request, "auth:email:ip", {
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 25,
+  });
+  if (!ipRl.ok) {
+    return rateLimitJsonResponse(ipRl.retryAfterSec);
+  }
+
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
     return NextResponse.json(
@@ -75,6 +80,14 @@ export async function POST(request: NextRequest) {
   }
 
   const { mode, email, password, otpCode, next, turnstileToken } = parsed.data;
+  const emailRl = enforceRateLimitByKey(
+    email.toLowerCase(),
+    "auth:email:addr",
+    { windowMs: 10 * 60 * 1000, maxRequests: 10 }
+  );
+  if (!emailRl.ok) {
+    return rateLimitJsonResponse(emailRl.retryAfterSec);
+  }
   if ((mode === "signin" || mode === "signup") && !password) {
     return NextResponse.json(
       { error: "Password is required." },
@@ -94,10 +107,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const clientIp = getClientIp(request);
   const turnstileCheck = await verifyTurnstileServer({
     token: turnstileToken ?? "",
     expectedAction: "auth",
-    remoteIp: getClientIp(request),
+    remoteIp: clientIp === "unknown" ? undefined : clientIp,
     canonicalOrigin,
   });
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
@@ -39,6 +40,14 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
+  const whAccessErr = await requireWorkspaceAccessResponse(
+    admin,
+    context.workspaceId,
+    "outbound_webhooks",
+    context.email
+  );
+  if (whAccessErr) return whAccessErr;
+
   const result = await dispatchWorkspaceWebhook(admin, {
     workspaceId: context.workspaceId,
     event: "webhook.test",

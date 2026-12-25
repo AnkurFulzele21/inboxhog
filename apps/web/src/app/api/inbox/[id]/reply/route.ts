@@ -30,6 +30,7 @@ import {
   sendInstagramDirectMessage,
   sendInstagramPrivateReply,
 } from "@/lib/meta";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const UuidSchema = z.string().uuid();
 const ReplySchema = z.object({
@@ -40,6 +41,12 @@ export async function POST(
   request: NextRequest,
   ctx: { params: Promise<{ id: string }> }
 ) {
+  const rl = enforceRateLimit(request, "inbox:reply", {
+    windowMs: 60_000,
+    maxRequests: 60,
+  });
+  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
     return NextResponse.json(

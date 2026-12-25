@@ -523,7 +523,7 @@ export async function enforceWorkspaceApiQuota(
   admin: AdminClient,
   workspaceId: string,
   extraHeaders?: Record<string, string>,
-  opts?: { requiredFeature?: PlanFeature }
+  opts?: { requiredFeature?: PlanFeature; authMethod?: "oauth" | "api_key" }
 ): Promise<
   | { ok: true; headers: Record<string, string>; plan: PlanId }
   | { ok: false; response: NextResponse }
@@ -531,16 +531,31 @@ export async function enforceWorkspaceApiQuota(
   const requiredFeature: PlanFeature = opts?.requiredFeature ?? "cli_and_api";
   const ent = await resolveWorkspaceEntitlementAdmin(admin, workspaceId);
 
-  if (!hasFeatureAccess(ent.effectivePlan, requiredFeature)) {
-    const requiredPlan = minimumPlanForFeature(requiredFeature);
-    const label = featureLabel(requiredFeature);
-    const planTitle = requiredPlan.charAt(0).toUpperCase() + requiredPlan.slice(1);
+  const checkFeature: PlanFeature | null = !hasFeatureAccess(
+    ent.effectivePlan,
+    requiredFeature
+  )
+    ? requiredFeature
+    : opts?.authMethod === "api_key" &&
+        !hasFeatureAccess(ent.effectivePlan, "static_api_keys")
+      ? "static_api_keys"
+      : null;
+
+  if (checkFeature) {
+    const requiredPlan = minimumPlanForFeature(checkFeature);
+    const label = featureLabel(checkFeature);
+    const planPhrase =
+      requiredPlan === "starter"
+        ? "Starter, Pro, or Agency"
+        : requiredPlan === "pro"
+          ? "Pro or Agency"
+          : "Agency";
     return {
       ok: false,
       response: NextResponse.json(
         {
           error: "plan_upgrade_required",
-          error_description: `${label} requires an active InboxHog ${planTitle} or Agency subscription. Activate a plan at https://inboxhog.com/subscribe?plan=${requiredPlan}`,
+          error_description: `${label} requires an active InboxHog ${planPhrase} subscription. Activate a plan at https://inboxhog.com/subscribe?plan=${requiredPlan}`,
           required_plan: requiredPlan,
           current_plan: ent.effectivePlan,
           upgrade_url: `/subscribe?plan=${requiredPlan}`,

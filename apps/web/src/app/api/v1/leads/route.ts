@@ -40,7 +40,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdminClient();
-    const quota = await enforceWorkspaceApiQuota(admin, auth.agent.workspaceId);
+    const quota = await enforceWorkspaceApiQuota(
+      admin,
+      auth.agent.workspaceId,
+      undefined,
+      { authMethod: auth.agent.authMethod }
+    );
     if (!quota.ok) return quota.response;
     const leads = await listLeadsForWorkspace(admin, auth.agent.workspaceId, {
       intent,

@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin } from "@/lib/http-security";
 import { isAllowedDodoRedirectUrl } from "@/lib/dodo-url";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 function getDodoBaseUrl(): string {
   const env = process.env.DODO_PAYMENTS_ENVIRONMENT?.trim().toLowerCase();
@@ -13,6 +14,12 @@ function getDodoBaseUrl(): string {
 }
 
 export async function POST(request: NextRequest) {
+  const rl = enforceRateLimit(request, "billing:portal", {
+    windowMs: 5 * 60 * 1000,
+    maxRequests: 15,
+  });
+  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
     return NextResponse.json(

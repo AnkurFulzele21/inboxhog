@@ -4,6 +4,7 @@ import { decryptSecret, encryptSecret, verifyQstashSignature } from "@inboxhog/s
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { refreshLongLivedToken } from "@/lib/meta";
+import { handleMetaComplianceError } from "@/lib/meta-compliance-runtime";
 import { sendOperationalAlertEmail } from "@/lib/email";
 
 const MAX_BODY_BYTES = 16_384;
@@ -83,16 +84,34 @@ export async function POST(request: NextRequest) {
     Date.now() + REFRESH_WINDOW_DAYS * 24 * 60 * 60 * 1000
   ).toISOString();
 
-  // Only refresh active tokens not yet expired, oldest first to prevent starvation.
-  const { data: accounts, error } = await admin
+  // Only refresh active tokens not yet flagged needs_reconnect, oldest first to prevent starvation.
+  let queryRes = await admin
     .from("social_accounts")
     .select("id, workspace_id, handle, access_token_enc, token_expires_at")
     .eq("channel", "instagram")
     .eq("is_active", true)
+    .eq("needs_reconnect", false)
     .gt("token_expires_at", nowIso)
     .lt("token_expires_at", cutoffIso)
     .order("token_expires_at", { ascending: true })
     .limit(BATCH_LIMIT);
+
+  if (
+    queryRes.error &&
+    (queryRes.error.code === "42703" || queryRes.error.code === "PGRST204")
+  ) {
+    queryRes = await admin
+      .from("social_accounts")
+      .select("id, workspace_id, handle, access_token_enc, token_expires_at")
+      .eq("channel", "instagram")
+      .eq("is_active", true)
+      .gt("token_expires_at", nowIso)
+      .lt("token_expires_at", cutoffIso)
+      .order("token_expires_at", { ascending: true })
+      .limit(BATCH_LIMIT);
+  }
+
+  const { data: accounts, error } = queryRes;
 
   if (error) {
     return NextResponse.json(
@@ -103,6 +122,52 @@ export async function POST(request: NextRequest) {
 
   let refreshed = 0;
   let failed = 0;
+  let expiredFlagged = 0;
+
+  const alertOwnerOnceDaily = async (acct: {
+    id: string;
+    workspace_id: string;
+    handle: string;
+  }) => {
+    const dayBucket = new Date().toISOString().slice(0, 10);
+    const alertKey = `token_alert:${acct.id}:${dayBucket}`;
+    const alertDedup = await admin
+      .from("webhook_events")
+      .upsert(
+        {
+          channel: "instagram",
+          external_event_id: alertKey,
+          event_type: "token_alert",
+          payload: { account_id: acct.id },
+          processed_at: new Date().toISOString(),
+        },
+        { onConflict: "channel,external_event_id", ignoreDuplicates: true }
+      )
+      .select("id");
+
+    if (alertDedup.data && alertDedup.data.length > 0) {
+      const ownerRow = await admin
+        .from("workspace_members")
+        .select("user_id")
+        .eq("workspace_id", acct.workspace_id)
+        .eq("role", "owner")
+        .limit(1)
+        .maybeSingle();
+
+      if (ownerRow.data?.user_id) {
+        const ownerUser = await admin.auth.admin.getUserById(ownerRow.data.user_id);
+        const ownerEmail = ownerUser.data?.user?.email;
+        if (ownerEmail) {
+          const safeHandle = acct.handle.replace(/[\r\n&<>"']/g, "");
+          await sendOperationalAlertEmail({
+            to: ownerEmail,
+            subject: `InboxHog: Reconnect @${safeHandle} on Instagram`,
+            html: `<p>Your Instagram token for <strong>@${safeHandle}</strong> expired or could not be refreshed automatically.</p><p>Please reconnect your account in <strong>Dashboard → Settings</strong> so Reel publishing and DM automation keep running.</p>`,
+          });
+        }
+      }
+    }
+  };
 
   for (const acct of accounts ?? []) {
     try {
@@ -112,15 +177,29 @@ export async function POST(request: NextRequest) {
       const nextEnc = encryptSecret(next.accessToken, encryptionKey);
 
       // Optimistic concurrency guard: do not overwrite if user reconnected mid-flight.
-      const upd = await admin
+      let upd = await admin
         .from("social_accounts")
         .update({
           access_token_enc: nextEnc,
           token_expires_at: nextExpiresAt,
+          needs_reconnect: false,
+          last_meta_error_code: null,
         })
         .eq("id", acct.id)
         .eq("access_token_enc", acct.access_token_enc)
         .select("id");
+
+      if (upd.error && (upd.error.code === "42703" || upd.error.code === "PGRST204")) {
+        upd = await admin
+          .from("social_accounts")
+          .update({
+            access_token_enc: nextEnc,
+            token_expires_at: nextExpiresAt,
+          })
+          .eq("id", acct.id)
+          .eq("access_token_enc", acct.access_token_enc)
+          .select("id");
+      }
 
       if (upd.error) {
         throw new Error("Database update failed");
@@ -145,22 +224,20 @@ export async function POST(request: NextRequest) {
       const reason =
         err instanceof Error ? err.message.slice(0, 200) : "Unknown refresh error";
 
-      // Pause auto-refresh failure retries after alerting once if token can't refresh.
-      const dayBucket = new Date().toISOString().slice(0, 10);
-      const alertKey = `token_alert:${acct.id}:${dayBucket}`;
-      const alertDedup = await admin
-        .from("webhook_events")
-        .upsert(
-          {
-            channel: "instagram",
-            external_event_id: alertKey,
-            event_type: "token_alert",
-            payload: { account_id: acct.id },
-            processed_at: new Date().toISOString(),
-          },
-          { onConflict: "channel,external_event_id", ignoreDuplicates: true }
-        )
-        .select("id");
+      await handleMetaComplianceError(admin, {
+        workspaceId: acct.workspace_id,
+        accountId: acct.id,
+        handle: acct.handle,
+        error: err,
+      });
+      // Also flag needs_reconnect explicitly on decrypt failures.
+      if (/decrypt/i.test(reason)) {
+        await admin
+          .from("social_accounts")
+          .update({ needs_reconnect: true })
+          .eq("id", acct.id)
+          .eq("workspace_id", acct.workspace_id);
+      }
 
       await admin.from("audit_logs").insert({
         workspace_id: acct.workspace_id,
@@ -173,29 +250,37 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Rate-limit owner email alerts to at most once per account per UTC day.
-      if (alertDedup.data && alertDedup.data.length > 0) {
-        const ownerRow = await admin
-          .from("workspace_members")
-          .select("user_id")
-          .eq("workspace_id", acct.workspace_id)
-          .eq("role", "owner")
-          .limit(1)
-          .maybeSingle();
+      await alertOwnerOnceDaily(acct);
+    }
+  }
 
-        if (ownerRow.data?.user_id) {
-          const ownerUser = await admin.auth.admin.getUserById(ownerRow.data.user_id);
-          const ownerEmail = ownerUser.data?.user?.email;
-          if (ownerEmail) {
-            const safeHandle = acct.handle.replace(/[\r\n&<>"']/g, "");
-            await sendOperationalAlertEmail({
-              to: ownerEmail,
-              subject: `InboxHog: Reconnect @${safeHandle} on Instagram`,
-              html: `<p>Your Instagram token for <strong>@${safeHandle}</strong> could not be refreshed automatically.</p><p>Please reconnect your account in <strong>Dashboard → Settings</strong> so Reel publishing and DM automation keep running.</p>`,
-            });
-          }
-        }
-      }
+  // Bounded sweep for already-expired active tokens that were never flagged needs_reconnect.
+  const expiredRes = await admin
+    .from("social_accounts")
+    .select("id, workspace_id, handle")
+    .eq("channel", "instagram")
+    .eq("is_active", true)
+    .eq("needs_reconnect", false)
+    .lte("token_expires_at", nowIso)
+    .order("token_expires_at", { ascending: true })
+    .limit(50);
+
+  if (!expiredRes.error && expiredRes.data) {
+    for (const acct of expiredRes.data) {
+      await admin
+        .from("social_accounts")
+        .update({ needs_reconnect: true })
+        .eq("id", acct.id)
+        .eq("workspace_id", acct.workspace_id);
+      await admin.from("audit_logs").insert({
+        workspace_id: acct.workspace_id,
+        action: "social_account.token_expired",
+        resource_type: "social_account",
+        resource_id: acct.id,
+        metadata: { handle: acct.handle },
+      });
+      await alertOwnerOnceDaily(acct);
+      expiredFlagged += 1;
     }
   }
 
@@ -203,5 +288,6 @@ export async function POST(request: NextRequest) {
     scanned: (accounts ?? []).length,
     refreshed,
     failed,
+    expiredFlagged,
   });
 }

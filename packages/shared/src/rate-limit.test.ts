@@ -87,4 +87,19 @@ describe("SlidingWindowRateLimiter", () => {
     // Simulated clock rollback earlier than previous hit discards future entry cleanly.
     expect(limiter.check("k", 1_999_000).allowed).toBe(true);
   });
+
+  it("enforces exact cap under a 100-request concurrent burst", async () => {
+    const limiter = new SlidingWindowRateLimiter({
+      windowMs: 60_000,
+      maxRequests: 20,
+    });
+    const now = 3_000_000;
+    const results = await Promise.all(
+      Array.from({ length: 100 }, () => Promise.resolve(limiter.check("burst-ws", now)))
+    );
+    const allowed = results.filter((r) => r.allowed).length;
+    const blocked = results.filter((r) => !r.allowed).length;
+    expect(allowed).toBe(20);
+    expect(blocked).toBe(80);
+  });
 });

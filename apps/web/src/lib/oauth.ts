@@ -21,6 +21,7 @@ export interface AuthenticatedAgent {
   scopes: string[];
   targetMode: "cloud" | "self_hosted";
   proxyConnectionId: string | null;
+  authMethod: "oauth" | "api_key";
 }
 
 export type BearerAuthResult =
@@ -198,6 +199,7 @@ export async function authenticateBearerToken(
         scopes,
         targetMode: "cloud",
         proxyConnectionId: null,
+        authMethod: "api_key",
       },
     };
   }
@@ -338,6 +340,7 @@ export async function authenticateBearerToken(
       scopes,
       targetMode,
       proxyConnectionId: data.proxy_connection_id ?? null,
+      authMethod: "oauth",
     },
   };
 }

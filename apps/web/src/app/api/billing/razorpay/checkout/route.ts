@@ -5,7 +5,11 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
-import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import {
+  enforceRateLimit,
+  enforceRateLimitByKey,
+  rateLimitJsonResponse,
+} from "@/lib/rate-limit";
 
 const CheckoutSchema = z.object({
   plan: z.enum(["starter", "pro", "agency"]),
@@ -97,9 +101,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const wsRl = enforceRateLimit(
-    request,
-    `billing:razorpay:checkout:ws:${context.workspaceId}`,
+  const wsRl = enforceRateLimitByKey(
+    context.workspaceId,
+    "billing:razorpay:checkout:ws",
     { windowMs: 5 * 60 * 1000, maxRequests: 10 }
   );
   if (!wsRl.ok) {

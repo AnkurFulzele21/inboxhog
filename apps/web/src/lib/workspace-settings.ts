@@ -1,4 +1,4 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type ByoLlmProvider = "gemini" | "openai" | "anthropic" | null;
 
@@ -18,7 +18,7 @@ export async function getWorkspaceCustomization(
   workspaceId: string,
   fallbackName: string
 ): Promise<WorkspaceCustomization> {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseAdminClient();
   const { data } = await supabase
     .from("workspaces")
     .select(

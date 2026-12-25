@@ -5,6 +5,7 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchInstagramMedia } from "@/lib/meta";
+import { handleMetaComplianceError } from "@/lib/meta-compliance-runtime";
 import { logError } from "@/lib/logger";
 
 const mediaRateLimiter = new SlidingWindowRateLimiter({
@@ -149,6 +150,12 @@ export async function GET(request: NextRequest) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
+    await handleMetaComplianceError(admin, {
+      workspaceId: context.workspaceId,
+      accountId: acctCheck.data.id,
+      handle: acctCheck.data.handle,
+      error: err,
+    });
     logError("instagram_media.fetch_failed", {
       workspaceId: context.workspaceId,
       accountId: acctCheck.data.id,

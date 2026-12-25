@@ -41,6 +41,10 @@ export async function GET(request: NextRequest) {
     return buildErrorRedirect(canonicalOrigin, returnTo, "forbidden");
   }
 
+  if (!context.hasActiveAccess) {
+    return buildErrorRedirect(canonicalOrigin, returnTo, "subscription_required");
+  }
+
   const appId = isUnifiedLoginMode()
     ? (process.env.META_APP_ID?.trim() ?? "")
     : process.env.META_INSTAGRAM_APP_ID?.trim() ||

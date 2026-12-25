@@ -255,9 +255,15 @@ async function apiRequest(
     throw new Error('Not authenticated. Run "npx inboxhog login" first.');
   }
 
+  let attemptedRefresh = false;
   if (creds.expiresAt && creds.expiresAt - Date.now() < 60_000 && creds.refreshToken) {
+    attemptedRefresh = true;
     const refreshed = await refreshCredentials(creds);
-    if (refreshed) creds = refreshed;
+    if (refreshed) {
+      creds = refreshed;
+    } else {
+      throw new Error('Session expired or revoked. Run "npx inboxhog login" to sign in again.');
+    }
   }
 
   const doFetch = (token: string) =>
@@ -273,11 +279,14 @@ async function apiRequest(
     });
 
   let res = await doFetch(creds.accessToken);
-  if (res.status === 401 && creds.refreshToken) {
+  if (res.status === 401 && creds.refreshToken && !attemptedRefresh) {
+    attemptedRefresh = true;
     const refreshed = await refreshCredentials(creds);
     if (refreshed) {
       creds = refreshed;
       res = await doFetch(creds.accessToken);
+    } else {
+      throw new Error('Session expired or revoked. Run "npx inboxhog login" to sign in again.');
     }
   }
 
@@ -519,6 +528,7 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
         const htmlHeaders = {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
+          Connection: "close",
         };
 
         if (errParam) {
@@ -533,10 +543,17 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
             })
           );
           server.close();
+          server.unref();
           reject(new Error(`OAuth denied: ${errParam}`));
           return;
         }
-        if (!code || returnedState !== state) {
+        const expectedBuf = Buffer.from(state, "utf8");
+        const returnedBuf = Buffer.from(returnedState, "utf8");
+        const stateMatches =
+          expectedBuf.length === returnedBuf.length &&
+          crypto.timingSafeEqual(expectedBuf, returnedBuf);
+        if (!code || !stateMatches) {
+          // Respond 400 to stray/prefetched callbacks without prematurely killing the active login listener.
           res.writeHead(400, htmlHeaders);
           res.end(
             renderCallbackHtml({
@@ -547,8 +564,6 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
               dashboardUrl,
             })
           );
-          server.close();
-          reject(new Error("Invalid OAuth state or missing code."));
           return;
         }
 
@@ -565,6 +580,8 @@ async function runLogin(args: string[], asJson: boolean): Promise<void> {
           })
         );
         server.close();
+        server.closeIdleConnections?.();
+        server.unref();
         resolve({ code, redirectUri: `http://127.0.0.1:${port}/callback` });
       });
 

@@ -9,7 +9,11 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
-import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import {
+  enforceRateLimit,
+  enforceRateLimitByKey,
+  rateLimitJsonResponse,
+} from "@/lib/rate-limit";
 import { sendFounderWelcomeEmail } from "@/lib/email";
 import { trackServerRevenueEvent } from "@/lib/server-analytics";
 
@@ -61,9 +65,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const wsRl = enforceRateLimit(
-    request,
-    `billing:trial:ws:${context.workspaceId}`,
+  const wsRl = enforceRateLimitByKey(
+    context.workspaceId,
+    "billing:trial:ws",
     { windowMs: 10 * 60 * 1000, maxRequests: 5 }
   );
   if (!wsRl.ok) {

@@ -2,6 +2,7 @@ import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { buildRateLimitHeaders, SlidingWindowRateLimiter } from "@inboxhog/shared";
 
+const MAX_LIMITER_BUCKETS = 256;
 const limiters = new Map<string, SlidingWindowRateLimiter>();
 
 export interface RateLimitConfig {
@@ -26,14 +27,11 @@ export function getClientIp(request: NextRequest): string {
   const mode = (process.env.TRUST_PROXY_HEADERS ?? "proxy").trim().toLowerCase();
 
   if (mode === "cloudflare") {
-    const cfIp = sanitizeIp(request.headers.get("cf-connecting-ip"));
-    if (cfIp) return cfIp;
+    // Strictly trust only cf-connecting-ip behind Cloudflare (never fall back to spoofable headers).
+    return sanitizeIp(request.headers.get("cf-connecting-ip")) ?? "unknown";
   }
 
-  if (mode === "cloudflare" || mode === "proxy" || mode === "true") {
-    const realIp = sanitizeIp(request.headers.get("x-real-ip"));
-    if (realIp) return realIp;
-
+  if (mode === "proxy" || mode === "true") {
     const xff = request.headers.get("x-forwarded-for");
     if (xff) {
       // Pick the rightmost valid IP added by the nearest trusted proxy hop.
@@ -56,6 +54,10 @@ function getLimiter(
   const cacheKey = `${bucketName}:${config.windowMs}:${config.maxRequests}:${maxKeys}`;
   let limiter = limiters.get(cacheKey);
   if (!limiter) {
+    if (limiters.size >= MAX_LIMITER_BUCKETS) {
+      const oldestKey = limiters.keys().next().value;
+      if (oldestKey !== undefined) limiters.delete(oldestKey);
+    }
     limiter = new SlidingWindowRateLimiter(config);
     limiters.set(cacheKey, limiter);
   }

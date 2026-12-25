@@ -2,7 +2,8 @@ import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { encryptSecret, isSafeOutboundWebhookUrl } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
@@ -66,14 +67,45 @@ export async function PATCH(request: NextRequest) {
   }
 
   const payload = parsed.data;
+  const admin = createSupabaseAdminClient();
   const updateData: Record<string, unknown> = {};
 
   if (payload.workspaceName !== undefined) {
     updateData.name = payload.workspaceName;
   }
 
+  const settingByoKey =
+    (Boolean(payload.byoLlmKey) && (payload.byoLlmKey?.length ?? 0) > 0) ||
+    (payload.byoLlmProvider !== undefined &&
+      payload.byoLlmProvider !== null &&
+      !payload.clearByoLlmKey);
+  if (settingByoKey) {
+    const byoErr = await requireWorkspaceAccessResponse(
+      admin,
+      context.workspaceId,
+      "byo_llm_key",
+      context.email
+    );
+    if (byoErr) return byoErr;
+  }
+
   if (payload.byoLlmProvider !== undefined) {
     updateData.byo_llm_provider = payload.byoLlmProvider;
+  }
+
+  const settingWebhook =
+    (payload.webhookUrl !== undefined && payload.webhookUrl.trim().length > 0) ||
+    (Boolean(payload.webhookSecret) &&
+      (payload.webhookSecret?.length ?? 0) > 0 &&
+      !payload.clearWebhookSecret);
+  if (settingWebhook) {
+    const whErr = await requireWorkspaceAccessResponse(
+      admin,
+      context.workspaceId,
+      "outbound_webhooks",
+      context.email
+    );
+    if (whErr) return whErr;
   }
 
   const needsEncryption =
@@ -106,6 +138,19 @@ export async function PATCH(request: NextRequest) {
         { status: 400, headers: NO_STORE }
       );
     } else {
+      try {
+        if (new URL(cleaned).origin === new URL(canonicalOrigin).origin) {
+          return NextResponse.json(
+            { error: "Webhook URL cannot point to InboxHog itself." },
+            { status: 400, headers: NO_STORE }
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { error: "Invalid webhook URL." },
+          { status: 400, headers: NO_STORE }
+        );
+      }
       updateData.webhook_url = cleaned;
     }
   }
@@ -126,8 +171,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const supabase = await createSupabaseServerClient();
-  const upd = await supabase
+  const upd = await admin
     .from("workspaces")
     .update(updateData)
     .eq("id", context.workspaceId)
@@ -143,7 +187,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const auditRes = await supabase.from("audit_logs").insert({
+  const auditRes = await admin.from("audit_logs").insert({
     workspace_id: context.workspaceId,
     actor_user_id: context.userId,
     action: "workspace.settings_updated",

@@ -1,12 +1,13 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { decryptSecret } from "@inboxhog/shared";
+import { decryptSecret, sha256Hex } from "@inboxhog/shared";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import {
   getMetaSigningSecrets,
   unsubscribeInstagramAccountWebhooks,
 } from "@/lib/meta";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const MAX_BODY_BYTES = 16_384;
 const MAX_SIGNED_REQUEST_LEN = 4_096;
@@ -20,7 +21,7 @@ function decodeBase64Url(input: string): Buffer | null {
 function verifySignedRequest(
   signedRequest: string,
   appSecrets: ReadonlyArray<string>
-): { user_id?: string; algorithm?: string } | null {
+): { user_id?: string; algorithm?: string; issued_at?: number } | null {
   if (!signedRequest || signedRequest.length > MAX_SIGNED_REQUEST_LEN) return null;
   const parts = signedRequest.split(".");
   if (parts.length !== 2) return null;
@@ -48,9 +49,23 @@ function verifySignedRequest(
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return null;
     }
-    const obj = parsed as { user_id?: string; algorithm?: string };
-    if (obj.algorithm && obj.algorithm.toUpperCase() !== "HMAC-SHA256") {
+    const obj = parsed as { user_id?: string; algorithm?: string; issued_at?: number };
+    if (
+      typeof obj.algorithm !== "string" ||
+      obj.algorithm.toUpperCase() !== "HMAC-SHA256"
+    ) {
       return null;
+    }
+    if (obj.issued_at !== undefined) {
+      const issuedAt = Number(obj.issued_at);
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (
+        !Number.isFinite(issuedAt) ||
+        issuedAt < nowSec - 86_400 ||
+        issuedAt > nowSec + 300
+      ) {
+        return null;
+      }
     }
     return obj;
   } catch {
@@ -67,6 +82,12 @@ function verifySignedRequest(
  * `webhook_events` so `/data-deletion?code=` shows live status.
  */
 export async function POST(request: NextRequest) {
+  const rl = enforceRateLimit(request, "meta:data-deletion", {
+    windowMs: 60_000,
+    maxRequests: 60,
+  });
+  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+
   const appSecrets = getMetaSigningSecrets();
   if (appSecrets.length === 0) {
     return NextResponse.json(
@@ -117,9 +138,40 @@ export async function POST(request: NextRequest) {
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   const statusUrl = `${canonicalOrigin}/data-deletion?code=${confirmationCode}`;
   const metaUserId = parsed.user_id ? String(parsed.user_id).trim() : "";
+  const requestHash = sha256Hex(signedRequest);
 
   try {
     const admin = createSupabaseAdminClient();
+
+    // Replay guard: return the existing confirmation code without re-deleting reconnected accounts.
+    const existingReq = await admin
+      .from("webhook_events")
+      .select("payload")
+      .eq("channel", "instagram")
+      .eq("external_event_id", `deletion_req:${requestHash}`)
+      .maybeSingle();
+    if (!existingReq.error && existingReq.data?.payload) {
+      const prevCode = (existingReq.data.payload as { confirmation_code?: string })
+        .confirmation_code;
+      if (typeof prevCode === "string" && prevCode.startsWith("ih_del_")) {
+        return NextResponse.json({
+          url: `${canonicalOrigin}/data-deletion?code=${prevCode}`,
+          confirmation_code: prevCode,
+        });
+      }
+    }
+
+    await admin.from("webhook_events").upsert(
+      {
+        channel: "instagram",
+        external_event_id: `deletion_req:${requestHash}`,
+        event_type: "data_deletion_dedupe",
+        payload: { confirmation_code: confirmationCode },
+        processed_at: new Date().toISOString(),
+      },
+      { onConflict: "channel,external_event_id", ignoreDuplicates: true }
+    );
+
     let deletedAccounts = 0;
 
     if (metaUserId) {

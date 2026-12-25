@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
+import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -11,6 +12,12 @@ const ResetPasswordSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const rl = enforceRateLimit(request, "auth:reset-password", {
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 10,
+  });
+  if (!rl.ok) return rateLimitJsonResponse(rl.retryAfterSec);
+
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
     return NextResponse.json(

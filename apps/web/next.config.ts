@@ -58,6 +58,7 @@ function resolveAllowedDevOrigins(): string[] {
 }
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   output: "standalone",
   outputFileTracingRoot: path.join(configDir, "../.."),
   transpilePackages: ["@inboxhog/shared"],

@@ -684,28 +684,17 @@ export async function approveOrReplyInInboxForWorkspace(
       };
     }
 
-    const maxHourly = getMaxHourlyDms();
-    const maxDaily = getMaxDailyDms();
-    let slotClaimed = false;
-    try {
-      const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
-        maxHourlyDms: maxHourly,
-        maxDailyDms: maxDaily,
-      });
-      if (!slot.claimed) {
-        await admin
-          .from("messages")
-          .update({ delivery_state: "draft_pending" })
-          .eq("id", draft.id)
-          .eq("workspace_id", workspaceId);
-        return {
-          ok: false,
-          status: slot.reason === "circuit_breaker_open" ? 503 : 429,
-          error: formatDmBudgetBlockReason(slot, maxHourly, maxDaily),
-        };
-      }
-      slotClaimed = true;
-    } catch {
+  const maxHourly = getMaxHourlyDms();
+  const maxDaily = getMaxDailyDms();
+  let slotClaimed = false;
+  let claimedHourlyResetAt: string | null | undefined;
+  let claimedDailyResetAt: string | null | undefined;
+  try {
+    const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
+      maxHourlyDms: maxHourly,
+      maxDailyDms: maxDaily,
+    });
+    if (!slot.claimed) {
       await admin
         .from("messages")
         .update({ delivery_state: "draft_pending" })
@@ -713,17 +702,35 @@ export async function approveOrReplyInInboxForWorkspace(
         .eq("workspace_id", workspaceId);
       return {
         ok: false,
-        status: 503,
-        error: "Temporary rate-limit store error.",
+        status: slot.reason === "circuit_breaker_open" ? 503 : 429,
+        error: formatDmBudgetBlockReason(slot, maxHourly, maxDaily),
       };
     }
+    slotClaimed = true;
+    claimedHourlyResetAt = slot.hourlyResetAt;
+    claimedDailyResetAt = slot.dailyResetAt;
+  } catch {
+    await admin
+      .from("messages")
+      .update({ delivery_state: "draft_pending" })
+      .eq("id", draft.id)
+      .eq("workspace_id", workspaceId);
+    return {
+      ok: false,
+      status: 503,
+      error: "Temporary rate-limit store error.",
+    };
+  }
 
     const monthlyApprove = await reserveMonthlyQuota(admin, {
       workspaceId,
       metric: "dms_sent",
     });
     if (!monthlyApprove.allowed) {
-      await releaseAccountDmBudget(admin, acctRes.data.id);
+      await releaseAccountDmBudget(admin, acctRes.data.id, {
+        hourlyResetAt: claimedHourlyResetAt,
+        dailyResetAt: claimedDailyResetAt,
+      });
       await admin
         .from("messages")
         .update({ delivery_state: "draft_pending" })
@@ -888,7 +895,12 @@ export async function approveOrReplyInInboxForWorkspace(
         handle: acctRes.data.handle,
         error: err,
       });
-      if (slotClaimed) await releaseAccountDmBudget(admin, acctRes.data.id);
+      if (slotClaimed) {
+        await releaseAccountDmBudget(admin, acctRes.data.id, {
+          hourlyResetAt: claimedHourlyResetAt,
+          dailyResetAt: claimedDailyResetAt,
+        });
+      }
       const revertRes = await admin
         .from("messages")
         .update({ delivery_state: "draft_pending" })
@@ -1002,6 +1014,8 @@ export async function approveOrReplyInInboxForWorkspace(
   const maxHourly = getMaxHourlyDms();
   const maxDaily = getMaxDailyDms();
   let slotClaimed = false;
+  let manualHourlyResetAt: string | null | undefined;
+  let manualDailyResetAt: string | null | undefined;
   try {
     const slot = await claimAccountDmBudget(admin, acctRes.data.id, {
       maxHourlyDms: maxHourly,
@@ -1015,6 +1029,8 @@ export async function approveOrReplyInInboxForWorkspace(
       };
     }
     slotClaimed = true;
+    manualHourlyResetAt = slot.hourlyResetAt;
+    manualDailyResetAt = slot.dailyResetAt;
   } catch {
     return {
       ok: false,
@@ -1028,7 +1044,10 @@ export async function approveOrReplyInInboxForWorkspace(
     metric: "dms_sent",
   });
   if (!monthlyManual.allowed) {
-    await releaseAccountDmBudget(admin, acctRes.data.id);
+    await releaseAccountDmBudget(admin, acctRes.data.id, {
+      hourlyResetAt: manualHourlyResetAt,
+      dailyResetAt: manualDailyResetAt,
+    });
     return {
       ok: false,
       status: 429,
@@ -1136,7 +1155,12 @@ export async function approveOrReplyInInboxForWorkspace(
       handle: acctRes.data.handle,
       error: err,
     });
-    if (slotClaimed) await releaseAccountDmBudget(admin, acctRes.data.id);
+    if (slotClaimed) {
+      await releaseAccountDmBudget(admin, acctRes.data.id, {
+        hourlyResetAt: manualHourlyResetAt,
+        dailyResetAt: manualDailyResetAt,
+      });
+    }
     const msg =
       err instanceof MetaApiError
         ? err.message

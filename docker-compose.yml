@@ -20,12 +20,21 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    mem_limit: ${INBOXHOG_MEM_LIMIT:-1536m}
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     env_file:
       - .env
     environment:
       NODE_ENV: production
       PORT: "3005"
       HOSTNAME: "0.0.0.0"
+      TRUST_PROXY_HEADERS: "${TRUST_PROXY_HEADERS:-cloudflare}"
+      NODE_OPTIONS: "${NODE_OPTIONS:---max-old-space-size=1024}"
     ports:
       - "${BIND_ADDR:-127.0.0.1}:${PORT:-3005}:3005"
     healthcheck:

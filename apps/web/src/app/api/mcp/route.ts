@@ -2,6 +2,7 @@ import { z } from "zod";
 import { after, NextRequest, NextResponse } from "next/server";
 import {
   ApprovedLinkSchema,
+  MAX_MEDIA_BYTES,
   decryptSecret,
   SafetyModeSchema,
   TriggerTypeSchema,
@@ -68,12 +69,10 @@ const UpsertPlaybookArgsSchema = z
   })
   .strict();
 
-const MAX_MCP_REEL_BYTES = 500 * 1024 * 1024; // 500 MB hard cap matching R2 presign
-
 const PresignMediaArgsSchema = z
   .object({
     mimeType: z.enum(["video/mp4"]),
-    fileSizeBytes: z.number().int().positive().max(MAX_MCP_REEL_BYTES),
+    fileSizeBytes: z.number().int().positive().max(MAX_MEDIA_BYTES),
   })
   .strict();
 
@@ -161,7 +160,7 @@ const MCP_TOOLS = [
       type: "object",
       properties: {
         mimeType: { type: "string", enum: ["video/mp4"], description: "Vertical Reel MIME type (video/mp4)." },
-        fileSizeBytes: { type: "integer", description: "Exact file size in bytes (max 500 MB)." },
+        fileSizeBytes: { type: "integer", description: "Exact file size in bytes (max 100 MB)." },
       },
       required: ["mimeType", "fileSizeBytes"],
       additionalProperties: false,
@@ -356,9 +355,33 @@ export async function POST(request: NextRequest) {
     admin,
     auth.agent.workspaceId,
     CORS_HEADERS,
-    { requiredFeature: "mcp_server" }
+    { requiredFeature: "mcp_server", authMethod: auth.agent.authMethod }
   );
-  if (!quota.ok) return quota.response;
+  if (!quota.ok) {
+    // Wrap 402/429 quota rejections in a valid JSON-RPC 2.0 envelope while keeping HTTP status & headers.
+    const rawBody = (await quota.response.clone().json().catch(() => ({}))) as {
+      error?: string;
+      error_description?: string;
+    };
+    const msg =
+      rawBody.error_description || rawBody.error || "Request blocked by plan quota.";
+    const headers: Record<string, string> = { ...CORS_HEADERS };
+    quota.response.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        id: rpc.id ?? null,
+        error: {
+          code: -32001,
+          message: msg,
+          data: rawBody,
+        },
+      },
+      { status: quota.response.status, headers }
+    );
+  }
 
   const withQuota = (res: NextResponse) => withRateLimitHeaders(res, quota.headers);
 
@@ -450,6 +473,7 @@ export async function POST(request: NextRequest) {
 
     if (
       relay.status === 204 ||
+      relay.status === 205 ||
       relay.status === 304 ||
       (relay.status === 202 && !relay.body)
     ) {
@@ -523,14 +547,18 @@ export async function POST(request: NextRequest) {
       return withQuota(rpcError(rpc.id, -32601, `Unknown MCP tool: ${toolName}`));
     }
     if (!requiredToolScopes.some((scope) => auth.agent.scopes.includes(scope))) {
-      return withQuota(
-        rpcError(
-          rpc.id,
-          -32001,
-          `Missing required OAuth scope for ${toolName}: ${requiredToolScopes.join(" or ")}.`,
-          403
-        )
+      const canonical = getCanonicalAppUrl(request.nextUrl.origin);
+      const res = rpcError(
+        rpc.id,
+        -32001,
+        `Missing required OAuth scope for ${toolName}: ${requiredToolScopes.join(" or ")}.`,
+        403
       );
+      res.headers.set(
+        "WWW-Authenticate",
+        `Bearer resource_metadata="${canonical}/.well-known/oauth-protected-resource", error="insufficient_scope"`
+      );
+      return withQuota(res);
     }
 
     const textContent = (data: unknown, isError = false) =>
