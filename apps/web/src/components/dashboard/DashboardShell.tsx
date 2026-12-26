@@ -246,7 +246,7 @@ function SidebarNavInner({
               className="absolute inset-x-0 top-[calc(100%+6px)] z-50 rounded-2xl border border-[#E4E7EC] bg-white p-1.5 shadow-[0_16px_40px_rgba(11,13,18,0.12)]"
             >
               <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-[#667085]">
-                Connected accounts · view filter coming soon
+                Connected accounts
               </p>
               {accounts.length === 0 ? (
                 <p className="px-2.5 py-2 text-xs text-[#525866]">
@@ -439,7 +439,7 @@ function SidebarNavInner({
           aria-expanded={profileMenuOpen}
           title={expanded ? undefined : userFullName || userEmail}
           onClick={() => setProfileMenuOpen((prev) => !prev)}
-          className="flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left text-xs font-medium text-[#344054] transition-colors hover:bg-white/90 hover:text-[#0B0D12]"
+          className="flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left text-xs font-medium text-[#344054] transition-colors hover:bg-[#F5F7FA] hover:text-[#0B0D12]"
         >
           {userAvatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -606,7 +606,7 @@ export function DashboardShell({
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#F2F4F7] text-[#0B0D12] lg:flex-row">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#EEF2F6] text-[#0B0D12] lg:flex-row lg:gap-2.5 lg:p-2.5">
       {navigating ? (
         <div
           aria-hidden="true"
@@ -654,7 +654,7 @@ export function DashboardShell({
 
       <div
         className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:mt-2 lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-[#E4E7EC]",
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:rounded-[22px] lg:border lg:border-[#E4E7EC]/90 lg:shadow-[0_8px_28px_-14px_rgba(11,13,18,0.07)]",
           isInboxRoute ? "bg-white" : "bg-[#F8F9FB]"
         )}
       >

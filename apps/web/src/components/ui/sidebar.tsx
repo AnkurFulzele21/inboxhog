@@ -134,7 +134,7 @@ export function DesktopSidebar({
     <motion.aside
       aria-label="Sidebar"
       className={cn(
-        "sticky top-0 hidden h-full shrink-0 flex-col justify-between overflow-hidden bg-[#F2F4F7] px-3 py-4 lg:flex",
+        "sticky top-0 hidden h-full shrink-0 flex-col justify-between overflow-hidden bg-white px-3 py-4 lg:flex lg:rounded-[22px] lg:border lg:border-[#E4E7EC]/90 lg:shadow-[0_8px_28px_-14px_rgba(11,13,18,0.1)]",
         className
       )}
       initial={false}
@@ -252,7 +252,7 @@ export function MobileSidebar({
                   : { type: "spring", stiffness: 360, damping: 34, mass: 0.85 }
               }
               className={cn(
-                "relative z-10 flex h-full w-[280px] max-w-[84vw] flex-col justify-between rounded-r-2xl border-r border-[#E4E7EC] bg-[#F2F4F7] px-3.5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_24px_64px_rgba(11,13,18,0.22)]",
+                "relative z-10 flex h-full w-[280px] max-w-[84vw] flex-col justify-between rounded-r-[24px] border-r border-[#E4E7EC] bg-white px-3.5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_24px_64px_rgba(11,13,18,0.22)]",
                 className
               )}
             >
@@ -296,10 +296,10 @@ export function SidebarLink({
       title={expanded ? undefined : link.label}
       onClick={onClick}
       className={cn(
-        "group/sidebar flex h-9 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[0.875rem] font-medium transition-colors duration-100",
+        "group/sidebar flex h-9.5 items-center gap-2.5 overflow-hidden rounded-xl px-2.5 text-[0.875rem] font-medium transition-all duration-150 active:scale-[0.98]",
         active
           ? "bg-[#EFF6FF] text-[#1D4ED8] shadow-[inset_0_0_0_1px_rgba(29,78,216,0.12)]"
-          : "text-[#344054] hover:bg-white/80 hover:text-[#0B0D12]",
+          : "text-[#344054] hover:bg-[#F5F7FA] hover:text-[#0B0D12]",
         className
       )}
     >

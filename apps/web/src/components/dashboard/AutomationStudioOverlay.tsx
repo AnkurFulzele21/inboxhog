@@ -8,6 +8,7 @@ import {
   CaretDown,
   ChatCircleDots,
   ChatTeardropText,
+  Check,
   Lightning,
   Link as LinkIcon,
   PaperPlaneTilt,
@@ -353,8 +354,23 @@ export function AutomationStudioOverlay({
   const accountsRef = useRef(accounts);
   accountsRef.current = accounts;
   const overlayIdRef = useRef(Symbol("automation-studio"));
+  const templatesMenuRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!templatesOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (
+        templatesMenuRef.current &&
+        !templatesMenuRef.current.contains(e.target as Node)
+      ) {
+        setTemplatesOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, [templatesOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -807,34 +823,58 @@ export function AutomationStudioOverlay({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Templates Popover */}
-                <div className="relative">
+                {/* Templates Popover (Single source of templates) */}
+                <div ref={templatesMenuRef} className="relative">
                   <button
                     type="button"
                     aria-expanded={templatesOpen}
                     onClick={() => setTemplatesOpen((p) => !p)}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#EAECEF] bg-[#F8F9FA] px-3 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-[#F8F9FA] px-3 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F2F4F7]"
                   >
-                    Templates
-                    <CaretDown className="h-3 w-3 text-[#667085]" />
+                    <span className="max-w-[140px] truncate">
+                      {FLOW_TEMPLATES.find((t) => t.id === activeTemplateId)?.title ??
+                        "Templates"}
+                    </span>
+                    <CaretDown
+                      className={cn(
+                        "h-3 w-3 shrink-0 text-[#667085] transition-transform duration-150",
+                        templatesOpen && "rotate-180"
+                      )}
+                    />
                   </button>
                   {templatesOpen && (
-                    <div className="absolute right-0 top-[calc(100%+6px)] z-30 w-64 rounded-2xl border border-[#EAECEF] bg-white p-1.5 shadow-[0_16px_40px_rgba(11,13,18,0.12)]">
-                      {FLOW_TEMPLATES.map((tpl) => (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          onClick={() => applyTemplate(tpl)}
-                          className="flex w-full flex-col rounded-xl px-3 py-2 text-left hover:bg-[#F8F9FA]"
-                        >
-                          <span className="text-xs font-medium text-[#0B0D12]">
-                            {tpl.title}
-                          </span>
-                          <span className="text-[11px] text-[#667085]">
-                            {tpl.shortLabel}
-                          </span>
-                        </button>
-                      ))}
+                    <div className="absolute right-0 top-[calc(100%+6px)] z-30 w-72 rounded-2xl border border-[#EAECEF] bg-white p-1.5 shadow-[0_16px_40px_rgba(11,13,18,0.12)]">
+                      {FLOW_TEMPLATES.map((tpl) => {
+                        const isActive = activeTemplateId === tpl.id;
+                        return (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => applyTemplate(tpl)}
+                            className={cn(
+                              "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors",
+                              isActive ? "bg-[#EFF6FF]" : "hover:bg-[#F8F9FA]"
+                            )}
+                          >
+                            <div className="min-w-0">
+                              <span
+                                className={cn(
+                                  "block text-xs font-medium",
+                                  isActive ? "text-[#1D4ED8]" : "text-[#0B0D12]"
+                                )}
+                              >
+                                {tpl.title}
+                              </span>
+                              <span className="block text-[11px] text-[#667085]">
+                                {tpl.shortLabel}
+                              </span>
+                            </div>
+                            {isActive && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" weight="bold" />
+                            )}
+                          </button>
+                        );
+                      })}
                       <div className="my-1 border-t border-[#EAECEF]" />
                       <button
                         type="button"
@@ -896,42 +936,6 @@ export function AutomationStudioOverlay({
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px]">
               {/* Left: Calm Ordered Flow Builder */}
               <div className="space-y-4 overflow-y-auto p-5 sm:p-7">
-                {/* Quick Starter Strip (New Automations) */}
-                {!editingPlaybook && !prefillMedia && (
-                  <div className="flex flex-wrap items-center gap-1.5 pb-1">
-                    {FLOW_TEMPLATES.map((tpl) => {
-                      const isActive = activeTemplateId === tpl.id;
-                      return (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          onClick={() => applyTemplate(tpl)}
-                          className={cn(
-                            "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
-                            isActive
-                              ? "border-[#1D4ED8] bg-[#EFF6FF]/70 text-[#1D4ED8]"
-                              : "border-[#EAECEF] bg-white text-[#525866] hover:border-[#D0D5DD] hover:text-[#0B0D12]"
-                          )}
-                        >
-                          {tpl.shortLabel}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={startFromScratch}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
-                        activeTemplateId === "scratch"
-                          ? "border-[#0B0D12] bg-[#0B0D12] text-white"
-                          : "border-[#EAECEF] bg-[#FAFAFB] text-[#344054] hover:border-[#0B0D12]"
-                      )}
-                    >
-                      Start from scratch
-                    </button>
-                  </div>
-                )}
-
                 {/* Trigger Card */}
                 <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">

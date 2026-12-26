@@ -217,6 +217,7 @@ export default async function SettingsPage(props: {
       )}
 
       <CompanySettingsClient
+        currentUserId={context?.userId ?? ""}
         isAdmin={Boolean(isAdmin)}
         role={context?.role ?? "member"}
         plan={context?.plan ?? "free"}

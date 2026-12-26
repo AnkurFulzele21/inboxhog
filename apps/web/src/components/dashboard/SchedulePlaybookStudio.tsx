@@ -3,12 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   BookmarkSimple,
   FolderPlus,
+  LinkSimple,
   ListBullets,
   MagnifyingGlass,
+  PaperPlaneTilt,
   PencilSimple,
   Plus,
+  Robot,
   SquaresFour,
   Trash,
   X,
@@ -25,7 +29,6 @@ import { ReelComposerDrawer } from "./ReelComposerDrawer";
 import {
   dispatchScheduleUpdated,
   notifyDashboard,
-  openScheduledActivityDrawer,
 } from "./DashboardNotifications";
 import {
   SequencesManagerTab,
@@ -681,25 +684,96 @@ export function SchedulePlaybookStudio({
           </div>
 
           {/* Playbooks Cards / Rows */}
-          {visiblePlaybooks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#D0D5DD] bg-white px-6 py-20 text-center">
+          {playbooks.length === 0 ? (
+            <div className="rounded-[24px] border border-[#EAECEF] bg-white p-6 sm:p-8">
+              <div className="max-w-lg">
+                <h2 className="font-display text-base font-semibold tracking-[-0.02em] text-[#0B0D12]">
+                  Pick a quick-start automation
+                </h2>
+                <p className="mt-1 text-xs text-[#667085]">
+                  Start from a proven Comment-to-DM template or click <strong className="font-semibold text-[#0B0D12]">New automation</strong> above to build from scratch.
+                </p>
+              </div>
+              <div className="mt-5 grid gap-3.5 sm:grid-cols-3">
+                {(
+                  [
+                    {
+                      goal: "send-link" as const,
+                      title: "Comment Link Drop",
+                      desc: "Reply to Reel comments and deliver your guide or link automatically.",
+                      icon: LinkSimple,
+                    },
+                    {
+                      goal: "ai-leads" as const,
+                      title: "AI Lead Qualifier",
+                      desc: "Answer follow-up questions with approved links and capture emails.",
+                      icon: Robot,
+                    },
+                    {
+                      goal: "link-and-ai" as const,
+                      title: "Link + AI Follow-up",
+                      desc: "Drop the requested link first, then let InboxHog AI handle replies.",
+                      icon: PaperPlaneTilt,
+                    },
+                  ] as const
+                ).map((starter) => {
+                  const Icon = starter.icon;
+                  return (
+                    <button
+                      key={starter.goal}
+                      type="button"
+                      onClick={() => {
+                        setEditingPlaybook(null);
+                        setPrefillMedia(null);
+                        setQuickStart({
+                          goal: starter.goal,
+                          scope: "any_post",
+                          accountId: initialAccounts[0]?.id ?? "",
+                          mediaId: "",
+                          label: "",
+                        });
+                        setStudioOpen(true);
+                      }}
+                      className="group flex flex-col justify-between rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-5 text-left transition-all duration-150 hover:border-[#BFDBFE] hover:bg-[#EFF6FF]/60 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                    >
+                      <div>
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#1D4ED8] ring-1 ring-[#DBEAFE] transition-colors group-hover:bg-[#1D4ED8] group-hover:text-white">
+                          <Icon className="h-4.5 w-4.5" weight="duotone" />
+                        </span>
+                        <h3 className="font-display mt-3.5 text-sm font-semibold text-[#0B0D12]">
+                          {starter.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-[#525866]">
+                          {starter.desc}
+                        </p>
+                      </div>
+                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8]">
+                        Use starter
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" weight="bold" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : visiblePlaybooks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#D0D5DD] bg-white px-6 py-16 text-center">
               <p className="font-display text-sm font-semibold text-[#0B0D12]">
-                {playbooks.length === 0 ? "No automations yet" : "No matches"}
+                No matches
               </p>
               <p className="mt-1 text-xs text-[#667085]">
-                Launch a Comment-to-DM workflow inside the split-screen studio.
+                No automations match your current search or filter.
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  setEditingPlaybook(null);
-                  setPrefillMedia(null);
-                  setStudioOpen(true);
+                  setPbSearch("");
+                  setPbStatusFilter("all");
+                  setFolderFilter("all");
                 }}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                className="mt-3 text-xs font-semibold text-[#1D4ED8] hover:underline"
               >
-                <Plus className="h-3.5 w-3.5" weight="bold" />
-                New automation
+                Clear filters
               </button>
             </div>
           ) : pbView === "grid" ? (
@@ -917,7 +991,6 @@ export function SchedulePlaybookStudio({
           }}
           onPostNow={handlePostNow}
           onDeletePost={handleDeletePost}
-          onOpenActivity={openScheduledActivityDrawer}
         />
       )}
 

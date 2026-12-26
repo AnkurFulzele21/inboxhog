@@ -190,17 +190,9 @@ export function SequencesManagerTab({
             <p className="font-display text-sm font-semibold text-[#0B0D12]">
               No sequences yet
             </p>
-            <p className="mt-1 text-xs text-[#667085]">
-              Build timed multi-day follow-up DM flows for new leads.
+            <p className="mt-1 max-w-xs text-xs text-[#667085]">
+              Click <strong className="font-semibold text-[#0B0D12]">New sequence</strong> above to build timed multi-day follow-up DMs.
             </p>
-            <button
-              type="button"
-              onClick={() => onDrawerOpenChange(true)}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
-            >
-              <Plus className="h-3.5 w-3.5" weight="bold" />
-              New sequence
-            </button>
           </div>
         ) : (
           <ul className="divide-y divide-[#F2F4F7]">

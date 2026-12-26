@@ -5,7 +5,6 @@ import {
   CaretLeft,
   CaretRight,
   Check,
-  ClockCounterClockwise,
   Copy,
   PaperPlaneTilt,
   PencilSimple,
@@ -81,7 +80,6 @@ export function VisualCalendarView({
   onEditPost,
   onPostNow,
   onDeletePost,
-  onOpenActivity,
 }: {
   posts: StudioPost[];
   playbooks: StudioPlaybook[];
@@ -89,7 +87,6 @@ export function VisualCalendarView({
   onEditPost: (post: StudioPost) => void;
   onPostNow: (post: StudioPost) => Promise<void>;
   onDeletePost: (post: StudioPost) => Promise<boolean>;
-  onOpenActivity?: () => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(false);
@@ -367,17 +364,6 @@ export function VisualCalendarView({
               </div>
             )}
 
-            {onOpenActivity && (
-              <button
-                type="button"
-                onClick={onOpenActivity}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
-              >
-                <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                Activity
-              </button>
-            )}
-
             <div className="inline-flex rounded-full border border-[#EAECEF] bg-[#F5F6F8] p-0.5 text-xs font-medium">
               {(
                 [
@@ -402,17 +388,6 @@ export function VisualCalendarView({
                 </button>
               ))}
             </div>
-
-            {todayKey && (
-              <button
-                type="button"
-                onClick={() => onSelectDate(selectedDayKey && selectedDayKey >= todayKey ? selectedDayKey : todayKey)}
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(29,78,216,0.2)] transition-colors hover:bg-[#1E40AF]"
-              >
-                <Plus className="h-3.5 w-3.5" weight="bold" />
-                Schedule
-              </button>
-            )}
           </div>
         </div>
 

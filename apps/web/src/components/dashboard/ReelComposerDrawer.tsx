@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarBlank,
+  CaretDown,
   Clock,
   FilmSlate,
   Image as ImageIcon,
@@ -487,7 +488,7 @@ export function ReelComposerDrawer({
     <SlideOver
       open={open}
       onClose={onClose}
-      widthClass="max-w-3xl"
+      widthClass="max-w-[860px]"
       title={isEdit ? "Edit & reschedule Reel" : "Schedule Reel"}
       subtitle={`Times in ${tzBadge} · Media clears automatically after publish`}
       footer={
@@ -531,11 +532,11 @@ export function ReelComposerDrawer({
       <form
         id="reel-composer-form"
         onSubmit={handleSubmit}
-        className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]"
+        className="grid gap-6 md:grid-cols-[268px_minmax(0,1fr)]"
       >
         {/* Left: Live 9:16 Instagram Reel Preview */}
         <div className="space-y-3">
-          <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[22px] border border-[#E4E7EC] bg-[#0B0D12] shadow-[0_12px_28px_rgba(11,13,18,0.14)]">
+          <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[24px] border border-[#DBEAFE] bg-gradient-to-b from-[#0F172A] to-[#0B0D12] shadow-[0_14px_34px_-14px_rgba(11,13,18,0.28)]">
             {coverPreviewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -558,16 +559,30 @@ export function ReelComposerDrawer({
                 }}
                 className="h-full w-full object-cover"
               />
+            ) : !isEdit ? (
+              <button
+                type="button"
+                onClick={() => videoInputRef.current?.click()}
+                className="group flex h-full w-full flex-col items-center justify-center px-6 text-center text-white/80 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#60A5FA]"
+              >
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white transition-transform duration-150 group-hover:scale-105">
+                  <UploadSimple className="h-6 w-6" weight="duotone" />
+                </span>
+                <p className="font-display mt-3 text-sm font-semibold text-white">
+                  Upload 9:16 Reel
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-white/55">
+                  H.264 MP4 · up to 100 MB
+                </p>
+              </button>
             ) : (
               <div className="flex h-full flex-col items-center justify-center px-5 text-center text-white/75">
                 <FilmSlate className="h-9 w-9 text-white/60" />
                 <p className="mt-2.5 text-xs font-medium">
-                  {isEdit ? "Video already uploaded" : "9:16 Reel preview"}
+                  Video already uploaded
                 </p>
                 <p className="mt-1 text-[11px] text-white/50">
-                  {isEdit
-                    ? "Edit timing, caption, cover, or options on the right."
-                    : "Select an MP4 to preview and pick a cover frame."}
+                  Edit timing, caption, cover, or options on the right.
                 </p>
               </div>
             )}
@@ -647,24 +662,34 @@ export function ReelComposerDrawer({
           )}
 
           {!isEdit && (
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#D0D5DD] bg-[#FAFAFB] px-4 py-5 text-center transition-colors hover:border-[#1D4ED8]">
-              <UploadSimple className="h-5 w-5 text-[#1D4ED8]" />
-              <span className="mt-1.5 text-xs font-semibold text-[#0B0D12]">
-                {videoFile ? videoFile.name : "Choose MP4 video"}
-              </span>
-              <span className="mt-0.5 text-[11px] text-[#667085]">
-                {videoFile
-                  ? `${(videoFile.size / (1024 * 1024)).toFixed(1)} MB`
-                  : "9:16 H.264 MP4 · max 100 MB"}
-              </span>
-              <input
-                ref={videoInputRef}
-                type="file"
-                accept="video/mp4"
-                className="sr-only"
-                onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1D4ED8] ring-1 ring-[#DBEAFE]">
+                  <FilmSlate className="h-4 w-4" weight="duotone" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#0B0D12]">
+                    {videoFile ? videoFile.name : "No video selected yet"}
+                  </p>
+                  <p className="text-[11px] text-[#667085] tabular-nums">
+                    {videoFile
+                      ? `${(videoFile.size / (1024 * 1024)).toFixed(1)} MB${videoDurationMs > 0 ? ` · ${formatMs(videoDurationMs)}` : ""}`
+                      : "9:16 H.264 MP4 · max 100 MB"}
+                  </p>
+                </div>
+              </div>
+              <label className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-white px-3.5 text-xs font-semibold text-[#1D4ED8] transition-colors hover:bg-[#EFF6FF]">
+                <UploadSimple className="h-3.5 w-3.5" weight="bold" />
+                {videoFile ? "Replace" : "Choose MP4"}
+                <input
+                  ref={videoInputRef}
+                  type="file"
+                  accept="video/mp4"
+                  className="sr-only"
+                  onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            </div>
           )}
 
           {/* Account + Playbook */}
@@ -811,10 +836,6 @@ export function ReelComposerDrawer({
 
           {/* Instagram-Native Reel Options */}
           <div className="space-y-3 rounded-2xl border border-[#EAECEF] bg-white p-4">
-            <p className="text-xs font-semibold text-[#0B0D12]">
-              Instagram Reel options
-            </p>
-
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-[#0B0D12]">Also share to Feed</p>
@@ -829,6 +850,29 @@ export function ReelComposerDrawer({
                 onChange={setShareToFeed}
               />
             </div>
+
+            <details className="group border-t border-[#F2F4F7] pt-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-[#344054] transition-colors hover:text-[#1D4ED8] [&::-webkit-details-marker]:hidden">
+                <span>
+                  More Instagram options
+                  {(collaborators.length > 0 || audioName.trim() || coverFile || existingCoverKey) && (
+                    <span className="ml-2 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8] tabular-nums">
+                      {[
+                        collaborators.length > 0 ? 1 : 0,
+                        audioName.trim() ? 1 : 0,
+                        coverFile || existingCoverKey ? 1 : 0,
+                      ].reduce((a, b) => a + b, 0)}{" "}
+                      set
+                    </span>
+                  )}
+                </span>
+                <CaretDown
+                  className="h-3.5 w-3.5 shrink-0 text-[#667085] transition-transform duration-150 group-open:rotate-180"
+                  weight="bold"
+                />
+              </summary>
+
+              <div className="mt-3.5 space-y-3.5">
 
             {/* Collaborators */}
             <div>
@@ -939,6 +983,8 @@ export function ReelComposerDrawer({
                 Overrides the scrubbed video cover frame when set.
               </p>
             </div>
+              </div>
+            </details>
           </div>
         </div>
       </form>

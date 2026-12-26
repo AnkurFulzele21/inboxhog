@@ -50,7 +50,7 @@ export function SlideOver({
     <AnimatePresence>
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-50 flex justify-end sm:p-3"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -73,7 +73,7 @@ export function SlideOver({
                 : { duration: 0.34, ease: EDITORIAL_EASE }
             }
             className={cn(
-              "relative z-10 flex h-full w-full flex-col border-l border-[#EAECEF] bg-white shadow-[-16px_0_48px_rgba(11,13,18,0.08)]",
+              "relative z-10 flex h-full w-full flex-col overflow-hidden border-l border-[#EAECEF] bg-white shadow-[-16px_0_48px_rgba(11,13,18,0.08)] sm:rounded-[24px] sm:border sm:border-[#E4E7EC] sm:shadow-[0_24px_64px_-16px_rgba(11,13,18,0.18)]",
               widthClass
             )}
           >

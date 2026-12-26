@@ -87,6 +87,7 @@ type SettingsSection =
   | "developer";
 
 export function CompanySettingsClient({
+  currentUserId = "",
   isAdmin,
   role,
   plan,
@@ -101,6 +102,7 @@ export function CompanySettingsClient({
   migrationRequired,
   complianceMigrationRequired = false,
 }: {
+  currentUserId?: string;
   isAdmin: boolean;
   role: string;
   plan: string;
@@ -191,7 +193,7 @@ export function CompanySettingsClient({
       setInviteGroup("General");
       setInviteError(null);
       setInviteModalOpen(false);
-      setNotice(`Invitation recorded for ${json.invitation.email} (${json.invitation.group_name}) — email delivery coming soon.`);
+      setNotice(`Invitation saved for ${json.invitation.email} (${json.invitation.group_name}).`);
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : "Failed to save invite.");
     } finally {
@@ -913,7 +915,7 @@ export function CompanySettingsClient({
                       Active members ({initialMembers.length})
                     </h3>
                     <p className="mt-0.5 text-xs text-[#667085]">
-                      Roster saved inside Postgres · invite email delivery coming soon.
+                      Manage workspace members and pending invitations.
                     </p>
                   </div>
                   {isAdmin && (
@@ -934,7 +936,7 @@ export function CompanySettingsClient({
                     setInviteModalOpen(false);
                   }}
                   title="Invite a teammate"
-                  subtitle="Saved to workspace roster (email delivery coming soon)"
+                  subtitle="Add a teammate to your workspace roster."
                   maxWidthClass="max-w-sm"
                 >
                   <form onSubmit={handleInvite} className="space-y-4">
@@ -1010,16 +1012,30 @@ export function CompanySettingsClient({
                 </DialogModal>
 
                 <ul className="mt-3 divide-y divide-[#F2F4F7] text-xs">
-                  {initialMembers.map((m) => (
-                    <li key={m.user_id} className="flex items-center justify-between py-2.5">
-                      <span className="font-mono text-[#344054]">
-                        {m.user_id.slice(0, 8)}…
-                      </span>
-                      <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-semibold capitalize text-[#1D4ED8]">
-                        {m.role}
-                      </span>
-                    </li>
-                  ))}
+                  {initialMembers.map((m) => {
+                    const isSelf =
+                      (Boolean(currentUserId) && m.user_id === currentUserId) ||
+                      (!currentUserId && m.role === "owner");
+                    return (
+                      <li key={m.user_id} className="flex items-center justify-between py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-[#0B0D12]">
+                            {isSelf
+                              ? profile.fullName || profile.email || "You"
+                              : "Workspace member"}
+                          </p>
+                          {isSelf && profile.email && (
+                            <p className="truncate text-[11px] text-[#667085]">
+                              {profile.email}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 font-semibold capitalize text-[#1D4ED8]">
+                          {m.role}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 {invitations.length > 0 && (
@@ -1067,7 +1083,7 @@ export function CompanySettingsClient({
                       Current plan: <span className="capitalize text-[#1D4ED8]">{plan}</span>
                     </h2>
                     <p className="mt-1 text-xs text-[#525866]">
-                      Manage upgrades, payment history, receipts, or cancellations via Dodo Payments.
+                      Manage upgrades, payment history, receipts, or cancellations.
                     </p>
                   </div>
                   <Link
