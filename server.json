@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.inboxhog/inboxhog",
+  "title": "InboxHog",
+  "description": "Schedule Instagram Reels, automate Comment-to-DM flows, and capture leads via OAuth 2.1 MCP.",
+  "websiteUrl": "https://inboxhog.com/mcp",
+  "repository": {
+    "url": "https://github.com/AnkurFulzele21/inboxhog",
+    "source": "github"
+  },
+  "version": "0.2.2",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://inboxhog.com/api/mcp"
+    }
+  ]
+}
