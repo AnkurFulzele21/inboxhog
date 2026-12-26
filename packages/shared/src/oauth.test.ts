@@ -124,6 +124,9 @@ describe("workspace API key format & Meta returnTo sanitization", () => {
     expect(
       sanitizeMetaReturnTo("/dashboard/settings?meta_connected=1")
     ).toBe("/dashboard/settings");
+    expect(
+      sanitizeMetaReturnTo("/dashboard/accounts?meta_connected=1")
+    ).toBe("/dashboard/accounts");
 
     // Reject open redirects, wrong routes, backslashes, control chars, oversize paths
     expect(sanitizeMetaReturnTo("https://evil.com/oauth/authorize")).toBe(

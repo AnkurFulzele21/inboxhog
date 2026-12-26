@@ -555,7 +555,7 @@ export function DashboardShell({
     return (
       <div className="min-h-dvh bg-[#F8FAFC] text-[#0B0D12]">
         <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
             <Link href="/dashboard" className="inline-flex items-center">
               <InboxHogLogo size={26} wordmarkClassName="text-[1.08rem]" />
             </Link>
@@ -575,7 +575,7 @@ export function DashboardShell({
             </div>
           </div>
         </header>
-        <main className="mx-auto flex min-h-[calc(100dvh-64px)] max-w-5xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
+        <main className="mx-auto flex min-h-[calc(100dvh-64px)] max-w-6xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
           {children}
         </main>
         <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />

@@ -159,6 +159,7 @@ function buildMetaApiError(
 export function buildInstagramAuthorizeUrl(params: {
   state: string;
   redirectUri: string;
+  promptLogin?: boolean;
 }): string {
   if (isUnifiedLoginMode()) {
     const appId = process.env.META_APP_ID?.trim() ?? "";
@@ -174,6 +175,9 @@ export function buildInstagramAuthorizeUrl(params: {
     url.searchParams.set("response_type", "code");
     url.searchParams.set("override_default_response_type", "true");
     url.searchParams.set("state", params.state);
+    if (params.promptLogin !== false) {
+      url.searchParams.set("prompt", "login");
+    }
     return url.toString();
   }
 

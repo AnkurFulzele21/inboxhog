@@ -19,6 +19,7 @@ import {
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
+import { OnboardingVisualStage } from "./OnboardingVisualStage";
 import { TicketConfirmationCard } from "@/components/ui/ticket-confirmation-card";
 import { clearPendingCheckout } from "@/lib/checkout-recovery";
 import { isTopOverlay, popOverlay, pushOverlay } from "@/components/ui/overlay-stack";
@@ -152,6 +153,7 @@ export function OnboardingFlowClient({
   const [goalId, setGoalId] = useState<GoalOption["id"]>(GOAL_OPTIONS[0].id);
   const [studioName, setStudioName] = useState(workspaceName);
   const [savingStep, setSavingStep] = useState(false);
+  const [connectingMeta, setConnectingMeta] = useState(false);
   const [showReceiptTicket, setShowReceiptTicket] = useState(
     checkoutSuccess && Boolean(confirmationReceipt)
   );
@@ -218,7 +220,7 @@ export function OnboardingFlowClient({
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
       {/* Clean 3-Step Progress Stepper (no Skip link) */}
       <nav aria-label="Onboarding progress" className="mx-auto flex items-center justify-center gap-2 sm:gap-3">
         {STEPS.map((item, idx) => {
@@ -331,8 +333,9 @@ export function OnboardingFlowClient({
         )}
       </AnimatePresence>
 
-      {/* Main Step Card */}
-      <div className="rounded-[24px] border border-[#E4E7EC] bg-white p-6 shadow-[0_12px_36px_-20px_rgba(11,13,18,0.14)] sm:p-8">
+      {/* Main Split-Screen Studio */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-stretch">
+        <div className="rounded-[24px] border border-[#E4E7EC] bg-white p-6 shadow-[0_12px_36px_-20px_rgba(11,13,18,0.14)] sm:p-8">
         <AnimatePresence mode="wait">
           {step === 1 && (
             <motion.div
@@ -483,39 +486,74 @@ export function OnboardingFlowClient({
               )}
 
               {connectedCount > 0 ? (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-[#F8F9FB] p-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <img
-                      src="/logos/instagram.webp"
-                      alt="Instagram"
-                      className="h-9 w-9 shrink-0 rounded-xl object-cover"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate font-display text-sm font-semibold text-[#0B0D12]">
-                        @{cleanHandle || "instagram"}
-                      </p>
-                      <p className="text-xs text-[#525866]">
-                        Connected &amp; ready ({connectedCount}{" "}
-                        {connectedCount === 1 ? "account" : "accounts"})
-                      </p>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E7EC] bg-[#F8F9FB] p-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src="/logos/instagram.webp"
+                        alt="Instagram"
+                        className="h-9 w-9 shrink-0 rounded-xl object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-semibold text-[#0B0D12]">
+                          @{cleanHandle || "instagram"}
+                        </p>
+                        <p className="text-xs text-[#525866]">
+                          Connected &amp; ready ({connectedCount}{" "}
+                          {connectedCount === 1 ? "account" : "accounts"})
+                        </p>
+                      </div>
                     </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
+                      <Check className="h-3.5 w-3.5" weight="bold" />
+                      Connected
+                    </span>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
-                    <Check className="h-3.5 w-3.5" weight="bold" />
-                    Connected
-                  </span>
+                  <div className="flex justify-end">
+                    <a
+                      href="/api/auth/meta/connect?returnTo=/dashboard/onboarding"
+                      onClick={() => setConnectingMeta(true)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] transition-colors hover:text-[#1E40AF] hover:underline"
+                    >
+                      <InstagramLogo className="h-3.5 w-3.5" weight="fill" />
+                      <span>
+                        {connectingMeta
+                          ? "Opening Meta account chooser…"
+                          : "Connect another account"}
+                      </span>
+                    </a>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <MetaPermissionsDisclosure />
-                  <a
-                    href="/api/auth/meta/connect?returnTo=/dashboard/onboarding"
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.2)] transition-all duration-150 hover:bg-[#1E40AF] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
-                  >
-                    <InstagramLogo className="h-4.5 w-4.5" weight="fill" />
-                    <span>Connect Instagram account</span>
-                    <ArrowRight className="h-4 w-4" weight="bold" />
-                  </a>
+                  <div className="space-y-2.5">
+                    <a
+                      href="/api/auth/meta/connect?returnTo=/dashboard/onboarding"
+                      onClick={() => setConnectingMeta(true)}
+                      aria-busy={connectingMeta}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.2)] transition-all duration-150 hover:bg-[#1E40AF] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                    >
+                      {connectingMeta ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none"
+                          />
+                          <span>Opening Meta account chooser…</span>
+                        </>
+                      ) : (
+                        <>
+                          <InstagramLogo className="h-4.5 w-4.5" weight="fill" />
+                          <span>Connect Instagram account</span>
+                          <ArrowRight className="h-4 w-4" weight="bold" />
+                        </>
+                      )}
+                    </a>
+                    <p className="text-center text-[11.5px] leading-relaxed text-[#525866]">
+                      Meta will let you choose any Instagram or Facebook login and select which account to connect.
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -629,6 +667,16 @@ export function OnboardingFlowClient({
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
+
+        <OnboardingVisualStage
+          step={step}
+          goalId={goalId}
+          workspaceName={studioName.trim() || workspaceName}
+          planLabel={formatPlanLabel(plan)}
+          connectedCount={connectedCount}
+          cleanHandle={cleanHandle}
+        />
       </div>
     </div>
   );

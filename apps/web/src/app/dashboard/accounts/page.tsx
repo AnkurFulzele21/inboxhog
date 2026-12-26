@@ -6,8 +6,31 @@ import {
   type WorkspaceTemplateRow,
 } from "@/components/dashboard/AccountsManagerClient";
 
-export default async function AccountsPage() {
+const META_ERROR_MESSAGES: Record<string, string> = {
+  account_linked_elsewhere:
+    "This Instagram account is currently connected to another InboxHog workspace. Remove it there first, then try connecting here again.",
+  oauth_denied:
+    "Instagram connection was cancelled before completion. Click Add new account whenever you're ready.",
+  account_limit_reached:
+    "Your current plan has reached its Instagram account limit. Upgrade in Billing or remove an existing account.",
+  forbidden:
+    "Only workspace owners and admins can connect or disconnect Instagram accounts.",
+};
+
+export default async function AccountsPage(props: {
+  searchParams: Promise<{ meta_connected?: string; meta_error?: string }>;
+}) {
+  const searchParams = await props.searchParams;
   const { context } = await getActiveWorkspaceContext();
+  const initialNotice =
+    searchParams.meta_connected === "1"
+      ? "Instagram account connected and ready."
+      : null;
+  const initialError =
+    typeof searchParams.meta_error === "string"
+      ? META_ERROR_MESSAGES[searchParams.meta_error] ??
+        "We couldn't finish connecting Instagram. Please click Add new account to try again."
+      : null;
   let accounts: ManagedAccountRow[] = [];
   let templates: WorkspaceTemplateRow[] = [];
   let totalLeads = 0;
@@ -116,6 +139,8 @@ export default async function AccountsPage() {
         role={context?.role ?? "member"}
         totalLeads={totalLeads}
         migrationRequired={migrationRequired}
+        initialNotice={initialNotice}
+        initialError={initialError}
       />
     </div>
   );

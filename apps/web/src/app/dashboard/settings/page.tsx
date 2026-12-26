@@ -200,7 +200,7 @@ export default async function SettingsPage(props: {
       {connectedBanner && (
         <div className="flex items-center gap-2.5 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E40AF]">
           <CheckCircle className="h-4.5 w-4.5 shrink-0 text-[#1D4ED8]" weight="fill" />
-          Instagram Professional account connected and encrypted with AES-256-GCM.
+          Instagram account connected and ready.
         </div>
       )}
       {disconnectedBanner && (

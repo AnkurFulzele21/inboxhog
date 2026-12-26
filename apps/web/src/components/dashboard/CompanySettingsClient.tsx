@@ -580,7 +580,7 @@ export function CompanySettingsClient({
                     Instagram Connections
                   </h2>
                   <p className="mt-1 max-w-xl text-xs text-[#525866]">
-                    Instagram Platform API tokens encrypted at rest with AES-256-GCM.
+                    Connect Instagram Creator or Business accounts built on the Instagram Platform API.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

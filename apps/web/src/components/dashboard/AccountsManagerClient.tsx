@@ -64,6 +64,8 @@ export function AccountsManagerClient({
   role,
   totalLeads,
   migrationRequired,
+  initialNotice = null,
+  initialError = null,
 }: {
   initialAccounts: ManagedAccountRow[];
   initialTemplates: WorkspaceTemplateRow[];
@@ -71,6 +73,8 @@ export function AccountsManagerClient({
   role: string;
   totalLeads: number;
   migrationRequired: boolean;
+  initialNotice?: string | null;
+  initialError?: string | null;
 }) {
   const isAdmin = role === "owner" || role === "admin";
   const router = useRouter();
@@ -79,8 +83,8 @@ export function AccountsManagerClient({
   const [search, setSearch] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
 
   const visibleAccounts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -260,7 +264,7 @@ export function AccountsManagerClient({
 
             {isAdmin && (
               <a
-                href="/api/auth/meta/connect"
+                href="/api/auth/meta/connect?returnTo=/dashboard/accounts"
                 className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-4.5 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(29,78,216,0.2)] hover:bg-[#1E40AF]"
               >
                 <Plus className="h-3.5 w-3.5" weight="bold" />
@@ -410,7 +414,7 @@ export function AccountsManagerClient({
               className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
             >
               <Plus className="h-3.5 w-3.5" weight="bold" />
-              New Playbook
+              New Automation
             </Link>
           </div>
 

@@ -164,13 +164,14 @@ export function isWorkspaceApiKeyFormat(token: string): boolean {
 const ALLOWED_META_RETURN_PATHS = new Set<string>([
   "/dashboard/settings",
   "/dashboard/onboarding",
+  "/dashboard/accounts",
   "/oauth/authorize",
 ]);
 
 /**
  * Strictly sanitizes post-Meta-OAuth return paths so Meta redirects can only
- * land on `/dashboard/settings`, `/dashboard/onboarding`, or `/oauth/authorize`
- * on the same origin.
+ * land on `/dashboard/settings`, `/dashboard/onboarding`, `/dashboard/accounts`,
+ * or `/oauth/authorize` on the same origin.
  */
 export function sanitizeMetaReturnTo(raw: string | null | undefined): string {
   const fallback = "/dashboard/settings";
