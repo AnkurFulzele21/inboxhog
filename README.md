@@ -9,6 +9,8 @@
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)
 ![npm](https://img.shields.io/badge/npm-inboxhog@0.2.2-CB3837?style=flat-square&logo=npm&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-OAuth_2.1_+_PKCE-1D4ED8?style=flat-square)
+[![Glama MCP Server](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog/badges/score.svg)](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog)
+[![Add to Claude](https://img.shields.io/badge/Add_to-Claude-D97757?style=flat-square&logo=claude&logoColor=white)](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=InboxHog&connectorUrl=https%3A%2F%2Finboxhog.com%2Fapi%2Fmcp)
 
 [Cloud (`inboxhog.com`)](https://inboxhog.com) · [npm (`inboxhog`)](https://www.npmjs.com/package/inboxhog) · [Quick Start](#docker-compose-quickstart) · [CLI (`npx inboxhog`)](#agent-cli) · [Remote MCP](#remote-mcp-claude--chatgpt) · [Skill (`SKILL.md`)](./skills/inboxhog/SKILL.md) · [Self-Host Guide](./docs/SELF_HOSTING_META_SETUP.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md)
 
@@ -85,6 +87,14 @@ RFC 8414 & RFC 9728 discovery metadata (`/.well-known/oauth-authorization-server
 | `approve_or_send_dm` | `inbox:write` | Approve an AI draft or send a manual DM |
 | `list_leads` | `leads:read` | List captured Instagram leads (filter by intent or search) |
 | `get_daily_lead_report` | `stats:read` | Return 24h outcome counts & token health |
+
+### Try InboxHog MCP on Glama
+
+[![AnkurFulzele21/inboxhog MCP server](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog/badges/score.svg)](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog)
+
+Explore the [InboxHog MCP server listing on Glama](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog) and [hosted Glama connector](https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog) to:
+- browse all 8 tools and check the live quality & security score
+- test the server online using [Glama MCP Inspector](https://glama.ai/mcp/inspector)
 
 ---
 

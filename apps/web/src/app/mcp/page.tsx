@@ -154,6 +154,31 @@ export default function McpLandingPage() {
               Full API &amp; MCP Docs
             </Link>
           </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-medium text-[#475569] shadow-[0_2px_8px_rgba(11,13,18,0.03)] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+            >
+              <span>Listed on Glama</span>
+              <img
+                src="https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog/badges/score.svg"
+                alt="InboxHog MCP connector on Glama"
+                className="h-5 w-auto"
+              />
+            </a>
+            <a
+              href="https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=InboxHog&connectorUrl=https%3A%2F%2Finboxhog.com%2Fapi%2Fmcp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#F3D2C4] bg-[#FFF7F4] px-3.5 text-xs font-semibold text-[#C2410C] transition hover:bg-[#FFEDE6]"
+            >
+              Add to Claude
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </section>
 
         {/* Supported Clients Grid */}
