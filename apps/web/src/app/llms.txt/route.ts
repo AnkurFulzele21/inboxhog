@@ -12,6 +12,7 @@ const LLMS_TXT = `# InboxHog
 - InboxHog vs ManyChat: https://inboxhog.com/compare/manychat
 - InboxHog vs Postiz: https://inboxhog.com/compare/postiz
 - Help Center: https://inboxhog.com/help
+- Instagram MCP Server: https://inboxhog.com/mcp
 - API, MCP & Self-Host Docs: https://inboxhog.com/docs
 - Contact & Billing Support: https://inboxhog.com/contact
 - Privacy Policy: https://inboxhog.com/privacy

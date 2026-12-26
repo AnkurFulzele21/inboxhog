@@ -4,10 +4,10 @@ import { buildHomeGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
+    absolute: "InboxHog: The Agentic Instagram Scheduling & DM Platform",
   },
   description:
-    "Run your Instagram Reels, Comment-to-DM automations, and AI lead closing on autopilot from Web Studio, CLI, or Claude & ChatGPT — with Draft & Approve safety and unlimited contacts.",
+    "InboxHog is the agentic Instagram scheduling and DM automation platform: schedule Reels, automate Comment-to-DM flows, and close leads via Web, CLI, or MCP.",
   alternates: {
     canonical: "/",
   },
@@ -16,23 +16,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/",
     siteName: "InboxHog",
-    title: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
+    title: "InboxHog: The Agentic Instagram Scheduling & DM Platform",
     description:
-      "Schedule Reels, catch every comment, and turn Instagram DMs into qualified leads from Web Studio, CLI, or Claude & ChatGPT.",
+      "InboxHog is the agentic Instagram scheduling and DM automation platform: schedule Reels, automate Comment-to-DM flows, and close leads via Web, CLI, or MCP.",
     images: [
       {
         url: "/brand/inboxhog-og.png",
         width: 1200,
         height: 630,
-        alt: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
+        alt: "InboxHog: The Agentic Instagram Scheduling & DM Platform",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InboxHog — Run Instagram Reels & DMs on Autopilot with AI Agents",
+    title: "InboxHog: The Agentic Instagram Scheduling & DM Platform",
     description:
-      "Schedule Reels, automate Comment-to-DM flows, and close leads via Web Studio, CLI, or Remote MCP.",
+      "Schedule Reels, automate Comment-to-DM flows, and close leads via Web, CLI, or Remote MCP.",
     images: ["/brand/inboxhog-og.png"],
   },
 };

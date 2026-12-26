@@ -903,6 +903,7 @@ export interface SearchEntry {
 
 export const SEARCH_INDEX: SearchEntry[] = [
   { id: "pg-pricing", group: "Pages", title: "Pricing & Plan Calculator", subtitle: "Compare Starter, Pro, Agency & free self-hosting", href: "/pricing" },
+  { id: "pg-mcp-page", group: "Pages", title: "Instagram MCP Server", subtitle: "Connect Claude, ChatGPT, Cursor & Antigravity via /api/mcp", href: "/mcp" },
   { id: "pg-compare", group: "Pages", title: "Compare InboxHog vs Alternatives", subtitle: "ManyChat, LinkDM, InstantDM, Inrō & CreatorFlow", href: "/compare" },
   { id: "pg-docs", group: "API & MCP", title: "Getting started (REST API & MCP)", subtitle: "Create an ih_live_ key and run your first request", href: "/docs#getting-started" },
   { id: "pg-auth", group: "API & MCP", title: "Authentication & OAuth 2.1", subtitle: "Static X-API-Key, Bearer tokens, PKCE & 7 scopes", href: "/docs#authentication" },

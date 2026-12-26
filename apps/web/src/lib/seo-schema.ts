@@ -106,7 +106,11 @@ export function buildOrganizationNode() {
       url: `${SITE_URL}/contact`,
       availableLanguage: ["English", "Hindi"],
     },
-    sameAs: [GITHUB_REPO_URL, NPM_PACKAGE_URL],
+    sameAs: [
+      GITHUB_REPO_URL,
+      NPM_PACKAGE_URL,
+      "https://instagram.com/ankur_mp4",
+    ],
   };
 }
 
@@ -115,10 +119,11 @@ export function buildWebSiteNode() {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
     name: SITE_NAME,
-    url: SITE_URL,
+    alternateName: ["InboxHog.com", "InboxHog Cloud"],
+    url: `${SITE_URL}/`,
     inLanguage: "en",
     description:
-      "The agentic social media scheduling and inbound Instagram DM automation platform built on the Instagram Platform API.",
+      "The agentic Instagram scheduling and DM automation platform built on the Instagram Platform API.",
     publisher: { "@id": ORG_ID },
   };
 }
@@ -291,6 +296,23 @@ export function buildHomeFaqNode() {
   };
 }
 
+export function buildSiteNavigationNodes() {
+  const items = [
+    { name: "Pricing", path: "/pricing" },
+    { name: "Sign In", path: "/login" },
+    { name: "Docs & API Reference", path: "/docs" },
+    { name: "Instagram MCP Server", path: "/mcp" },
+    { name: "Help Center", path: "/help" },
+    { name: "Compare", path: "/compare" },
+  ];
+  return items.map((item) => ({
+    "@type": "SiteNavigationElement",
+    "@id": `${absoluteUrl(item.path)}#nav`,
+    name: item.name,
+    url: absoluteUrl(item.path),
+  }));
+}
+
 export function buildHomeGraph() {
   return {
     "@context": "https://schema.org",
@@ -300,6 +322,27 @@ export function buildHomeGraph() {
       buildSoftwareApplicationNode(),
       buildSoftwareSourceCodeNode(),
       buildHomeFaqNode(),
+      ...buildSiteNavigationNodes(),
+    ],
+  };
+}
+
+export function buildMcpLandingGraph() {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildOrganizationNode(),
+      buildSoftwareApplicationNode(),
+      buildTechArticleNode({
+        headline: "Instagram MCP Server for Claude, ChatGPT & Antigravity",
+        description:
+          "Connect Claude, ChatGPT, Cursor, or Antigravity to Instagram via InboxHog's hosted OAuth 2.1 Remote MCP server (/api/mcp) with 8 Zod-strict tools.",
+        path: "/mcp",
+      }),
+      buildBreadcrumbList([
+        { name: "Home", path: "/" },
+        { name: "Instagram MCP Server", path: "/mcp" },
+      ]),
     ],
   };
 }

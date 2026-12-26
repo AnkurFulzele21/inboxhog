@@ -5,9 +5,9 @@ import { EditorialFooter } from "@/components/landing/EditorialFooter";
 import { buildDocsGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
-  title: "API, MCP & Open-Source Docs",
+  title: "Docs & API Reference",
   description:
-    "Developer documentation for InboxHog REST API v1, Streamable HTTP Remote MCP server (8 tools), Static API Keys, npx inboxhog CLI, SKILL.md, signed outgoing webhooks, and Docker Compose self-hosting.",
+    "Developer docs for InboxHog REST API v1, 8-tool OAuth 2.1 Remote MCP server, npx inboxhog CLI, signed webhooks, and Docker self-hosting.",
   alternates: {
     canonical: "/docs",
   },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/docs",
     siteName: "InboxHog",
-    title: "API, MCP & Open-Source Docs — InboxHog",
+    title: "Docs & API Reference — InboxHog",
     description:
       "REST API v1, OAuth 2.1 Remote MCP server with 8 tools, npx inboxhog CLI, signed webhooks, and Docker Compose self-hosting guide.",
     images: [
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "API, MCP & Open-Source Docs — InboxHog",
+    title: "Docs & API Reference — InboxHog",
     description:
       "REST API v1, 8-tool Remote MCP server, CLI, signed webhooks, and Docker Compose self-hosting documentation.",
     images: ["/brand/inboxhog-og.png"],

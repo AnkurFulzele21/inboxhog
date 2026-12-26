@@ -7,7 +7,7 @@ import { buildHelpGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Help Center",
   description:
-    "Plain-English guides for connecting Instagram, multi-step Automations, Reel scheduling, AI URL whitelist guardrails, Realtime Inbox, CLI, Remote MCP, and Docker self-hosting.",
+    "Step-by-step guides for connecting Instagram, building multi-step Comment-to-DM automations, scheduling Reels, and managing AI guardrails.",
   alternates: {
     canonical: "/help",
   },

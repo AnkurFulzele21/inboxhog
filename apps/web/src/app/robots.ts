@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const SITE_URL = "https://inboxhog.com";
-const DISALLOWED = ["/dashboard/", "/api/", "/oauth/", "/auth/"];
+const DISALLOWED = ["/dashboard/", "/api/", "/oauth/", "/auth/", "/subscribe", "/invite/"];
 
 export default function robots(): MetadataRoute.Robots {
   return {

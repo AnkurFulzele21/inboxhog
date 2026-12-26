@@ -6,7 +6,7 @@ import { EditorialFooter } from "@/components/landing/EditorialFooter";
 import { buildBofuCompareGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
-  title: "InboxHog vs Postiz (2026) — Agentic Instagram Scheduling + Inbound DM Closer",
+  title: "InboxHog vs Postiz (2026) — Scheduling + Inbound DMs",
   description:
     "Compare InboxHog vs Postiz honestly: Postiz excels at multi-network publishing while InboxHog turns every Instagram Reel into qualified DM leads with Comment-to-DM, Follow-Gate, AI Closer, CLI & Remote MCP.",
   alternates: { canonical: "/compare/postiz" },

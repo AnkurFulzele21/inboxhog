@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const SITE_URL = "https://inboxhog.com";
-const LAST_MODIFIED = new Date("2026-12-25");
+const LAST_MODIFIED = new Date("2026-12-26");
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -13,6 +13,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/pricing`,
+      lastModified: LAST_MODIFIED,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/mcp`,
       lastModified: LAST_MODIFIED,
       changeFrequency: "weekly",
       priority: 0.9,
@@ -45,6 +51,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${SITE_URL}/help`,
       lastModified: LAST_MODIFIED,
       changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/login`,
+      lastModified: LAST_MODIFIED,
+      changeFrequency: "monthly",
       priority: 0.8,
     },
     {

@@ -6,7 +6,7 @@ import { EditorialFooter } from "@/components/landing/EditorialFooter";
 import { buildBofuCompareGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
-  title: "InboxHog vs ManyChat (2026) — Flat Pricing & Unlimited Contacts",
+  title: "InboxHog vs ManyChat (2026) — Unlimited Contacts",
   description:
     "Compare InboxHog vs ManyChat for Instagram DM automation: flat monthly pricing with unlimited contacts, built-in Reel scheduler, AI Closer guardrails, Remote MCP & CLI, or free GNU AGPL-3.0 self-hosting.",
   alternates: { canonical: "/compare/manychat" },
@@ -15,14 +15,14 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/compare/manychat",
     siteName: "InboxHog",
-    title: "InboxHog vs ManyChat (2026) — Flat Pricing & Unlimited Contacts",
+    title: "InboxHog vs ManyChat (2026) — Unlimited Contacts",
     description:
       "Stop paying viral contact taxes. Compare ManyChat contact tiers against InboxHog flat pricing, built-in Reel publishing, and AI agent MCP tools.",
     images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "InboxHog vs ManyChat" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InboxHog vs ManyChat (2026) — Flat Pricing & Unlimited Contacts",
+    title: "InboxHog vs ManyChat (2026) — Unlimited Contacts",
     description:
       "Unlimited contacts, Reel scheduling, AI Closer, CLI & Remote MCP — compare InboxHog vs ManyChat honestly.",
     images: ["/brand/inboxhog-og.png"],

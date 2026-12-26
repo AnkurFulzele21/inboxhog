@@ -5,9 +5,9 @@ import { EditorialFooter } from "@/components/landing/EditorialFooter";
 import { buildCompareGraph, serializeJsonLd } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
-  title: "Compare InboxHog vs Alternatives",
+  title: "Compare vs Alternatives",
   description:
-    "Compare InboxHog honestly against ManyChat, LinkDM, InstantDM, Inrō, and CreatorFlow — pricing, unlimited contacts, AI closer agents, Remote MCP, CLI, and open-source self-hosting.",
+    "Compare InboxHog vs ManyChat, Postiz, LinkDM, InstantDM, and Inrō across unlimited contacts, Reel scheduling, AI Closer, CLI, and Remote MCP.",
   alternates: {
     canonical: "/compare",
   },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://inboxhog.com/compare",
     siteName: "InboxHog",
-    title: "Compare InboxHog vs Alternatives — InboxHog",
+    title: "Compare vs Alternatives — InboxHog",
     description:
       "Honest feature, pricing, and architecture comparison: InboxHog vs ManyChat, LinkDM, InstantDM, Inrō, and CreatorFlow.",
     images: [
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Compare InboxHog vs Alternatives — InboxHog",
+    title: "Compare vs Alternatives — InboxHog",
     description:
       "Honest comparison against ManyChat, LinkDM, InstantDM, Inrō, and CreatorFlow — pricing, MCP, CLI, and self-hosting.",
     images: ["/brand/inboxhog-og.png"],

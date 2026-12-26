@@ -7,7 +7,7 @@ import { buildPricingGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Flat monthly Instagram Reel & AI DM automation pricing with unlimited contacts — Starter $29/mo, Pro $79/mo, Agency $199/mo, or self-host free forever under GNU AGPL-3.0.",
+    "Compare InboxHog plans: Starter $29, Pro $79, Agency $199 with unlimited contacts and 7-day free trial, or self-host free under GNU AGPL-3.0.",
   alternates: {
     canonical: "/pricing",
   },

@@ -10,9 +10,10 @@ import { cn } from "@/lib/utils";
 
 const PUBLIC_LINKS = [
   { href: "/pricing", label: "Pricing" },
+  { href: "/mcp", label: "MCP" },
   { href: "/compare", label: "Compare" },
   { href: "/help", label: "Help" },
-  { href: "/docs", label: "API" },
+  { href: "/docs", label: "Docs" },
 ];
 
 export function PublicHeader({ showSearch = true }: { showSearch?: boolean }) {
@@ -96,7 +97,7 @@ export function PublicHeader({ showSearch = true }: { showSearch?: boolean }) {
                 Sign in
               </Link>
               <Link
-                href="/login"
+                href="/login?mode=signup"
                 className="inline-flex h-9 items-center justify-center rounded-full bg-[#1D4ED8] px-4 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(29,78,216,0.2)] transition-colors hover:bg-[#1E40AF]"
               >
                 Get started
@@ -162,7 +163,7 @@ export function PublicHeader({ showSearch = true }: { showSearch?: boolean }) {
                 Sign in
               </Link>
               <Link
-                href="/login"
+                href="/login?mode=signup"
                 className="flex-1 rounded-full bg-[#1D4ED8] py-2 text-center text-sm font-semibold text-white"
               >
                 Get started

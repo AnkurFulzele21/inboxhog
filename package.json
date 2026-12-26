@@ -16,6 +16,7 @@
     "status": "node scripts/founder-status.mjs",
     "test:rls": "node scripts/test-rls-isolation.mjs",
     "test:phase2": "node scripts/test-phase2-dedupe.mjs",
-    "security:scan": "node scripts/security-sast-check.mjs"
+    "security:scan": "node scripts/security-sast-check.mjs",
+    "seo:indexnow": "node scripts/submit-indexnow.mjs"
   }
 }

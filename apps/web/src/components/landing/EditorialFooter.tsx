@@ -25,6 +25,7 @@ export function EditorialFooter() {
             title: "Product",
             links: [
               { label: "Pricing", href: "/pricing" },
+              { label: "Sign In", href: "/login" },
               { label: "Compare", href: "/compare" },
               { label: "vs ManyChat", href: "/compare/manychat" },
               { label: "vs Postiz", href: "/compare/postiz" },
@@ -38,7 +39,7 @@ export function EditorialFooter() {
               { label: "GitHub Repo", href: "https://github.com/AnkurFulzele21/inboxhog" },
               { label: "npm (inboxhog)", href: "https://www.npmjs.com/package/inboxhog" },
               { label: "CLI (npx inboxhog)", href: "/docs#cli" },
-              { label: "Remote MCP (/api/mcp)", href: "/docs#mcp" },
+              { label: "Instagram MCP Server", href: "/mcp" },
             ],
           },
           {

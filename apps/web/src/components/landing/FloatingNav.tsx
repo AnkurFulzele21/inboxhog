@@ -13,12 +13,13 @@ const NAV_ITEMS: NavItem[] = [
   { name: "Pricing", url: "/pricing", icon: CreditCard },
   { name: "Compare", url: "/compare", icon: GitCompareArrows },
   { name: "Help", url: "/help", icon: HelpCircle },
-  { name: "API", url: "/docs", icon: Code },
+  { name: "Docs", url: "/docs", icon: Code },
 ];
 
 const MOBILE_LINKS = [
   { label: "Home", href: "#hero" },
   { label: "Pricing", href: "/pricing" },
+  { label: "Instagram MCP", href: "/mcp" },
   { label: "Compare", href: "/compare" },
   { label: "Help", href: "/help" },
   { label: "API & Docs", href: "/docs" },
