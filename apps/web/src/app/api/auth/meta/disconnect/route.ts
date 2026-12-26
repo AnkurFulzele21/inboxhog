@@ -2,7 +2,6 @@ import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { decryptSecret } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { unsubscribeInstagramAccountWebhooks } from "@/lib/meta";
@@ -150,8 +149,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data: deleted, error } = await supabase
+  const { data: deleted, error } = await admin
     .from("social_accounts")
     .delete()
     .eq("id", parsed.data.accountId)
@@ -159,7 +157,20 @@ export async function POST(request: NextRequest) {
     .select("id, handle")
     .maybeSingle();
 
-  if (error || !deleted) {
+  if (error) {
+    if (expectsJson) {
+      return NextResponse.json(
+        { error: "Failed to disconnect account." },
+        { status: 500 }
+      );
+    }
+    return NextResponse.redirect(
+      new URL("/dashboard/settings?meta_error=disconnect_failed", canonicalOrigin),
+      { status: 303 }
+    );
+  }
+
+  if (!deleted) {
     if (expectsJson) {
       return NextResponse.json({ error: "Account not found." }, { status: 404 });
     }
@@ -169,7 +180,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  await supabase.from("audit_logs").insert({
+  const auditRes = await admin.from("audit_logs").insert({
     workspace_id: context.workspaceId,
     actor_user_id: context.userId,
     action: "social_account.disconnected",
@@ -181,6 +192,13 @@ export async function POST(request: NextRequest) {
       webhooks_unsubscribed: webhooksUnsubscribed,
     },
   });
+  if (auditRes.error) {
+    logWarn("meta.disconnect_audit_failed", {
+      workspaceId: context.workspaceId,
+      accountId: deleted.id,
+      err: auditRes.error,
+    });
+  }
 
   if (expectsJson) {
     return NextResponse.json({ ok: true, disconnectedId: deleted.id });
