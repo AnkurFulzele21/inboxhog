@@ -74,7 +74,7 @@ export default async function OnboardingPage(props: {
         amountLabel: planDef
           ? provider === "razorpay"
             ? `₹${planDef.monthlyPriceInr.toLocaleString("en-IN")}/mo`
-            : `$${(planDef.monthlyPriceUsd * 0.8).toFixed(2)}/mo`
+            : `$${planDef.monthlyPriceUsd}/mo`
           : "Confirmed",
         status:
           sub?.status === "active" || sub?.status === "trialing"
@@ -97,6 +97,7 @@ export default async function OnboardingPage(props: {
       invoiceDetails={invoiceDetails}
       customerEmail={context?.email ?? ""}
       workspaceName={context?.workspaceName ?? "My Studio"}
+      plan={context?.plan ?? "pro"}
     />
   );
 }

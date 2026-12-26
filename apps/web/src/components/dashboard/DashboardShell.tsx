@@ -525,6 +525,7 @@ export function DashboardShell({
   const isInboxRoute =
     pathname.startsWith("/dashboard/inbox") ||
     pendingHref?.startsWith("/dashboard/inbox");
+  const isOnboardingRoute = pathname.startsWith("/dashboard/onboarding");
 
   const activeRoute = pendingHref ?? pathname;
   const navigating = Boolean(pendingHref && pendingHref !== pathname);
@@ -549,6 +550,39 @@ export function DashboardShell({
       setPendingHref(href);
     }
   };
+
+  if (isOnboardingRoute) {
+    return (
+      <div className="min-h-dvh bg-[#F8FAFC] text-[#0B0D12]">
+        <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+            <Link href="/dashboard" className="inline-flex items-center">
+              <InboxHogLogo size={26} wordmarkClassName="text-[1.08rem]" />
+            </Link>
+            <div className="flex items-center gap-2.5">
+              <span className="hidden max-w-[220px] truncate rounded-full border border-[#E4E7EC] bg-[#F8F9FB] px-3 py-1 text-xs font-medium text-[#475467] sm:inline-block">
+                {liveName || userEmail}
+              </span>
+              <form action="/auth/signout" method="post">
+                <button
+                  type="submit"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+                >
+                  <SignOut className="h-3.5 w-3.5" />
+                  <span>Sign out</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto flex min-h-[calc(100dvh-64px)] max-w-5xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
+          {children}
+        </main>
+        <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />
+        <ConfirmDialogHost />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[#F2F4F7] text-[#0B0D12] lg:flex-row">
