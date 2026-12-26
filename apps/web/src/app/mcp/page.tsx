@@ -157,14 +157,14 @@ export default function McpLandingPage() {
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <a
-              href="https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog"
+              href="https://glama.ai/mcp/connectors/com.inboxhog/inboxhog"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-full border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-medium text-[#475569] shadow-[0_2px_8px_rgba(11,13,18,0.03)] transition hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
             >
               <span>Listed on Glama</span>
               <img
-                src="https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog/badges/score.svg"
+                src="https://glama.ai/mcp/connectors/com.inboxhog/inboxhog/badges/score.svg"
                 alt="InboxHog MCP connector on Glama"
                 className="h-5 w-auto"
               />

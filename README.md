@@ -92,7 +92,7 @@ RFC 8414 & RFC 9728 discovery metadata (`/.well-known/oauth-authorization-server
 
 [![AnkurFulzele21/inboxhog MCP server](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog/badges/score.svg)](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog)
 
-Explore the [InboxHog MCP server listing on Glama](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog) and [hosted Glama connector](https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog) to:
+Explore the [InboxHog MCP server listing on Glama](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog) and [hosted Glama connector](https://glama.ai/mcp/connectors/com.inboxhog/inboxhog) to:
 - browse all 8 tools and check the live quality & security score
 - test the server online using [Glama MCP Inspector](https://glama.ai/mcp/inspector)
 
