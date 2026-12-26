@@ -1192,7 +1192,7 @@ export function AutomationStudioOverlay({
                                     </span>
                                   </div>
                                   <p className="mt-1 text-[11px] text-[#667085]">
-                                    Tapping opens the 24-hour DM window so Instagram lets us check follow status.
+                                    Tapping sends your next message and opens the 24-hour DM window.
                                   </p>
                                 </div>
                               )}
