@@ -29,10 +29,14 @@ import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { Sidebar, SidebarBody, SidebarLink, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import {
+  type ConnectInstagramModalPayload,
   DashboardToastViewport,
+  onOpenConnectInstagramModal,
   onOpenScheduledActivity,
 } from "./DashboardNotifications";
 import { ScheduledActivityDrawer } from "./ScheduledActivityDrawer";
+import { InstagramConnectModal } from "./InstagramConnectModal";
+import { PostConnectWizardModal } from "./PostConnectWizardModal";
 
 function getWorkspacePageLabel(pathname: string): string {
   if (pathname.startsWith("/dashboard/schedule")) return "Automations";
@@ -488,6 +492,11 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [connectModal, setConnectModal] = useState<{
+    open: boolean;
+    returnTo: string;
+    handleToReconnect: string | null;
+  }>({ open: false, returnTo: "/dashboard", handleToReconnect: null });
   const [liveName, setLiveName] = useState<string | null>(userFullName);
   const [liveAvatar, setLiveAvatar] = useState<string | null>(userAvatarUrl);
 
@@ -515,6 +524,18 @@ export function DashboardShell({
   useEffect(() => {
     return onOpenScheduledActivity(() => setActivityOpen(true));
   }, []);
+
+  useEffect(() => {
+    return onOpenConnectInstagramModal(
+      (payload: ConnectInstagramModalPayload) => {
+        setConnectModal({
+          open: true,
+          returnTo: payload.returnTo || pathname || "/dashboard",
+          handleToReconnect: payload.handleToReconnect ?? null,
+        });
+      }
+    );
+  }, [pathname]);
 
   useEffect(() => {
     if (!pendingHref) return;
@@ -724,6 +745,15 @@ export function DashboardShell({
         open={activityOpen}
         onClose={() => setActivityOpen(false)}
       />
+      <InstagramConnectModal
+        open={connectModal.open}
+        returnTo={connectModal.returnTo}
+        handleToReconnect={connectModal.handleToReconnect}
+        onClose={() =>
+          setConnectModal((prev) => ({ ...prev, open: false }))
+        }
+      />
+      <PostConnectWizardModal accounts={accounts} />
       <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />
       <ConfirmDialogHost />
     </div>

@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, InstagramLogo } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { openConnectInstagramModal } from "./DashboardNotifications";
 
 export interface HomeAccountItem {
   id: string;
@@ -90,12 +91,18 @@ function AccountRow({
         </div>
 
         {expiry.warn && (
-          <Link
-            href="/dashboard/settings"
+          <button
+            type="button"
+            onClick={() =>
+              openConnectInstagramModal({
+                returnTo: "/dashboard",
+                handleToReconnect: cleanHandle,
+              })
+            }
             className="shrink-0 rounded-full border border-[#EAECEF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:border-[#1D4ED8]"
           >
             Reconnect
-          </Link>
+          </button>
         )}
       </div>
 
@@ -209,13 +216,14 @@ export function HomeAccountCard({
           <p className="mt-1 text-[11px] text-[#667085]">
             Connect your creator account to start auto-replying to Reels.
           </p>
-          <Link
-            href="/dashboard/settings"
+          <button
+            type="button"
+            onClick={() => openConnectInstagramModal({ returnTo: "/dashboard" })}
             className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
           >
             Connect Instagram
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </button>
         </div>
       ) : (
         <div className="space-y-2.5">

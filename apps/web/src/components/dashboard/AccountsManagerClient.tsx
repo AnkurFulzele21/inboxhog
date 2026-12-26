@@ -18,7 +18,10 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
 import { cn } from "@/lib/utils";
-import { notifyDashboard } from "./DashboardNotifications";
+import {
+  notifyDashboard,
+  openConnectInstagramModal,
+} from "./DashboardNotifications";
 
 export interface ManagedAccountRow {
   id: string;
@@ -263,13 +266,16 @@ export function AccountsManagerClient({
             </div>
 
             {isAdmin && (
-              <a
-                href="/api/auth/meta/connect?returnTo=/dashboard/accounts"
+              <button
+                type="button"
+                onClick={() =>
+                  openConnectInstagramModal({ returnTo: "/dashboard/accounts" })
+                }
                 className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-4.5 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(29,78,216,0.2)] hover:bg-[#1E40AF]"
               >
                 <Plus className="h-3.5 w-3.5" weight="bold" />
                 Add new account
-              </a>
+              </button>
             )}
           </div>
 

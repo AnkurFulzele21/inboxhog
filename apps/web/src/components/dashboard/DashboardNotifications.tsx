@@ -21,9 +21,15 @@ export interface DashboardToastPayload {
   durationMs?: number;
 }
 
+export interface ConnectInstagramModalPayload {
+  returnTo?: string;
+  handleToReconnect?: string | null;
+}
+
 const TOAST_EVENT = "inboxhog:dashboard-toast";
 const SCHEDULE_EVENT = "inboxhog:schedule-updated";
 const OPEN_ACTIVITY_EVENT = "inboxhog:open-scheduled-activity";
+const OPEN_CONNECT_IG_EVENT = "inboxhog:open-connect-instagram";
 
 export function notifyDashboard(payload: DashboardToastPayload): void {
   if (typeof window === "undefined") return;
@@ -40,6 +46,17 @@ export function openScheduledActivityDrawer(): void {
   window.dispatchEvent(new CustomEvent(OPEN_ACTIVITY_EVENT));
 }
 
+export function openConnectInstagramModal(
+  opts?: ConnectInstagramModalPayload
+): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<ConnectInstagramModalPayload>(OPEN_CONNECT_IG_EVENT, {
+      detail: opts ?? {},
+    })
+  );
+}
+
 export function onScheduleUpdated(handler: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   window.addEventListener(SCHEDULE_EVENT, handler);
@@ -50,6 +67,17 @@ export function onOpenScheduledActivity(handler: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   window.addEventListener(OPEN_ACTIVITY_EVENT, handler);
   return () => window.removeEventListener(OPEN_ACTIVITY_EVENT, handler);
+}
+
+export function onOpenConnectInstagramModal(
+  handler: (payload: ConnectInstagramModalPayload) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const wrapped = (e: Event) => {
+    handler((e as CustomEvent<ConnectInstagramModalPayload>).detail ?? {});
+  };
+  window.addEventListener(OPEN_CONNECT_IG_EVENT, wrapped);
+  return () => window.removeEventListener(OPEN_CONNECT_IG_EVENT, wrapped);
 }
 
 interface ActiveToast extends DashboardToastPayload {

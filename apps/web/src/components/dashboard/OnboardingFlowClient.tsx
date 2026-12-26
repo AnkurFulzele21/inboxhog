@@ -551,7 +551,13 @@ export function OnboardingFlowClient({
                       )}
                     </a>
                     <p className="text-center text-[11.5px] leading-relaxed text-[#525866]">
-                      Meta will let you choose any Instagram or Facebook login and select which account to connect.
+                      One-click connection via Meta.{" "}
+                      <a
+                        href="/api/auth/meta/connect?returnTo=/dashboard/onboarding&switchAccount=1"
+                        className="font-medium text-[#1D4ED8] hover:text-[#1E40AF] hover:underline"
+                      >
+                        Use a different Instagram or Meta login
+                      </a>
                     </p>
                   </div>
                 </div>

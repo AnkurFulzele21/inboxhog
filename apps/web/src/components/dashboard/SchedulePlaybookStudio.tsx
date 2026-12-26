@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BookmarkSimple,
@@ -137,6 +137,14 @@ export interface StudioPost {
   publish_options?: StudioPostPublishOptions | null;
 }
 
+export interface QuickStartPreset {
+  goal: "send-link" | "ai-leads" | "link-and-ai";
+  scope: "specific_post" | "any_post" | "next_post";
+  accountId: string;
+  mediaId: string;
+  label: string;
+}
+
 export function SchedulePlaybookStudio({
   initialAccounts,
   initialPlaybooks,
@@ -147,6 +155,7 @@ export function SchedulePlaybookStudio({
   migrationRequired = false,
   r2Ready,
   initialTab = "playbooks",
+  initialQuickStart = null,
 }: {
   initialAccounts: StudioAccount[];
   initialPlaybooks: StudioPlaybook[];
@@ -157,6 +166,7 @@ export function SchedulePlaybookStudio({
   migrationRequired?: boolean;
   r2Ready: boolean;
   initialTab?: "playbooks" | "sequences" | "calendar" | "feed";
+  initialQuickStart?: QuickStartPreset | null;
 }) {
   const [tab, setTab] = useState<"playbooks" | "sequences" | "calendar" | "feed">(
     initialTab
@@ -175,6 +185,29 @@ export function SchedulePlaybookStudio({
     label: string;
     mediaId: string;
   } | null>(null);
+  const [quickStart, setQuickStart] = useState<QuickStartPreset | null>(null);
+  const quickStartAppliedRef = useRef(false);
+
+  useEffect(() => {
+    if (!initialQuickStart || quickStartAppliedRef.current) return;
+    quickStartAppliedRef.current = true;
+    setEditingPlaybook(null);
+    setPrefillMedia(null);
+    setQuickStart(initialQuickStart);
+    setStudioOpen(true);
+
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      ["newAutomation", "goal", "scope", "accountId", "mediaId", "label"].forEach(
+        (k) => url.searchParams.delete(k)
+      );
+      window.history.replaceState(
+        null,
+        "",
+        `${url.pathname}${url.search}${url.hash}`
+      );
+    }
+  }, [initialQuickStart]);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [reelDrawerOpen, setReelDrawerOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<StudioPost | null>(null);
@@ -903,11 +936,15 @@ export function SchedulePlaybookStudio({
       {/* Split-Screen Automation Studio Overlay */}
       <AutomationStudioOverlay
         open={studioOpen}
-        onClose={() => setStudioOpen(false)}
+        onClose={() => {
+          setStudioOpen(false);
+          setQuickStart(null);
+        }}
         accounts={initialAccounts}
         folders={folders}
         editingPlaybook={editingPlaybook}
         prefillMedia={prefillMedia}
+        quickStart={quickStart}
         onSaved={(pb, meta) => {
           if (meta.isEdit) {
             setPlaybooks((prev) => prev.map((p) => (p.id === pb.id ? pb : p)));

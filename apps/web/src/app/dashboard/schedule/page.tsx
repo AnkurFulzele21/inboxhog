@@ -17,7 +17,15 @@ const MID_PB_SELECT = `${BASE_PB_SELECT}, folder_id, target_scope, target_media_
 const FULL_PB_SELECT = `${MID_PB_SELECT}, flow_config`;
 
 export default async function SchedulePage(props: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    newAutomation?: string;
+    goal?: string;
+    scope?: string;
+    mediaId?: string;
+    label?: string;
+    accountId?: string;
+  }>;
 }) {
   const params = await props.searchParams;
   const rawTab = params.tab;
@@ -25,6 +33,29 @@ export default async function SchedulePage(props: {
     rawTab === "calendar" || rawTab === "feed" || rawTab === "sequences"
       ? rawTab
       : "playbooks";
+
+  const quickGoal: "send-link" | "ai-leads" | "link-and-ai" | null =
+    params.goal === "send-link" ||
+    params.goal === "ai-leads" ||
+    params.goal === "link-and-ai"
+      ? params.goal
+      : null;
+  const quickScope: "specific_post" | "any_post" | "next_post" =
+    params.scope === "specific_post" ||
+    params.scope === "any_post" ||
+    params.scope === "next_post"
+      ? params.scope
+      : "any_post";
+  const initialQuickStart =
+    params.newAutomation === "1" && quickGoal
+      ? {
+          goal: quickGoal,
+          scope: quickScope,
+          accountId: typeof params.accountId === "string" ? params.accountId : "",
+          mediaId: typeof params.mediaId === "string" ? params.mediaId : "",
+          label: typeof params.label === "string" ? params.label : "",
+        }
+      : null;
 
   const { context } = await getActiveWorkspaceContext();
   const env = getEnvReadiness();
@@ -165,6 +196,7 @@ export default async function SchedulePage(props: {
         migrationRequired={migrationRequired}
         r2Ready={env.r2.ready}
         initialTab={initialTab}
+        initialQuickStart={initialQuickStart}
       />
     </div>
   );

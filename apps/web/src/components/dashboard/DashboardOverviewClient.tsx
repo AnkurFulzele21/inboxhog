@@ -7,7 +7,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { Confetti, type ConfettiRef } from "@/components/ui/confetti";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
-import { notifyDashboard } from "./DashboardNotifications";
+import {
+  notifyDashboard,
+  openConnectInstagramModal,
+} from "./DashboardNotifications";
 import { HomeAccountCard, type HomeAccountItem } from "./HomeAccountCard";
 import { HomeKpiCard } from "./HomeKpiCard";
 import { HomeVelocityCard, type OverviewDailyPoint } from "./HomeVelocityCard";
@@ -210,6 +213,7 @@ export function DashboardOverviewClient({
               title: "Connect your Instagram account to go live",
               cta: "Connect Instagram",
               href: "/dashboard/settings",
+              action: "connect" as const,
             }
           : activeCount === 0
             ? {
@@ -444,13 +448,24 @@ export function DashboardOverviewClient({
             <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
             <span>{primaryCue.title}</span>
           </div>
-          <Link
-            href={primaryCue.href}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
-          >
-            {primaryCue.cta}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {"action" in primaryCue && primaryCue.action === "connect" ? (
+            <button
+              type="button"
+              onClick={() => openConnectInstagramModal({ returnTo: "/dashboard" })}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+            >
+              {primaryCue.cta}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <Link
+              href={primaryCue.href}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+            >
+              {primaryCue.cta}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </div>
       )}
 

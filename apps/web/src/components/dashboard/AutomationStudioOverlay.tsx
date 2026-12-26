@@ -23,6 +23,7 @@ import { InstagramPhonePreview } from "./InstagramPhonePreview";
 import { cn } from "@/lib/utils";
 import type {
   ApprovedLink,
+  QuickStartPreset,
   StudioAccount,
   StudioFlowStep,
   StudioFolder,
@@ -302,6 +303,7 @@ export function AutomationStudioOverlay({
   folders,
   editingPlaybook,
   prefillMedia,
+  quickStart = null,
   onSaved,
 }: {
   open: boolean;
@@ -310,6 +312,7 @@ export function AutomationStudioOverlay({
   folders: StudioFolder[];
   editingPlaybook: StudioPlaybook | null;
   prefillMedia?: { accountId: string; label: string; mediaId: string } | null;
+  quickStart?: QuickStartPreset | null;
   onSaved: (
     playbook: StudioPlaybook,
     meta: { isEdit: boolean; migrationRequired?: boolean }
@@ -375,6 +378,78 @@ export function AutomationStudioOverlay({
       setAiGoal(editingPlaybook.ai_closer_goal);
       setSafetyMode(editingPlaybook.safety_mode);
       setSimInput(editingPlaybook.trigger_keywords[0] || "GUIDE");
+    } else if (quickStart) {
+      const targetTplId =
+        quickStart.goal === "ai-leads"
+          ? "waitlist-email"
+          : quickStart.goal === "link-and-ai"
+            ? "direct-link-email"
+            : "direct-link-email";
+      const tpl =
+        FLOW_TEMPLATES.find((t) => t.id === targetTplId) ?? FLOW_TEMPLATES[1];
+      const baseSteps =
+        quickStart.goal === "send-link"
+          ? [
+              {
+                id: makeStepId("links"),
+                type: "link_delivery" as const,
+                message: "Hey {{handle}}! Here is the link from my Reel:",
+                buttons: [{ label: "Open Link", url: "https://inboxhog.com" }],
+              },
+            ]
+          : quickStart.goal === "ai-leads"
+            ? [
+                {
+                  id: makeStepId("ask"),
+                  type: "ask_question" as const,
+                  message:
+                    "Hey {{handle}}! Happy to help — what question can I answer, and what email should I send details to?",
+                },
+              ]
+            : [
+                {
+                  id: makeStepId("links"),
+                  type: "link_delivery" as const,
+                  message: "Hey {{handle}}! Here is the link you asked for:",
+                  buttons: [{ label: "Open Link", url: "https://inboxhog.com" }],
+                },
+                {
+                  id: makeStepId("ask"),
+                  type: "ask_question" as const,
+                  message:
+                    "Have any questions after checking it out? Reply anytime and I will help!",
+                },
+              ];
+
+      const defaultName =
+        quickStart.scope === "specific_post" && quickStart.label
+          ? `${quickStart.label} automation`
+          : quickStart.goal === "ai-leads"
+            ? "AI Lead Qualifier"
+            : quickStart.goal === "link-and-ai"
+              ? "Link + AI Follow-up"
+              : "Comment Link Drop";
+
+      setName(defaultName);
+      setAccountId(quickStart.accountId || accountsRef.current[0]?.id || "");
+      setFolderId("");
+      setTriggerType("keyword");
+      setKeywords(quickStart.goal === "ai-leads" ? "INFO, PRICE" : "LINK, GUIDE");
+      setTargetScope(quickStart.scope);
+      setTargetMediaId(
+        quickStart.scope === "specific_post" ? quickStart.mediaId : ""
+      );
+      setPublicReplyOn(true);
+      setPublicReplies(tpl.publicReplies);
+      setSteps(baseSteps);
+      setActiveTemplateId(quickStart.goal === "send-link" ? "" : tpl.id);
+      setAiGoal(
+        quickStart.goal === "send-link"
+          ? "Confirm they got the link and answer brief follow-up questions using approved links only."
+          : "Answer follow-up questions using approved links only, capture their email, and qualify warm leads."
+      );
+      setSafetyMode("auto_send");
+      setSimInput(quickStart.goal === "ai-leads" ? "INFO" : "LINK");
     } else if (prefillMedia) {
       const tpl = FLOW_TEMPLATES[0];
       setName(`${prefillMedia.label} funnel`);
@@ -409,7 +484,7 @@ export function AutomationStudioOverlay({
       setSimInput(tpl.keywords.split(",")[0]?.trim() || "GUIDE");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editingPlaybook?.id, prefillMedia?.mediaId]);
+  }, [open, editingPlaybook?.id, prefillMedia?.mediaId, quickStart?.goal, quickStart?.scope, quickStart?.mediaId]);
 
   useEffect(() => {
     if (!open) return;

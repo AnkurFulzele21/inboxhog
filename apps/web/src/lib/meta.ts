@@ -175,7 +175,7 @@ export function buildInstagramAuthorizeUrl(params: {
     url.searchParams.set("response_type", "code");
     url.searchParams.set("override_default_response_type", "true");
     url.searchParams.set("state", params.state);
-    if (params.promptLogin !== false) {
+    if (params.promptLogin === true) {
       url.searchParams.set("prompt", "login");
     }
     return url.toString();

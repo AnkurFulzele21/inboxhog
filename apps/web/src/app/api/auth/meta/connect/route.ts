@@ -86,8 +86,13 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const switchAccount = request.nextUrl.searchParams.get("switchAccount") === "1";
   const redirectUri = `${canonicalOrigin}/api/auth/meta/callback`;
-  const authorizeUrl = buildInstagramAuthorizeUrl({ state, redirectUri });
+  const authorizeUrl = buildInstagramAuthorizeUrl({
+    state,
+    redirectUri,
+    promptLogin: switchAccount,
+  });
 
   const response = NextResponse.redirect(authorizeUrl, { status: 302 });
   response.cookies.set(META_OAUTH_COOKIE_NAME, cookieValue, {
