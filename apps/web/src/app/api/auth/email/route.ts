@@ -1,10 +1,15 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  MAX_AUTH_NEXT_PATH_LENGTH,
+  sanitizeAuthNextPath,
+} from "@inboxhog/shared";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { verifyTurnstileServer } from "@/lib/turnstile";
 import { sendFounderWelcomeEmail } from "@/lib/email";
+import { setPendingOAuthCookie } from "@/lib/oauth-pending";
 import {
   enforceRateLimit,
   enforceRateLimitByKey,
@@ -23,28 +28,9 @@ const EmailAuthSchema = z.object({
     .trim()
     .regex(/^\d{6,8}$/, "Enter the 6–8 digit code from your email.")
     .optional(),
-  next: z.string().max(500).optional(),
+  next: z.string().max(MAX_AUTH_NEXT_PATH_LENGTH).optional(),
   turnstileToken: z.string().max(2048).optional(),
 });
-
-function sanitizeNextPath(raw: string | undefined, canonicalOrigin: string): string {
-  if (
-    !raw ||
-    !raw.startsWith("/") ||
-    raw.startsWith("//") ||
-    raw.includes("\\") ||
-    /[\u0000-\u001f]/.test(raw)
-  ) {
-    return "/dashboard";
-  }
-  try {
-    const resolved = new URL(raw, canonicalOrigin);
-    if (resolved.origin !== canonicalOrigin) return "/dashboard";
-    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-  } catch {
-    return "/dashboard";
-  }
-}
 
 export async function POST(request: NextRequest) {
   const ipRl = enforceRateLimit(request, "auth:email:ip", {
@@ -122,7 +108,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const nextPath = sanitizeNextPath(next, canonicalOrigin);
+  const nextPath = sanitizeAuthNextPath(next, canonicalOrigin, "/dashboard");
+  const secureCookie = canonicalOrigin.startsWith("https://");
+  const maybeAttachPending = (res: NextResponse) => {
+    if (nextPath.startsWith("/oauth/authorize?")) {
+      setPendingOAuthCookie(res, nextPath, secureCookie);
+    }
+    return res;
+  };
   const redirectTo = `${canonicalOrigin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
   const supabase = await createSupabaseServerClient();
 
@@ -143,9 +136,11 @@ export async function POST(request: NextRequest) {
         { status, headers: NO_STORE }
       );
     }
-    return NextResponse.json(
-      { ok: true, mode: "magic", nextPath },
-      { status: 200, headers: NO_STORE }
+    return maybeAttachPending(
+      NextResponse.json(
+        { ok: true, mode: "magic", nextPath },
+        { status: 200, headers: NO_STORE }
+      )
     );
   }
 
@@ -162,9 +157,11 @@ export async function POST(request: NextRequest) {
         { status, headers: NO_STORE }
       );
     }
-    return NextResponse.json(
-      { ok: true, mode: "verify_otp", hasSession: true, nextPath },
-      { status: 200, headers: NO_STORE }
+    return maybeAttachPending(
+      NextResponse.json(
+        { ok: true, mode: "verify_otp", hasSession: true, nextPath },
+        { status: 200, headers: NO_STORE }
+      )
     );
   }
 
@@ -205,9 +202,11 @@ export async function POST(request: NextRequest) {
       );
     }
     void sendFounderWelcomeEmail({ to: email, trigger: "signup" });
-    return NextResponse.json(
-      { ok: true, mode: "signup", hasSession: Boolean(data.session), nextPath },
-      { status: 200, headers: NO_STORE }
+    return maybeAttachPending(
+      NextResponse.json(
+        { ok: true, mode: "signup", hasSession: Boolean(data.session), nextPath },
+        { status: 200, headers: NO_STORE }
+      )
     );
   }
 
@@ -228,8 +227,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json(
-    { ok: true, mode: "signin", hasSession: true, nextPath },
-    { status: 200, headers: NO_STORE }
+  return maybeAttachPending(
+    NextResponse.json(
+      { ok: true, mode: "signin", hasSession: true, nextPath },
+      { status: 200, headers: NO_STORE }
+    )
   );
 }

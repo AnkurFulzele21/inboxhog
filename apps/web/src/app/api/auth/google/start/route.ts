@@ -1,33 +1,13 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { encryptSecret, sha256Hex } from "@inboxhog/shared";
+import { encryptSecret, sanitizeAuthNextPath, sha256Hex } from "@inboxhog/shared";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import { setPendingOAuthCookie } from "@/lib/oauth-pending";
 
 const GOOGLE_STATE_COOKIE = "ih_google_oauth";
 const COOKIE_MAX_AGE_SECONDS = 600;
-
-function sanitizeNextPath(raw: string | null, canonicalOrigin: string): string {
-  const value = (raw ?? "").trim();
-  if (
-    !value ||
-    value.length > 500 ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    /[\u0000-\u001f]/.test(value)
-  ) {
-    return "/dashboard";
-  }
-  try {
-    const resolved = new URL(value, canonicalOrigin);
-    if (resolved.origin !== canonicalOrigin) return "/dashboard";
-    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-  } catch {
-    return "/dashboard";
-  }
-}
 
 function base64UrlSha256(input: string): string {
   return crypto
@@ -64,10 +44,13 @@ export async function GET(request: NextRequest) {
   }
 
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
-  const nextPath = sanitizeNextPath(
+  const secureCookie = canonicalOrigin.startsWith("https://");
+  const nextPath = sanitizeAuthNextPath(
     request.nextUrl.searchParams.get("next"),
-    canonicalOrigin
+    canonicalOrigin,
+    "/dashboard"
   );
+  const isOAuthNext = nextPath.startsWith("/oauth/authorize?");
 
   const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
   const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
@@ -86,7 +69,7 @@ export async function GET(request: NextRequest) {
     const codeVerifier = crypto.randomBytes(32).toString("base64url");
     const codeChallenge = base64UrlSha256(codeVerifier);
 
-    const sealed = encryptSecret(
+    let sealed = encryptSecret(
       JSON.stringify({
         state,
         rawNonce,
@@ -96,6 +79,18 @@ export async function GET(request: NextRequest) {
       }),
       encryptionKey
     );
+    if (isOAuthNext && Buffer.byteLength(sealed, "utf8") > 3800) {
+      sealed = encryptSecret(
+        JSON.stringify({
+          state,
+          rawNonce,
+          codeVerifier,
+          nextPath: "__pending__",
+          iat: Date.now(),
+        }),
+        encryptionKey
+      );
+    }
 
     const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     authUrl.searchParams.set("client_id", clientId);
@@ -115,10 +110,13 @@ export async function GET(request: NextRequest) {
     res.cookies.set(GOOGLE_STATE_COOKIE, sealed, {
       httpOnly: true,
       sameSite: "lax",
-      secure: canonicalOrigin.startsWith("https://"),
+      secure: secureCookie,
       path: "/api/auth/google",
       maxAge: COOKIE_MAX_AGE_SECONDS,
     });
+    if (isOAuthNext) {
+      setPendingOAuthCookie(res, nextPath, secureCookie);
+    }
     return withSecurityHeaders(res);
   }
 
@@ -140,7 +138,11 @@ export async function GET(request: NextRequest) {
         })
       );
     }
-    return withSecurityHeaders(NextResponse.redirect(data.url, { status: 302 }));
+    const res = NextResponse.redirect(data.url, { status: 302 });
+    if (isOAuthNext) {
+      setPendingOAuthCookie(res, nextPath, secureCookie);
+    }
+    return withSecurityHeaders(res);
   } catch {
     return withSecurityHeaders(
       NextResponse.redirect(`${canonicalOrigin}/login?error=auth_callback_failed`, {

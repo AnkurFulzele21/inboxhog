@@ -1,13 +1,19 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import {
-  isNoCardTrialEnabled,
+  MAX_AUTH_NEXT_PATH_LENGTH,
   TRIAL_DURATION_DAYS,
   TRIAL_ONCE_PREFIX,
+  isNoCardTrialEnabled,
+  sanitizeAuthNextPath,
 } from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
+import {
+  OAUTH_PENDING_COOKIE_NAME,
+  verifyPendingOAuthCookie,
+} from "@/lib/oauth-pending";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import {
   enforceRateLimit,
@@ -24,6 +30,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 const StartTrialSchema = z.object({
   plan: z.enum(["starter", "pro"]).default("pro"),
+  next: z.string().max(MAX_AUTH_NEXT_PATH_LENGTH).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -93,11 +100,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+  const bodyNext = sanitizeAuthNextPath(parsed.data.next, canonicalOrigin, "");
+  const cookieNext = verifyPendingOAuthCookie(
+    request.cookies.get(OAUTH_PENDING_COOKIE_NAME)?.value,
+    encryptionKey
+  );
+  const pendingOAuthPath = bodyNext.startsWith("/oauth/authorize?")
+    ? bodyNext
+    : cookieNext;
+  const trialRedirectTo = pendingOAuthPath || "/dashboard/onboarding";
+
   if (context.hasActiveAccess) {
     return NextResponse.json(
       {
         error: "This workspace already has active access.",
-        redirectTo: "/dashboard/onboarding",
+        redirectTo: trialRedirectTo,
       },
       { status: 409, headers: NO_STORE }
     );
@@ -216,7 +234,7 @@ export async function POST(request: NextRequest) {
       plan: parsed.data.plan,
       status: "trialing",
       trialEndsAt,
-      redirectTo: "/dashboard/onboarding",
+      redirectTo: trialRedirectTo,
     },
     { status: 200, headers: NO_STORE }
   );

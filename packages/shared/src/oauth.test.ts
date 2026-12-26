@@ -3,10 +3,12 @@ import {
   OAUTH_SCOPES,
   WORKSPACE_API_KEY_PREFIX,
   computePkceS256Challenge,
+  detectOAuthOriginLabel,
   isAllowedDcrRedirectUri,
   isAllowedRedirectUri,
   isWorkspaceApiKeyFormat,
   normalizeRequestedScopes,
+  sanitizeAuthNextPath,
   sanitizeMetaReturnTo,
   sha256Hex,
   verifyPkceS256,
@@ -148,12 +150,46 @@ describe("workspace API key format & Meta returnTo sanitization", () => {
     expect(sanitizeMetaReturnTo("/oauth/authorize\r\nSet-Cookie:x=1")).toBe(
       "/dashboard/settings"
     );
-    expect(sanitizeMetaReturnTo(`/oauth/authorize?x=${"a".repeat(2100)}`)).toBe(
+    expect(sanitizeMetaReturnTo(`/oauth/authorize?x=${"a".repeat(3100)}`)).toBe(
       "/dashboard/settings"
     );
-    // Reject non-ASCII strings that expand past 1500 bytes after percent-encoding
-    expect(sanitizeMetaReturnTo(`/oauth/authorize?state=${"é".repeat(300)}`)).toBe(
+    // Reject non-ASCII strings that expand past 2400 bytes after percent-encoding
+    expect(sanitizeMetaReturnTo(`/oauth/authorize?state=${"é".repeat(450)}`)).toBe(
       "/dashboard/settings"
     );
+  });
+
+  it("preserves long OAuth 2.1 authorize URLs across sanitizeAuthNextPath and sanitizeMetaReturnTo", () => {
+    const longState = "s".repeat(600);
+    const oauthPath = `/oauth/authorize?client_id=ih_dcr_12345&redirect_uri=${encodeURIComponent(
+      "https://claude.ai/api/mcp/auth_callback"
+    )}&response_type=code&scope=mcp%3Atools+inbox%3Aread&state=${longState}&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256`;
+
+    expect(oauthPath.length).toBeGreaterThan(750);
+    expect(sanitizeAuthNextPath(oauthPath, "https://inboxhog.com")).toBe(oauthPath);
+    expect(sanitizeMetaReturnTo(oauthPath)).toBe(oauthPath);
+
+    // Reject open redirects, backslashes, control chars, and >2500-char paths
+    expect(sanitizeAuthNextPath("https://evil.com/oauth/authorize", "https://inboxhog.com")).toBe("/dashboard");
+    expect(sanitizeAuthNextPath("//evil.com/oauth/authorize", "https://inboxhog.com")).toBe("/dashboard");
+    expect(sanitizeAuthNextPath("/\\evil.com", "https://inboxhog.com")).toBe("/dashboard");
+    expect(sanitizeAuthNextPath("/oauth/authorize\r\nX:1", "https://inboxhog.com")).toBe("/dashboard");
+    expect(sanitizeAuthNextPath(`/oauth/authorize?x=${"a".repeat(2501)}`, "https://inboxhog.com")).toBe("/dashboard");
+  });
+
+  it("detects friendly OAuth origin labels", () => {
+    expect(
+      detectOAuthOriginLabel("/oauth/authorize?client_id=ih_dcr_1&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback")
+    ).toBe("Claude");
+    expect(
+      detectOAuthOriginLabel("/oauth/authorize?client_id=ih_dcr_2&redirect_uri=https%3A%2F%2Fchatgpt.com%2Fconnector_platform_oauth_redirect")
+    ).toBe("ChatGPT");
+    expect(
+      detectOAuthOriginLabel("/oauth/authorize?client_id=inboxhog-cli&redirect_uri=http%3A%2F%2F127.0.0.1%3A51234%2Fcallback")
+    ).toBe("InboxHog CLI");
+    expect(
+      detectOAuthOriginLabel("/oauth/authorize?client_id=ih_dcr_3&redirect_uri=http%3A%2F%2F127.0.0.1%3A51234%2Fcallback")
+    ).toBe("your local agent");
+    expect(detectOAuthOriginLabel("/dashboard")).toBeNull();
   });
 });

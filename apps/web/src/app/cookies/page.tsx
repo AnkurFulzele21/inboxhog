@@ -122,6 +122,14 @@ export default function CookiesPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    ih_oauth_pending
+                  </td>
+                  <td className="px-4 py-3">HttpOnly, SameSite=Lax, Secure (path=/)</td>
+                  <td className="px-4 py-3">HMAC-SHA256 signed backup preserving an OAuth 2.1 agent return path across login, trial, and Meta Login hops</td>
+                  <td className="px-4 py-3 whitespace-nowrap">15 minutes</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
                     inboxhog_meta_oauth_state
                   </td>
                   <td className="px-4 py-3">HttpOnly, SameSite=Lax, Secure</td>
@@ -211,6 +219,7 @@ export default function CookiesPage() {
             cookies — especially{" "}
             <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">sb-*-auth-token*</code>,{" "}
             <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">ih_google_oauth</code>,{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">ih_oauth_pending</code>,{" "}
             <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">inboxhog_meta_oauth_state</code>,{" "}
             <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">inboxhog_workspace_id</code>, or{" "}
             <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">inboxhog_account_id</code>{" "}

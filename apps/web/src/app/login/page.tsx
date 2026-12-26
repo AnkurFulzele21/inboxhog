@@ -11,6 +11,10 @@ import {
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { StatusNotice } from "@/components/ui/status-notice";
+import {
+  detectOAuthOriginLabel,
+  sanitizeAuthNextPath,
+} from "@/lib/auth-redirect";
 
 type AuthMode = "signin" | "signup" | "magic" | "verify_otp" | "forgot";
 
@@ -60,23 +64,7 @@ function getSafeNextPath(override?: string | null): string {
   const defaultDest = qs.toString() ? `/subscribe?${qs.toString()}` : "/subscribe";
   const raw =
     override !== undefined ? (override ?? "") : (sp.get("next") ?? "");
-  if (
-    !raw ||
-    raw.length > 500 ||
-    !raw.startsWith("/") ||
-    raw.startsWith("//") ||
-    raw.includes("\\") ||
-    /[\u0000-\u001f]/.test(raw)
-  ) {
-    return defaultDest;
-  }
-  try {
-    const resolved = new URL(raw, window.location.origin);
-    if (resolved.origin !== window.location.origin) return defaultDest;
-    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-  } catch {
-    return defaultDest;
-  }
+  return sanitizeAuthNextPath(raw, window.location.origin, defaultDest);
 }
 
 function GoogleGlyph() {
@@ -115,11 +103,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [oauthOriginLabel, setOauthOriginLabel] = useState<string | null>(null);
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
+    setOauthOriginLabel(detectOAuthOriginLabel(sp.get("next")));
     const m = sp.get("mode");
     if (m === "signup" || m === "signin" || m === "magic" || m === "forgot") {
       setMode(m);
@@ -333,6 +323,16 @@ export default function LoginPage() {
         </div>
 
         <div className="mx-auto w-full max-w-[380px] py-10">
+          {oauthOriginLabel ? (
+            <div className="mb-4 text-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
+                Connecting {oauthOriginLabel}
+              </span>
+              <p className="mt-1.5 text-xs text-[#667085]">
+                Sign in and you&apos;ll go right back to finish connecting.
+              </p>
+            </div>
+          ) : null}
           <h1 className="font-editorial-serif text-center text-[2.35rem] font-normal leading-[1.1] tracking-[-0.02em] text-[#0B0D12]">
             {heading}
           </h1>

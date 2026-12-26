@@ -14,11 +14,12 @@ import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 import { requireWorkspaceAccessResponse } from "@/lib/usage-quotas";
+import { clearPendingOAuthCookie } from "@/lib/oauth-pending";
 
 const ApproveSchema = z.object({
   clientId: z.string().trim().min(1).max(128),
-  redirectUri: z.string().trim().url().max(400),
-  state: z.string().max(512).optional().default(""),
+  redirectUri: z.string().trim().url().max(1000),
+  state: z.string().max(2048).optional().default(""),
   codeChallenge: z.string().trim().min(43).max(128),
   scopes: z.array(z.enum(OAUTH_SCOPES)).min(1),
   target: z.enum(["cloud", "self_hosted"]).default("cloud"),
@@ -224,8 +225,26 @@ export async function POST(request: NextRequest) {
     redirectUrl.searchParams.set("state", parsed.data.state);
   }
 
-  return NextResponse.json(
+  const response = NextResponse.json(
     { redirectUrl: redirectUrl.toString() },
     { headers: { "Cache-Control": "no-store" } }
   );
+  clearPendingOAuthCookie(response, canonicalOrigin.startsWith("https://"));
+  return response;
+}
+
+export async function DELETE(request: NextRequest) {
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
+    return NextResponse.json(
+      { error: "Cross-origin request denied." },
+      { status: 403 }
+    );
+  }
+  const response = NextResponse.json(
+    { ok: true },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+  clearPendingOAuthCookie(response, canonicalOrigin.startsWith("https://"));
+  return response;
 }

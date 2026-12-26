@@ -18,6 +18,10 @@ import {
   peekVerifiedMetaReturnTo,
   verifyMetaOAuthStateCookie,
 } from "@/lib/meta-oauth-state";
+import {
+  OAUTH_PENDING_COOKIE_NAME,
+  verifyPendingOAuthCookie,
+} from "@/lib/oauth-pending";
 
 function clearOAuthCookie(response: NextResponse, secure: boolean) {
   response.cookies.set(META_OAUTH_COOKIE_NAME, "", {
@@ -46,19 +50,27 @@ export async function GET(request: NextRequest) {
     return clearOAuthCookie(NextResponse.redirect(url), secureCookie);
   };
 
-  let targetReturnTo = "/dashboard/settings";
+  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+  const pendingOAuthReturnTo = verifyPendingOAuthCookie(
+    request.cookies.get(OAUTH_PENDING_COOKIE_NAME)?.value,
+    encryptionKey
+  );
+
+  let targetReturnTo = pendingOAuthReturnTo ?? "/dashboard/settings";
   const redirectWithError = (code: string) =>
     buildReturnRedirect(targetReturnTo, "meta_error", code);
 
   const { authenticated, context } = await getActiveWorkspaceContext();
   if (!authenticated || !context) {
+    const loginNext = pendingOAuthReturnTo ?? "/dashboard/settings";
     return clearOAuthCookie(
-      NextResponse.redirect(new URL("/login?next=/dashboard/settings", canonicalOrigin)),
+      NextResponse.redirect(
+        new URL(`/login?next=${encodeURIComponent(loginNext)}`, canonicalOrigin)
+      ),
       secureCookie
     );
   }
 
-  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
   const stateCookie = request.cookies.get(META_OAUTH_COOKIE_NAME)?.value;
   targetReturnTo = peekVerifiedMetaReturnTo(
     stateCookie,
@@ -66,6 +78,12 @@ export async function GET(request: NextRequest) {
     context.workspaceId,
     encryptionKey
   );
+  if (
+    pendingOAuthReturnTo &&
+    (targetReturnTo === "/oauth/authorize" || targetReturnTo === "/dashboard/settings")
+  ) {
+    targetReturnTo = pendingOAuthReturnTo;
+  }
 
   if (context.role !== "owner" && context.role !== "admin") {
     return redirectWithError("forbidden");
@@ -100,6 +118,12 @@ export async function GET(request: NextRequest) {
     return redirectWithError("invalid_state");
   }
   targetReturnTo = sanitizeMetaReturnTo(verifiedState.returnTo);
+  if (
+    pendingOAuthReturnTo &&
+    (targetReturnTo === "/oauth/authorize" || targetReturnTo === "/dashboard/settings")
+  ) {
+    targetReturnTo = pendingOAuthReturnTo;
+  }
 
   try {
     const redirectUri = `${canonicalOrigin}/api/auth/meta/callback`;

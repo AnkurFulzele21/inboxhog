@@ -176,11 +176,98 @@ const ALLOWED_META_RETURN_PATHS = new Set<string>([
  * `/dashboard/onboarding`, `/dashboard/accounts`, or `/oauth/authorize`
  * on the same origin.
  */
+export const MAX_AUTH_NEXT_PATH_LENGTH = 2500;
+
+/**
+ * Safely validates a same-origin relative `next` redirect path across auth
+ * entrypoints (`/login`, email auth, Google OIDC, `/auth/callback`, `/subscribe`).
+ * Sized to preserve full OAuth 2.1 `/oauth/authorize?...` query strings (up to 2,500 chars).
+ */
+export function sanitizeAuthNextPath(
+  raw: string | null | undefined,
+  canonicalOrigin: string,
+  fallback = "/dashboard"
+): string {
+  if (typeof raw !== "string") return fallback;
+  const value = raw.trim();
+  if (
+    !value ||
+    value.length > MAX_AUTH_NEXT_PATH_LENGTH ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(value)
+  ) {
+    return fallback;
+  }
+  try {
+    const resolved = new URL(value, canonicalOrigin);
+    if (resolved.origin !== canonicalOrigin) return fallback;
+    const out = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+    return out.length <= MAX_AUTH_NEXT_PATH_LENGTH ? out : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Detects a friendly client label when an auth/subscribe `next` path originates
+ * from an OAuth 2.1 `/oauth/authorize?...` flow so UIs can reassure the user they
+ * will return right back to their AI agent or CLI.
+ */
+export function detectOAuthOriginLabel(
+  nextPath: string | null | undefined
+): string | null {
+  if (typeof nextPath !== "string") return null;
+  const trimmed = nextPath.trim();
+  if (!trimmed.startsWith("/oauth/authorize?")) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed, "https://inboxhog.local");
+  } catch {
+    return "your AI agent";
+  }
+
+  const clientId = (parsed.searchParams.get("client_id") ?? "").trim().toLowerCase();
+  const redirectUri = (parsed.searchParams.get("redirect_uri") ?? "").trim();
+
+  if (clientId === "inboxhog-cli" || /cli/.test(clientId)) {
+    return "InboxHog CLI";
+  }
+
+  if (redirectUri) {
+    try {
+      const target = new URL(redirectUri);
+      const host = target.hostname.toLowerCase();
+      if (host.includes("claude.ai") || host.includes("anthropic.com")) {
+        return "Claude";
+      }
+      if (host.includes("chatgpt.com") || host.includes("openai.com")) {
+        return "ChatGPT";
+      }
+      if (host.includes("antigravity") || host.includes("google")) {
+        return "Antigravity";
+      }
+      if (host.includes("cursor")) {
+        return "Cursor";
+      }
+      if (isLoopbackHttpUrl(target)) {
+        return "your local agent";
+      }
+    } catch {
+      // Fall through to generic label.
+    }
+  }
+
+  return "your AI agent";
+}
+
 export function sanitizeMetaReturnTo(raw: string | null | undefined): string {
   const fallback = "/dashboard/settings";
   if (typeof raw !== "string") return fallback;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return fallback;
+  if (!trimmed || trimmed.length > 3000) return fallback;
   if (/[\x00-\x1f\x7f\\]/.test(trimmed)) return fallback;
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
 
@@ -199,5 +286,5 @@ export function sanitizeMetaReturnTo(raw: string | null | undefined): string {
   parsed.hash = "";
 
   const result = `${parsed.pathname}${parsed.search}`;
-  return result.length <= 1500 ? result : fallback;
+  return result.length <= 2400 ? result : fallback;
 }

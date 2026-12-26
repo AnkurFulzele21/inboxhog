@@ -13,7 +13,7 @@ const RegisterSchema = z.object({
     .max(100)
     .optional()
     .transform((v) => (v && v.length > 0 ? v : "MCP Agent Client")),
-  redirect_uris: z.array(z.string().trim().url().max(400)).min(1).max(10),
+  redirect_uris: z.array(z.string().trim().url().max(1000)).min(1).max(10),
   token_endpoint_auth_method: z.literal("none").optional().default("none"),
 });
 

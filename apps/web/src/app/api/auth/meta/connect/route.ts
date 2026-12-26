@@ -9,6 +9,7 @@ import {
   META_OAUTH_TTL_MS,
   signMetaOAuthStateCookie,
 } from "@/lib/meta-oauth-state";
+import { setPendingOAuthCookie } from "@/lib/oauth-pending";
 
 function buildErrorRedirect(
   canonicalOrigin: string,
@@ -73,7 +74,9 @@ export async function GET(request: NextRequest) {
     encryptionKey
   );
   if (Buffer.byteLength(cookieValue, "utf8") > 3800) {
-    safeReturnTo = "/dashboard/settings";
+    safeReturnTo = returnTo.startsWith("/oauth/authorize?")
+      ? "/oauth/authorize"
+      : "/dashboard/settings";
     cookieValue = signMetaOAuthStateCookie(
       {
         state,
@@ -94,13 +97,17 @@ export async function GET(request: NextRequest) {
     promptLogin: switchAccount,
   });
 
+  const secureCookie = canonicalOrigin.startsWith("https://");
   const response = NextResponse.redirect(authorizeUrl, { status: 302 });
   response.cookies.set(META_OAUTH_COOKIE_NAME, cookieValue, {
     httpOnly: true,
     sameSite: "lax",
-    secure: canonicalOrigin.startsWith("https://"),
+    secure: secureCookie,
     path: "/api/auth/meta",
     maxAge: Math.floor(META_OAUTH_TTL_MS / 1000),
   });
+  if (returnTo.startsWith("/oauth/authorize?")) {
+    setPendingOAuthCookie(response, returnTo, secureCookie);
+  }
   return response;
 }

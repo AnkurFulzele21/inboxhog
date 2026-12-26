@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
+  detectOAuthOriginLabel,
   hasFeatureAccess,
   isAllowedRedirectUri,
   normalizeRequestedScopes,
@@ -78,10 +79,10 @@ export default async function OAuthAuthorizePage(props: {
     validationError = "Missing required client_id or redirect_uri parameter.";
   } else if (clientId.length > 128) {
     validationError = "client_id exceeds maximum allowed length (128 characters).";
-  } else if (redirectUri.length > 400) {
-    validationError = "redirect_uri exceeds maximum allowed length (400 characters).";
-  } else if (state.length > 512) {
-    validationError = "state exceeds maximum allowed length (512 characters).";
+  } else if (redirectUri.length > 1000) {
+    validationError = "redirect_uri exceeds maximum allowed length (1000 characters).";
+  } else if (state.length > 2048) {
+    validationError = "state exceeds maximum allowed length (2048 characters).";
   } else if (responseType !== "code") {
     validationError = "Only response_type=code is supported (OAuth 2.1).";
   } else if (
@@ -102,7 +103,11 @@ export default async function OAuthAuthorizePage(props: {
     } else if (!isAllowedRedirectUri(client.redirect_uris ?? [], redirectUri)) {
       validationError = "The requested redirect_uri does not match this client's registered URIs.";
     } else {
-      clientName = client.client_name;
+      const originLabel = detectOAuthOriginLabel(returnPath);
+      clientName =
+        client.client_name === "MCP Agent Client" && originLabel
+          ? originLabel
+          : client.client_name;
     }
   }
 
@@ -138,7 +143,7 @@ export default async function OAuthAuthorizePage(props: {
             </p>
             <div className="mt-7 flex flex-col gap-3.5">
               <Link
-                href="/subscribe?plan=starter"
+                href={`/subscribe?plan=starter&next=${encodeURIComponent(returnPath)}`}
                 className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF]"
               >
                 {context.hasActiveAccess ? "View plans" : "Start your 7-day trial"}

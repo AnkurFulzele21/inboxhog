@@ -202,6 +202,7 @@ export function OAuthAuthorizeExperience({
   };
 
   const handleDeny = () => {
+    void fetch("/api/oauth/approve", { method: "DELETE", keepalive: true }).catch(() => {});
     try {
       const u = new URL(redirectUri);
       u.searchParams.set("error", "access_denied");
@@ -387,7 +388,7 @@ export function OAuthAuthorizeExperience({
               {metaConnected ? (
                 <StatusNotice
                   tone="success"
-                  message="Instagram connected. Click Allow below to finish pairing."
+                  message={`Instagram connected. Click Allow below to return straight to ${compactClientName}.`}
                 />
               ) : null}
 
@@ -436,7 +437,7 @@ export function OAuthAuthorizeExperience({
                     <span>
                       {canManageProxies
                         ? "No Instagram account linked yet."
-                        : "An admin can connect Instagram in Settings anytime."}
+                        : "An admin can connect Instagram in Dashboard → Accounts anytime."}
                     </span>
                     {canManageProxies ? (
                       <a
@@ -468,9 +469,18 @@ export function OAuthAuthorizeExperience({
                 <button
                   type="submit"
                   disabled={submitting || selfHostedIncomplete}
-                  className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(29,78,216,0.16)] transition-colors hover:bg-[#1E40AF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {submitting ? "Authorizing…" : `Allow ${compactClientName}`}
+                  <span>
+                    {submitting
+                      ? "Authorizing…"
+                      : metaConnected
+                        ? `Allow & return to ${compactClientName}`
+                        : `Allow ${compactClientName}`}
+                  </span>
+                  {metaConnected && !submitting ? (
+                    <ArrowRight className="h-4 w-4" weight="bold" />
+                  ) : null}
                 </button>
 
                 <button
@@ -687,7 +697,9 @@ export function OAuthAuthorizeExperience({
         </main>
 
         <footer className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#667085]">
-          <span>Revoke access anytime in Settings</span>
+          <Link href="/dashboard/agents" className="hover:text-[#0B0D12] hover:underline">
+            Revoke access anytime in Agent Connect
+          </Link>
           <span aria-hidden="true">·</span>
           <Link href="/terms" className="underline hover:text-[#0B0D12]">
             Terms

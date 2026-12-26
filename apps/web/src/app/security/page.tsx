@@ -117,6 +117,10 @@ export default function SecurityPage() {
               <code className="font-mono text-xs text-[#0B0D12]">inboxhog_meta_oauth_state</code>),
               Google OAuth PKCE state is encrypted with AES-256-GCM inside{" "}
               <code className="font-mono text-xs text-[#0B0D12]">ih_google_oauth</code>,
+              OAuth 2.1 agent return paths are preserved safely across multi-hop sign-in
+              via the HMAC-SHA256 signed{" "}
+              <code className="font-mono text-xs text-[#0B0D12]">ih_oauth_pending</code>{" "}
+              cookie (15-minute TTL),
               and workspace team invitations use HMAC-SHA256 signed tokens with 7-day
               expiry.
             </li>

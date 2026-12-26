@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { sanitizeAuthNextPath } from "@inboxhog/shared";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
+import {
+  OAUTH_PENDING_COOKIE_NAME,
+  verifyPendingOAuthCookie,
+} from "@/lib/oauth-pending";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -12,26 +17,6 @@ const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "magiclink",
   "email_change",
 ]);
-
-function sanitizeRedirectPath(raw: string | null, canonicalOrigin: string): string {
-  if (
-    !raw ||
-    !raw.startsWith("/") ||
-    raw.startsWith("//") ||
-    raw.includes("\\") ||
-    /[\u0000-\u001f]/.test(raw)
-  ) {
-    return "/dashboard";
-  }
-  try {
-    const parsed = new URL(raw, canonicalOrigin);
-    return parsed.origin === canonicalOrigin
-      ? `${parsed.pathname}${parsed.search}${parsed.hash}`
-      : "/dashboard";
-  } catch {
-    return "/dashboard";
-  }
-}
 
 function redirectWithNoStore(url: string): NextResponse {
   const res = NextResponse.redirect(url);
@@ -58,7 +43,19 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const typeParam = searchParams.get("type") as EmailOtpType | null;
-  const nextPath = sanitizeRedirectPath(searchParams.get("next"), canonicalOrigin);
+  let nextPath = sanitizeAuthNextPath(
+    searchParams.get("next"),
+    canonicalOrigin,
+    "/dashboard"
+  );
+  if (nextPath === "/dashboard") {
+    const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+    const pendingOAuth = verifyPendingOAuthCookie(
+      request.cookies.get(OAUTH_PENDING_COOKIE_NAME)?.value,
+      encryptionKey
+    );
+    if (pendingOAuth) nextPath = pendingOAuth;
+  }
 
   if (code) {
     try {

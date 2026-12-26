@@ -41,6 +41,8 @@ interface SubscribeGateClientProps {
   workspaceName: string;
   isAdmin: boolean;
   checkoutSuccess?: boolean;
+  oauthReturnPath?: string | null;
+  oauthClientLabel?: string | null;
 }
 
 const FEATURE_MATRIX: Record<
@@ -93,6 +95,8 @@ export function SubscribeGateClient({
   workspaceName,
   isAdmin,
   checkoutSuccess = false,
+  oauthReturnPath = null,
+  oauthClientLabel = null,
 }: SubscribeGateClientProps) {
   const router = useRouter();
   const [currency, setCurrency] = useState<"usd" | "inr">("usd");
@@ -124,7 +128,7 @@ export function SubscribeGateClient({
         if (res.ok) {
           const data = (await res.json()) as { hasActiveAccess?: boolean };
           if (data.hasActiveAccess) {
-            window.location.assign("/dashboard/onboarding?checkout=success");
+            window.location.assign(oauthReturnPath || "/dashboard/onboarding?checkout=success");
             return;
           }
         }
@@ -182,6 +186,7 @@ export function SubscribeGateClient({
         body: JSON.stringify({
           plan: planId,
           cycle: hasAnnualRazorpay && cycle === "annually" ? "annually" : "monthly",
+          ...(oauthReturnPath ? { next: oauthReturnPath } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -193,7 +198,7 @@ export function SubscribeGateClient({
         setBusyAction(null);
         return;
       }
-      router.push(data.redirectTo || "/dashboard/onboarding");
+      router.push(data.redirectTo || oauthReturnPath || "/dashboard/onboarding");
       router.refresh();
     } catch {
       setError("Network error starting your trial. Please try again.");
@@ -330,6 +335,13 @@ export function SubscribeGateClient({
       </header>
 
       <main className="mx-auto max-w-6xl px-5 py-12 md:py-16">
+        {oauthClientLabel ? (
+          <div className="mx-auto mb-6 max-w-2xl rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-center text-xs font-medium text-[#1E3A8A]">
+            Activate your 7-day trial to connect{" "}
+            <strong className="font-semibold text-[#0B0D12]">{oauthClientLabel}</strong>{" "}
+            — you&apos;ll return right back automatically.
+          </div>
+        ) : null}
         {checkoutSuccess && (
           <div
             role="status"

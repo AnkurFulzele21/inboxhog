@@ -1,9 +1,13 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { decryptSecret } from "@inboxhog/shared";
+import { decryptSecret, sanitizeAuthNextPath } from "@inboxhog/shared";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
+import {
+  OAUTH_PENDING_COOKIE_NAME,
+  verifyPendingOAuthCookie,
+} from "@/lib/oauth-pending";
 
 const GOOGLE_STATE_COOKIE = "ih_google_oauth";
 const MAX_STATE_AGE_MS = 10 * 60 * 1000;
@@ -28,27 +32,6 @@ function safeRedirect(url: string, clearSecure: boolean): NextResponse {
     maxAge: 0,
   });
   return res;
-}
-
-function sanitizeNextPath(raw: unknown, canonicalOrigin: string): string {
-  const value = typeof raw === "string" ? raw.trim() : "";
-  if (
-    !value ||
-    value.length > 500 ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    /[\u0000-\u001f]/.test(value)
-  ) {
-    return "/dashboard";
-  }
-  try {
-    const resolved = new URL(value, canonicalOrigin);
-    if (resolved.origin !== canonicalOrigin) return "/dashboard";
-    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-  } catch {
-    return "/dashboard";
-  }
 }
 
 function timingSafeEqualsHex(a: string, b: string): boolean {
@@ -128,7 +111,17 @@ export async function GET(request: NextRequest) {
     return safeRedirect(failUrl, isSecure);
   }
 
-  const nextPath = sanitizeNextPath(parsedState.nextPath, canonicalOrigin);
+  const pendingOAuthReturnTo = verifyPendingOAuthCookie(
+    request.cookies.get(OAUTH_PENDING_COOKIE_NAME)?.value,
+    encryptionKey
+  );
+  let nextPath =
+    parsedState.nextPath === "__pending__"
+      ? (pendingOAuthReturnTo ?? "/dashboard")
+      : sanitizeAuthNextPath(parsedState.nextPath, canonicalOrigin, "/dashboard");
+  if (nextPath === "/dashboard" && pendingOAuthReturnTo) {
+    nextPath = pendingOAuthReturnTo;
+  }
 
   try {
     const tokenForm = new URLSearchParams({
