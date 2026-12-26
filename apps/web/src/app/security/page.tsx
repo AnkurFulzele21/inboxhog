@@ -111,9 +111,14 @@ export default function SecurityPage() {
               a time, preventing takeover attempts.
             </li>
             <li>
-              <strong className="font-semibold text-[#0B0D12]">CSRF &amp; origin checks:</strong>{" "}
-              Cookie-authenticated mutations enforce strict same-origin verification, and
-              Meta OAuth logins verify a signed HttpOnly CSRF state cookie.
+              <strong className="font-semibold text-[#0B0D12]">CSRF, OAuth cookies &amp; signed invites:</strong>{" "}
+              Cookie-authenticated mutations enforce strict same-origin verification.
+              Meta OAuth verifies a signed HttpOnly CSRF state cookie (
+              <code className="font-mono text-xs text-[#0B0D12]">inboxhog_meta_oauth_state</code>),
+              Google OAuth PKCE state is encrypted with AES-256-GCM inside{" "}
+              <code className="font-mono text-xs text-[#0B0D12]">ih_google_oauth</code>,
+              and workspace team invitations use HMAC-SHA256 signed tokens with 7-day
+              expiry.
             </li>
           </ul>
         </section>
@@ -166,12 +171,14 @@ export default function SecurityPage() {
             5. Infrastructure, Edge Protection &amp; Media Cleanup
           </h2>
           <p className="mt-2.5">
-            Production runs inside hardened containers behind a zero-open-port Cloudflare
-            Tunnel, protected by Cloudflare WAF and Turnstile bot checks on auth forms.
-            Reel MP4 uploads go directly to Cloudflare R2 via short-lived presigned URLs
-            and are cleaned up automatically by lifecycle policies post-publish. Audit logs
-            record account connections, disconnections, setting updates, and deletion
-            confirmations.
+            Production runs on dedicated Hostinger VPS compute inside hardened
+            containers behind a zero-open-port Cloudflare Tunnel, protected by Cloudflare
+            WAF and Turnstile bot checks on auth forms. Reel MP4 uploads and optional
+            profile avatars are stored in Cloudflare R2 via short-lived presigned URLs;
+            Reel MP4s are deleted immediately upon publish or cancel (backed by a 35-day
+            R2 lifecycle rule). Audit logs record account connections, disconnections,
+            setting updates, STOP/START opt-outs, in-dashboard feedback submissions,
+            cancellations, token revocations, and deletion confirmations.
           </p>
         </section>
 

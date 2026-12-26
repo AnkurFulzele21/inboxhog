@@ -151,8 +151,7 @@ export default async function DataDeletionPage(props: {
               Sign in to InboxHog and open{" "}
               <strong className="font-semibold text-[#0B0D12]">
                 Dashboard → Accounts
-              </strong>{" "}
-              (or <strong className="font-semibold text-[#0B0D12]">Settings → Channels</strong>).
+              </strong>.
             </li>
             <li>
               Click <strong className="font-semibold text-[#0B0D12]">Disconnect</strong>{" "}
@@ -257,7 +256,15 @@ export default async function DataDeletionPage(props: {
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0B0D12]">Pending/published Reel MP4s (R2)</td>
-                  <td className="px-4 py-3">Automatic lifecycle cleanup within 7 days</td>
+                  <td className="px-4 py-3">Deleted immediately on publish or cancel (35-day R2 lifecycle safety rule)</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Optional profile avatars (R2)</td>
+                  <td className="px-4 py-3">Deleted on replacement or within 7 business days of workspace erasure</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Team invitations, feedback logs &amp; OAuth/MCP grants</td>
+                  <td className="px-4 py-3">OAuth/API keys revocable immediately; invites &amp; logs purged with workspace erasure</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0B0D12]">Workspace profile &amp; CRM leads</td>

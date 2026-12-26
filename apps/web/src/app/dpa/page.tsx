@@ -7,7 +7,7 @@ import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Data Processing Addendum (DPA)",
   description:
-    "GDPR Article 28, UK GDPR, and India DPDP Act 2023 Data Processing Addendum and authorized sub-processors for InboxHog Cloud (Buildkar Media).",
+    "GDPR Article 28, UK GDPR, and India DPDP Act 2023 Data Processing Addendum and authorized sub-processors for InboxHog Cloud (Buildkar Media, GSTIN 27AILPF1568M1ZU).",
   alternates: { canonical: "/dpa" },
   openGraph: {
     type: "website",
@@ -33,8 +33,9 @@ const TOC = [
   { id: "toms", label: "3. Security measures (TOMs)" },
   { id: "sub-processors", label: "4. Authorized sub-processors" },
   { id: "transfers", label: "5. Cross-border transfers & SCCs" },
-  { id: "breach-dsr", label: "6. Breach notice & DSR help" },
-  { id: "termination", label: "7. Return & deletion" },
+  { id: "public-authority", label: "6. Public authority requests" },
+  { id: "breach-dsr", label: "7. Breach notice & DSR help" },
+  { id: "termination", label: "8. Return & deletion" },
 ] as const;
 
 export default function DpaPage() {
@@ -60,7 +61,7 @@ export default function DpaPage() {
         title="Data Processing"
         italicTitle="Addendum"
         effectiveDate={biz.effectiveDate}
-        summary={`This Data Processing Addendum ("DPA") forms part of the Terms of Service between you ("Customer" / Controller / Data Fiduciary) and ${biz.legalName} (${biz.udyamId}, "Processor" / Data Processor) wherever InboxHog Cloud processes personal data on your behalf.`}
+        summary={`This Data Processing Addendum ("DPA") forms part of the Terms of Service between you ("Customer" / Controller / Data Fiduciary) and ${biz.legalName} (GSTIN ${biz.gstin}, ${biz.udyamId}, "Processor" / Data Processor) wherever InboxHog Cloud processes personal data on your behalf.`}
         toc={TOC}
         activePath="/dpa"
       >
@@ -96,9 +97,11 @@ export default function DpaPage() {
               <dt className="inline font-semibold text-[#0B0D12]">Categories of personal data: </dt>
               <dd className="inline">
                 Instagram handles, scoped IDs, comment and DM text, voluntarily shared
-                names/emails, workspace login details, and technical audit metadata.
-                No special-category (sensitive) health, biometric, or financial card data
-                is intended to be processed inside DMs.
+                names/emails, workspace login details, team invitations and group
+                assignments, optional R2-hosted profile avatars, in-dashboard feedback
+                submissions, and technical audit metadata. No special-category (sensitive)
+                health, biometric, or financial card data is intended to be processed
+                inside DMs.
               </dd>
             </div>
           </dl>
@@ -179,9 +182,27 @@ export default function DpaPage() {
           </p>
         </section>
 
+        <section id="public-authority" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            6. Public Authority &amp; Government Request Handling
+          </h2>
+          <p className="mt-2.5">
+            In alignment with GDPR Article 28, EU SCC Clause 15, and Meta Platform data
+            handling standards, when {biz.legalName} receives a request from a public
+            authority or law-enforcement body for Customer Personal Data:
+          </p>
+          <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
+            <li>We review the legality, jurisdiction, and validity of the request before responding.</li>
+            <li>We challenge unlawful, overbroad, or non-binding requests where legal grounds exist.</li>
+            <li>We apply strict data minimization, disclosing only the minimum information required by a valid legal order.</li>
+            <li>We notify Customer promptly unless prohibited by applicable law or court order.</li>
+            <li>We document each request, the actors involved, legal reasoning, and our response.</li>
+          </ul>
+        </section>
+
         <section id="breach-dsr" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            6. Personal Data Breach Notice &amp; Data Subject Requests
+            7. Personal Data Breach Notice &amp; Data Subject Requests
           </h2>
           <p className="mt-2.5">
             We will notify Customer without undue delay — and within{" "}
@@ -196,7 +217,7 @@ export default function DpaPage() {
 
         <section id="termination" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            7. Deletion or Return on Termination &amp; Signed Copies
+            8. Deletion or Return on Termination &amp; Signed Copies
           </h2>
           <p className="mt-2.5">
             Upon termination or verified request via{" "}

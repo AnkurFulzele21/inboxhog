@@ -63,7 +63,7 @@ export default function TermsPage() {
         title="Terms of"
         italicTitle="Service"
         effectiveDate={biz.effectiveDate}
-        summary={`These Terms of Service form a binding agreement between you and ${biz.legalName} (${biz.entityType}, Udyam ${biz.udyamId}, ${biz.registeredAddress}) governing access to InboxHog Cloud (${biz.siteUrl}). Self-hosted deployments are governed separately by ${biz.license}.`}
+        summary={`These Terms of Service form a binding agreement between you and ${biz.legalName} (${biz.entityType}, GSTIN ${biz.gstin}, Udyam ${biz.udyamId}, ${biz.registeredAddress}) governing access to InboxHog Cloud (${biz.siteUrl}). Self-hosted deployments are governed separately by ${biz.license}.`}
         toc={TOC}
         activePath="/terms"
       >
@@ -141,8 +141,13 @@ export default function TermsPage() {
           <p className="mt-2.5">
             You retain full legal responsibility for your Reel videos, captions, trigger
             keywords, approved URL whitelists, knowledge base entries, and outbound DMs.
-            Automated AI outputs may occasionally contain inaccuracies; we recommend
-            testing new flows in{" "}
+            InboxHog enforces a hard <strong className="font-semibold text-[#0B0D12]">Approved URL Whitelist</strong>{" "}
+            check before sending AI replies and honors automated{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">STOP</code>{" "}
+            opt-outs and{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">START</code>{" "}
+            re-opt-ins automatically. Automated AI outputs may occasionally contain
+            inaccuracies; we recommend testing new flows in{" "}
             <strong className="font-semibold text-[#0B0D12]">Draft &amp; Approve</strong>{" "}
             mode before enabling Auto-Send, and enabling automated-assistant disclosure
             where required by local regulations or platform guidelines.
@@ -154,30 +159,44 @@ export default function TermsPage() {
             5. Subscriptions, Free Trial, Auto-Renewal &amp; Taxes
           </h2>
           <p className="mt-2.5">
-            Paid InboxHog Cloud subscriptions are processed via{" "}
-            <strong className="font-semibold text-[#0B0D12]">Dodo Payments</strong>{" "}
-            (global Merchant of Record handling international taxes and invoicing) or{" "}
-            <strong className="font-semibold text-[#0B0D12]">Razorpay</strong> (INR, UPI,
-            and card payments in India).
+            Paid InboxHog Cloud subscriptions are processed through one of two payment
+            channels depending on your region and currency selection:
           </p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>
-              <strong className="font-semibold text-[#0B0D12]">Free trial:</strong>{" "}
-              Eligible new workspaces may receive a 7-day free trial subject to fair-use
-              trial quotas.
+              <strong className="font-semibold text-[#0B0D12]">Dodo Payments (Global Merchant of Record):</strong>{" "}
+              processes USD and international card payments, handles applicable VAT/sales
+              tax calculation, and issues Dodo tax invoices.
             </li>
             <li>
-              <strong className="font-semibold text-[#0B0D12]">Auto-renewal:</strong>{" "}
-              Subscriptions renew automatically at the end of each monthly or annual
-              billing cycle at the stated plan rate unless cancelled before renewal.
+              <strong className="font-semibold text-[#0B0D12]">Razorpay (India — Direct Merchant):</strong>{" "}
+              processes INR, UPI, and domestic card payments directly for{" "}
+              <strong className="font-semibold text-[#0B0D12]">
+                {biz.legalName} (GSTIN {biz.gstin})
+              </strong>{" "}
+              and issues GST-compliant tax invoices/receipts.
             </li>
             <li>
-              <strong className="font-semibold text-[#0B0D12]">Cancellation &amp; refunds:</strong>{" "}
+              <strong className="font-semibold text-[#0B0D12]">7-day no-card free trial:</strong>{" "}
+              One trial per eligible new workspace on Starter or Pro with capped trial
+              quotas. <strong className="font-semibold text-[#0B0D12]">No credit card is required</strong>{" "}
+              and there is <strong className="font-semibold text-[#0B0D12]">zero automatic charge</strong>{" "}
+              when a trial expires.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Auto-renewal &amp; transparent pricing:</strong>{" "}
+              Paid subscriptions renew automatically at the end of each monthly or annual
+              billing cycle at the stated plan rate with zero hidden fees unless cancelled
+              before renewal.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Cancellation, refunds &amp; disputes:</strong>{" "}
               Cancel anytime from <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
-              or by emailing {biz.supportEmail}. Refund rules and 5–7 business day
-              processing timelines are specified in our{" "}
+              (effective at the end of your current billing period) or by emailing{" "}
+              {biz.supportEmail}. Refund rules, 5–7 business day processing timelines, and
+              chargeback/dispute resolution steps are specified in our{" "}
               <Link href="/refund" className="font-medium text-[#1D4ED8] hover:underline">
-                Refund Policy
+                Refund, Cancellation &amp; Delivery Policy
               </Link>
               .
             </li>

@@ -50,7 +50,7 @@ Include these details in your App Review reviewer notes:
 Ensure at least **1 successful Graph API call per scope** is logged in the past 30 days before submitting:
 
 1. **`instagram_basic`**
-   - Sign in to `https://inboxhog.com` → **Settings → Channels** showing the 4-bullet pre-OAuth permission disclosure → click **Connect Instagram** → complete Meta Login → show connected `@handle` and token status.
+   - Sign in to `https://inboxhog.com` → **Dashboard → Accounts** showing the 4-bullet pre-OAuth permission disclosure → click **Connect Instagram** → complete Meta Login → show connected `@handle` and token status.
 2. **`instagram_manage_comments`**
    - Create/open an Automation in `draft_approve` mode (no Follow-Gate) linked to a test Reel and keyword.
    - Comment the keyword from a tester account → show the webhook event and public comment reply queued/posted cleanly.

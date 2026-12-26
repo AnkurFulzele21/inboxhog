@@ -223,7 +223,7 @@ export async function handleMetaComplianceError(
         await notifyWorkspaceOwner(admin, {
           workspaceId: params.workspaceId,
           subject: `InboxHog: Sending paused for @${subjectHandle} (Meta safety shield)`,
-          html: `<p>InboxHog temporarily paused automated DM sending for <strong>@${safeHandle}</strong> for ${cooldownMins} minutes to protect your account from restrictions.</p><p><strong>Meta error:</strong> ${safeMsg}</p><p>You can review status or manually resume anytime in <strong>Dashboard → Settings → Channels</strong>.</p>`,
+          html: `<p>InboxHog temporarily paused automated DM sending for <strong>@${safeHandle}</strong> for ${cooldownMins} minutes to protect your account from restrictions.</p><p><strong>Meta error:</strong> ${safeMsg}</p><p>You can review status or manually resume anytime in <strong>Dashboard → Accounts</strong>.</p>`,
         });
       }
       return;
@@ -269,7 +269,7 @@ export async function handleMetaComplianceError(
         await notifyWorkspaceOwner(admin, {
           workspaceId: params.workspaceId,
           subject: `InboxHog: Reconnect @${subjectHandle} on Instagram`,
-          html: `<p>Your Instagram access token for <strong>@${safeHandle}</strong> expired or was revoked.</p><p>Reconnect in one click under <strong>Dashboard → Settings → Channels</strong> to resume Reels publishing and automated DMs.</p>`,
+          html: `<p>Your Instagram access token for <strong>@${safeHandle}</strong> expired or was revoked.</p><p>Reconnect in one click under <strong>Dashboard → Accounts</strong> to resume Reels publishing and automated DMs.</p>`,
         });
       }
       return;

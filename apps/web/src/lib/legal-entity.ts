@@ -31,11 +31,25 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     region: "United States / Global",
   },
   {
+    name: "Hostinger International Ltd.",
+    purpose:
+      "Dedicated VPS compute hosting serving the InboxHog Cloud web application, API, and Remote MCP endpoint",
+    dataProcessed: "Transient HTTP request payloads, application runtime logs, and encrypted environment secrets",
+    region: "EU / Global",
+  },
+  {
     name: "Supabase, Inc.",
     purpose:
       "Hosted PostgreSQL database with Row Level Security (RLS), authentication, and Realtime inbox delivery",
-    dataProcessed: "Workspace config, encrypted tokens, conversation threads, captured leads",
+    dataProcessed: "Workspace config, encrypted tokens, team memberships/invitations, conversation threads, captured leads",
     region: "United States / EU / Asia-Pacific",
+  },
+  {
+    name: "Google LLC (Google OAuth 2.0 / OIDC)",
+    purpose:
+      "Optional single sign-on authentication for InboxHog Cloud workspace login",
+    dataProcessed: "Email address, display name, and profile avatar URL (only when you choose Sign in with Google)",
+    region: "United States / Global",
   },
   {
     name: "Upstash, Inc. (QStash)",
@@ -47,37 +61,58 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
   {
     name: "Cloudflare, Inc.",
     purpose:
-      "Edge network, DNS/WAF, R2 object storage for presigned Reel MP4 uploads, and Turnstile bot protection",
-    dataProcessed: "Uploaded Reel video files (auto-deleted post-publish), request IP metadata",
+      "Edge network, DNS/WAF, Cloudflare Tunnel ingress, Cloudflare Email Routing (support@inboxhog.com), R2 object storage for Reel MP4 uploads and optional profile avatars, and Turnstile bot protection",
+    dataProcessed: "Uploaded Reel video files (auto-deleted post-publish/cancel), optional profile avatars, email routing metadata, request IP metadata",
     region: "Global Edge Network",
   },
   {
-    name: "AI Model Providers (OpenAI, Anthropic, Google Gemini)",
+    name: "Google LLC (Gemini API)",
     purpose:
-      "Optional DM drafting and lead qualification inside workspace Automations (or via customer BYO API key)",
+      "Default managed AI model provider for optional DM drafting and lead qualification inside workspace Automations (or via customer BYO key)",
+    dataProcessed: "Recent DM thread context, workspace knowledge snippets, approved link labels",
+    region: "United States / Global",
+  },
+  {
+    name: "OpenAI, L.L.C. & Anthropic, PBC",
+    purpose:
+      "Optional AI model providers used strictly when a workspace configures a bring-your-own (BYO) API key on Agency or self-hosted deployments",
     dataProcessed: "Recent DM thread context, workspace knowledge snippets, approved link labels",
     region: "United States / Global",
   },
   {
     name: "Dodo Payments",
     purpose:
-      "Global Merchant of Record for subscription billing, tax calculation, invoicing, and refunds",
+      "Global Merchant of Record for USD/international subscription billing, VAT/sales tax calculation, invoicing, and refunds",
     dataProcessed: "Customer email, billing country, subscription plan, tax/invoice metadata",
     region: "Global",
   },
   {
     name: "Razorpay Software Pvt. Ltd.",
     purpose:
-      "Payment processing for INR, UPI, and card subscriptions in India",
+      "Payment processing for INR, UPI, and domestic card subscriptions in India (direct merchant: Buildkar Media, GSTIN 27AILPF1568M1ZU)",
     dataProcessed: "Customer email, phone, billing address, subscription ID, payment status",
     region: "India",
   },
   {
     name: "Resend, Inc.",
     purpose:
-      "Transactional email delivery for authentication links, billing notices, and workspace alerts",
-    dataProcessed: "Recipient email address, transactional message body",
+      "Transactional email delivery for authentication links, team invitation emails, onboarding welcome emails, 2-hour streak expiry reminders, billing notices, and in-dashboard feedback forwarding",
+    dataProcessed: "Recipient email address, team invite metadata, transactional message body",
     region: "United States / Global",
+  },
+  {
+    name: "PostHog, Inc.",
+    purpose:
+      "Cookieless in-memory product funnel analytics and server-side conversion telemetry (session recording disabled)",
+    dataProcessed: "Anonymized/pseudonymous page views, funnel events, and server-side checkout/trial conversion events (no cookies)",
+    region: "United States (us.i.posthog.com)",
+  },
+  {
+    name: "DataFast",
+    purpose:
+      "Privacy-first revenue attribution linking signups and paid subscriptions back to acquisition channels",
+    dataProcessed: "First-party visitor attribution ID (datafast_visitor_id cookie when enabled), referrer/UTM parameters, and conversion metadata",
+    region: "Global (datafa.st)",
   },
 ] as const;
 
@@ -155,7 +190,7 @@ export function getBusinessIdentity(): BusinessIdentity {
     responseSla: "Within 24 business hours",
     jurisdiction: "Gadchiroli, Maharashtra, India",
     license: "GNU AGPL-3.0-only",
-    effectiveDate: "December 25, 2026",
+    effectiveDate: "December 26, 2026",
     metaDisclaimer:
       "InboxHog is operated by Buildkar Media and is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc. or Instagram.",
   };

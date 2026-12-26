@@ -36,9 +36,10 @@ const TOC = [
   { id: "sub-processors", label: "6. Sub-processors" },
   { id: "transfers", label: "7. International transfers" },
   { id: "retention", label: "8. Retention & deletion" },
-  { id: "breach-children", label: "9. Breach notice & children" },
-  { id: "regional-rights", label: "10. GDPR, CCPA & DPDP rights" },
-  { id: "grievance", label: "11. Grievance Officer" },
+  { id: "public-authority", label: "9. Public authority requests" },
+  { id: "breach-children", label: "10. Breach notice & children" },
+  { id: "regional-rights", label: "11. GDPR, CCPA & DPDP rights" },
+  { id: "grievance", label: "12. Grievance Officer" },
 ] as const;
 
 export default function PrivacyPage() {
@@ -64,7 +65,7 @@ export default function PrivacyPage() {
         title="Privacy"
         italicTitle="Policy"
         effectiveDate={biz.effectiveDate}
-        summary={`This Privacy Policy explains how ${biz.legalName} (${biz.entityType}, Udyam ${biz.udyamId}), operating InboxHog Cloud (${biz.siteUrl}), collects, encrypts, processes, retains, and deletes personal data. Self-hosted deployments under ${biz.license} run directly on your own infrastructure under your own privacy policy.`}
+        summary={`This Privacy Policy explains how ${biz.legalName} (${biz.entityType}, GSTIN ${biz.gstin}, Udyam ${biz.udyamId}), operating InboxHog Cloud (${biz.siteUrl}), collects, encrypts, processes, retains, and deletes personal data. Self-hosted deployments under ${biz.license} run directly on your own infrastructure under your own privacy policy.`}
         toc={TOC}
         activePath="/privacy"
       >
@@ -79,9 +80,13 @@ export default function PrivacyPage() {
           </p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>
-              <strong className="font-semibold text-[#0B0D12]">Account &amp; workspace data:</strong>{" "}
-              email address, authentication IDs, optional profile name/avatar/job title,
-              workspace name, timezone, team role, and subscription plan status.
+              <strong className="font-semibold text-[#0B0D12]">Account, profile &amp; team data:</strong>{" "}
+              email address, authentication IDs (including Google OAuth email, display name,
+              and avatar URL when you sign in with Google), optional bio, job title, and
+              R2-hosted profile avatar, workspace name, timezone, team memberships and
+              invitations (<code className="font-mono text-xs">workspace_members</code>,{" "}
+              <code className="font-mono text-xs">workspace_invitations</code>), group
+              assignments, and subscription plan status.
             </li>
             <li>
               <strong className="font-semibold text-[#0B0D12]">Instagram connection data:</strong>{" "}
@@ -94,6 +99,13 @@ export default function PrivacyPage() {
               Automation keywords, approved URL whitelists, scheduled Reel metadata and
               captions, uploaded MP4 files during scheduling, incoming comment/DM webhook
               events, AI draft replies, manual replies, and leads captured in your CRM.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Support, feedback &amp; transactional comms:</strong>{" "}
+              in-dashboard Feedback and &ldquo;Ask Ankur&rdquo; submissions (stored in{" "}
+              <code className="font-mono text-xs">audit_logs</code> and forwarded via
+              Resend/ops alert), onboarding welcome emails, team invite emails, and
+              optional 2-hour publishing-streak expiry reminders.
             </li>
             <li>
               <strong className="font-semibold text-[#0B0D12]">Agent &amp; billing records:</strong>{" "}
@@ -160,6 +172,15 @@ export default function PrivacyPage() {
               </tbody>
             </table>
           </div>
+          <p className="mt-3 text-sm">
+            InboxHog Cloud uses Meta Unified Login scopes (<code className="font-mono text-xs">instagram_basic</code>,{" "}
+            <code className="font-mono text-xs">instagram_manage_comments</code>,{" "}
+            <code className="font-mono text-xs">instagram_manage_messages</code>,{" "}
+            <code className="font-mono text-xs">instagram_content_publish</code>); self-hosted
+            or legacy Instagram Business Login deployments map equivalently to the{" "}
+            <code className="font-mono text-xs">instagram_business_*</code> scope family.{" "}
+            {biz.metaDisclaimer}
+          </p>
           <ul className="mt-4 list-disc space-y-1.5 pl-5">
             <li>
               <strong className="font-semibold text-[#0B0D12]">Zero ad/profiling use:</strong>{" "}
@@ -177,7 +198,13 @@ export default function PrivacyPage() {
               <strong className="font-semibold text-[#0B0D12]">Immediate revocation:</strong>{" "}
               Disconnect any account in <strong className="font-semibold text-[#0B0D12]">Dashboard → Accounts</strong>{" "}
               or remove InboxHog inside Instagram Settings. On disconnect, we unsubscribe
-              app webhooks and purge encrypted OAuth tokens immediately.
+              app webhooks, purge encrypted OAuth tokens immediately, and cascade-delete
+              the connected account&apos;s Automations, scheduled posts, and synced DM
+              threads (matching our{" "}
+              <Link href="/data-deletion" className="font-medium text-[#1D4ED8] hover:underline">
+                Data Deletion Instructions
+              </Link>
+              ).
             </li>
           </ul>
         </section>
@@ -241,9 +268,22 @@ export default function PrivacyPage() {
             <strong className="font-semibold text-[#0B0D12]">Draft &amp; Approve</strong>{" "}
             mode, can pause AI per thread instantly by sending a manual reply, and may
             enable the <strong className="font-semibold text-[#0B0D12]">automated-assistant disclosure</strong>{" "}
-            toggle under <strong className="font-semibold text-[#0B0D12]">Dashboard → AI → Skills &amp; goals</strong>.
+            toggle under <strong className="font-semibold text-[#0B0D12]">Dashboard → InboxHog AI → Skills &amp; goals</strong>.
             Recipients can opt out of automated messages anytime by replying{" "}
-            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">STOP</code>.
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">STOP</code>{" "}
+            (or <code className="font-mono text-xs">STOP ALL</code>,{" "}
+            <code className="font-mono text-xs">UNSUBSCRIBE</code>,{" "}
+            <code className="font-mono text-xs">UNSUB</code>,{" "}
+            <code className="font-mono text-xs">OPT OUT</code>,{" "}
+            <code className="font-mono text-xs">CANCEL</code>,{" "}
+            <code className="font-mono text-xs">NO MORE</code>,{" "}
+            <code className="font-mono text-xs">QUIT</code>,{" "}
+            <code className="font-mono text-xs">END</code>, or{" "}
+            <code className="font-mono text-xs">REMOVE ME</code>) and re-opt-in by replying{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">START</code>{" "}
+            (or <code className="font-mono text-xs">RESUME</code>,{" "}
+            <code className="font-mono text-xs">UNSTOP</code>,{" "}
+            <code className="font-mono text-xs">OPT IN</code>).
           </p>
         </section>
 
@@ -280,8 +320,12 @@ export default function PrivacyPage() {
             </table>
           </div>
           <p className="mt-3 text-sm">
-            We use strictly necessary cookies only — no advertising or cross-site tracking
-            pixels. Review our{" "}
+            We use essential first-party cookies for auth, OAuth security, and workspace/account
+            selection, cookieless in-memory PostHog analytics (session recording disabled),
+            and a privacy-first first-party attribution cookie (
+            <code className="font-mono text-xs">datafast_visitor_id</code>) when DataFast
+            is enabled — with zero third-party advertising or cross-site tracking pixels.
+            Review our{" "}
             <Link href="/cookies" className="font-medium text-[#1D4ED8] hover:underline">
               Cookie &amp; Local Storage Policy
             </Link>
@@ -322,7 +366,19 @@ export default function PrivacyPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0B0D12]">Uploaded Reel MP4 files (R2)</td>
-                  <td className="px-4 py-3">Auto-deleted via lifecycle rule (within 7 days of publish/cancel)</td>
+                  <td className="px-4 py-3">Deleted immediately on publish or cancel (35-day R2 lifecycle safety rule)</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Optional profile avatars (R2)</td>
+                  <td className="px-4 py-3">Retained while account is active; deleted on replacement or account erasure</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Team invitations</td>
+                  <td className="px-4 py-3">7-day token expiry or deleted immediately on acceptance/revocation</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Feedback &amp; security audit logs</td>
+                  <td className="px-4 py-3">Retained up to 12 months for support, security, and opt-out compliance proof</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0B0D12]">Conversations, Automations &amp; Leads</td>
@@ -330,7 +386,7 @@ export default function PrivacyPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0B0D12]">Static API keys &amp; OAuth grants</td>
-                  <td className="px-4 py-3">Revocable immediately in Dashboard → Agents</td>
+                  <td className="px-4 py-3">Revocable immediately in Dashboard → Agent Connect</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-medium text-[#0B0D12]">Tax invoices &amp; payment records</td>
@@ -348,9 +404,53 @@ export default function PrivacyPage() {
           </p>
         </section>
 
+        <section id="public-authority" className="scroll-mt-24">
+          <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
+            9. Public Authority &amp; Government Data Requests
+          </h2>
+          <p className="mt-2.5">
+            {biz.legalName} maintains formal internal policies governing any demand or
+            request from public authorities or law enforcement for personal data:
+          </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Legal validity review:</strong>{" "}
+              Every request undergoes mandatory review to verify legal authority, proper
+              jurisdiction, and procedural validity before any response is considered.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Challenging unlawful requests:</strong>{" "}
+              We commit to challenging, narrowing, or refusing any request that appears
+              unlawful, overbroad, ambiguous, or non-binding under applicable law.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Data minimization:</strong>{" "}
+              When compelled by a valid legal order, we disclose only the strict minimum
+              categories and volume of personal data specifically required.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Customer notice:</strong>{" "}
+              We promptly notify affected workspace owners unless explicitly prohibited by
+              applicable law or court order.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Written documentation:</strong>{" "}
+              We maintain an internal record of every public-authority request, including
+              the requesting agency, actors involved, legal reasoning, and our response.
+            </li>
+          </ul>
+          <p className="mt-2.5 text-sm">
+            Official legal notices or public-authority requests should be directed to{" "}
+            <a href={`mailto:${biz.supportEmail}`} className="font-medium text-[#1D4ED8] hover:underline">
+              {biz.supportEmail}
+            </a>{" "}
+            (subject: <strong>&ldquo;Legal / Public Authority Request&rdquo;</strong>).
+          </p>
+        </section>
+
         <section id="breach-children" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            9. Breach Notification &amp; Children&apos;s Privacy
+            10. Breach Notification &amp; Children&apos;s Privacy
           </h2>
           <p className="mt-2.5">
             If we become aware of a confirmed personal data breach affecting your
@@ -365,8 +465,19 @@ export default function PrivacyPage() {
 
         <section id="regional-rights" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            10. Regional Privacy Rights (GDPR, CCPA/CPRA &amp; India DPDP Act 2023)
+            11. Regional Privacy Rights (GDPR, CCPA/CPRA &amp; India DPDP Act 2023)
           </h2>
+          <p className="mt-2.5 text-sm">
+            <strong className="font-semibold text-[#0B0D12]">Controller vs. Processor roles:</strong>{" "}
+            {biz.legalName} acts as a <strong>Data Controller / Data Fiduciary</strong> for
+            your workspace account, billing, support, and security records, and as a{" "}
+            <strong>Data Processor</strong> for end-user Instagram comments, DMs, and
+            captured leads processed strictly on your behalf under our{" "}
+            <Link href="/dpa" className="font-medium text-[#1D4ED8] hover:underline">
+              Data Processing Addendum
+            </Link>
+            .
+          </p>
           <div className="mt-3 space-y-4">
             <div className="rounded-2xl border border-[#E4E7EC] bg-[#F7F8FA] p-5">
               <h3 className="text-base font-semibold text-[#0B0D12]">
@@ -398,11 +509,16 @@ export default function PrivacyPage() {
               <p className="mt-1.5 text-sm leading-relaxed">
                 The Data Fiduciary for InboxHog Cloud is{" "}
                 <strong className="font-semibold text-[#0B0D12]">
-                  {biz.legalName} ({biz.udyamId})
+                  {biz.legalName} (GSTIN {biz.gstin} · {biz.udyamId})
                 </strong>
                 , {biz.registeredAddress}. You may exercise rights of access, correction,
                 erasure, consent withdrawal, nomination, and grievance redressal using the
-                contact details below.
+                contact details below. If a grievance remains unresolved, you also retain
+                the right to escalate a complaint to the{" "}
+                <strong className="font-semibold text-[#0B0D12]">
+                  Data Protection Board of India
+                </strong>{" "}
+                under the Digital Personal Data Protection Act, 2023.
               </p>
             </div>
           </div>
@@ -410,7 +526,7 @@ export default function PrivacyPage() {
 
         <section id="grievance" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            11. Privacy Contact &amp; Grievance Officer
+            12. Privacy Contact &amp; Grievance Officer
           </h2>
           <p className="mt-2.5">
             Direct all privacy requests, data exports, erasure requests, or complaints to
@@ -419,7 +535,7 @@ export default function PrivacyPage() {
           <ul className="mt-3 space-y-1.5 text-sm text-[#0B0D12]">
             <li>
               <strong>Name:</strong> {biz.grievanceOfficer} ({biz.legalName} ·{" "}
-              <span className="font-mono text-xs">{biz.udyamId}</span>)
+              <span className="font-mono text-xs">GSTIN {biz.gstin} · {biz.udyamId}</span>)
             </li>
             <li>
               <strong>Address:</strong> {biz.registeredAddress}

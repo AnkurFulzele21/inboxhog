@@ -23,7 +23,7 @@
 What happens in the loop:
 1. Schedule an Instagram Reel (direct-to-R2 upload) with a multi-step Automation attached.
 2. A viewer comments your keyword → InboxHog posts a rotated public reply + Private Reply DM (3–15s anti-ban jitter).
-3. Your AI Closer qualifies the lead (strictly link-allowlisted, prompt-injection guarded), captures their email in `/dashboard/leads`, and pauses itself immediately if you reply manually.
+3. Your AI Closer qualifies the lead (strictly link-allowlisted, prompt-injection guarded), captures their email in Contacts (`/dashboard/leads`), and pauses itself immediately if you reply manually.
 
 ---
 
@@ -49,14 +49,15 @@ npx inboxhog whoami
 npx inboxhog logout
 
 # List existing Automations or create a multi-step Comment-to-DM Automation
-npx inboxhog playbooks:list --json
-npx inboxhog playbooks:create --keyword GUIDE --offer https://yourbrand.com/guide --mode draft_approve --json
+npx inboxhog playbooks:list --json          # alias: automations:list
+npx inboxhog playbooks:create --keyword GUIDE --offer https://yourbrand.com/guide --mode draft_approve --json  # alias: automations:create
 
 # Upload & schedule an Instagram Reel
 npx inboxhog reels:schedule --video ./demo.mp4 --caption "Comment GUIDE" --at 2026-12-25T15:00:00Z --json
 
-# Inspect inbox, approve drafts, export hot leads, check daily stats
+# Inspect inbox (or single thread), approve drafts, export hot leads, check daily stats
 npx inboxhog inbox:list --status pending_drafts --json
+npx inboxhog inbox:list --conversation <uuid> --json
 npx inboxhog inbox:reply --conversation <uuid> --approve --json
 npx inboxhog leads:export --intent hot --format csv
 npx inboxhog stats:daily --json
@@ -121,7 +122,7 @@ See [`docs/DEPLOY_TEMPLATES.md`](./docs/DEPLOY_TEMPLATES.md) for step-by-step de
 | Instagram API | Meta Graph API (`v27.0` Unified Login & legacy) |
 | Anti-Ban Queue & Scheduler | Upstash QStash (3–15s jitter + retries) |
 | Video Storage | Cloudflare R2 (AWS SigV4 presigned direct uploads) |
-| AI Closer | Google Gemini (`gemini-3.5-flash-lite`), OpenAI, or Anthropic (+ BYO key) |
+| AI Closer | Google Gemini (`gemini-flash-lite-latest`, fallbacks: `gemini-3.5-flash-lite`, `gemini-flash-latest`), OpenAI (`gpt-4o-mini`), or Anthropic (`claude-haiku-4-5-20251001`) (+ BYO key) |
 | Billing (Cloud optional) | Dodo Payments (Merchant of Record) & Razorpay (India INR/UPI/cards) |
 | Alerts & Monitoring | Resend + structured JSON logs + `ERROR_MONITOR_WEBHOOK_URL` |
 

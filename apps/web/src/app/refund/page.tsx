@@ -7,7 +7,7 @@ import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Refund, Cancellation & Delivery Policy",
   description:
-    "Instant digital SaaS delivery, 7-day free trial, easy cancellation, and transparent 7-day refund policy for InboxHog Cloud (Buildkar Media, Razorpay & Dodo Payments).",
+    "Instant digital SaaS delivery, 7-day no-card free trial, easy cancellation, and transparent 7-day refund policy for InboxHog Cloud (Buildkar Media, GSTIN 27AILPF1568M1ZU, Razorpay & Dodo Payments).",
   alternates: { canonical: "/refund" },
   openGraph: {
     type: "website",
@@ -59,7 +59,7 @@ export default function RefundPolicyPage() {
         title="Refund, Cancellation &"
         italicTitle="Delivery Policy"
         effectiveDate={biz.effectiveDate}
-        summary={`This policy governs all paid InboxHog Cloud subscriptions operated by ${biz.legalName} (${biz.udyamId}, ${biz.city}, ${biz.state}, ${biz.country}) and processed via Dodo Payments (global Merchant of Record) or Razorpay (India · INR, UPI, and cards). Self-hosted deployments under ${biz.license} are free forever.`}
+        summary={`This policy governs all paid InboxHog Cloud subscriptions operated by ${biz.legalName} (GSTIN ${biz.gstin}, ${biz.udyamId}, ${biz.city}, ${biz.state}, ${biz.country}) and processed via Dodo Payments (global Merchant of Record) or Razorpay (India · INR, UPI, and domestic cards). Self-hosted deployments under ${biz.license} are free forever.`}
         toc={TOC}
         activePath="/refund"
       >
@@ -92,12 +92,15 @@ export default function RefundPolicyPage() {
             2. Free Trial &amp; Subscription Cancellation
           </h2>
           <p className="mt-2.5">
-            Eligible new workspaces may activate a 7-day free trial before committing to a
-            recurring subscription. You can cancel anytime from{" "}
+            Eligible new workspaces may activate a one-time 7-day free trial on Starter or
+            Pro with <strong className="font-semibold text-[#0B0D12]">no credit card required</strong>{" "}
+            and <strong className="font-semibold text-[#0B0D12]">zero automatic charge</strong>{" "}
+            when the trial ends. You can cancel any paid subscription anytime from{" "}
             <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>{" "}
             (or by emailing {biz.supportEmail}) before your next renewal date.
             Cancellation takes effect at the end of your current paid billing period, stops
-            all future recurring charges, and never carries a cancellation penalty.
+            all future recurring charges, and never carries hidden fees or cancellation
+            penalties.
           </p>
         </section>
 
@@ -123,7 +126,7 @@ export default function RefundPolicyPage() {
                   <td className="px-4 py-3">Full 100% refund once verified</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Subsequent renewal after 7 days</td>
+                  <td className="px-4 py-3 font-medium text-[#0B0D12]">Subsequent recurring renewals (monthly or annual)</td>
                   <td className="px-4 py-3">Non-refundable once quotas/period begin (except where required by law)</td>
                 </tr>
                 <tr>
@@ -150,9 +153,23 @@ export default function RefundPolicyPage() {
             qualify for the same 7-day full refund guarantee from the initial annual
             charge. You may upgrade or change plans anytime from{" "}
             <strong className="font-semibold text-[#0B0D12]">Dashboard → Billing</strong>.
-            Official receipts and tax invoices (showing {biz.legalName} / Merchant of
-            Record details) are issued automatically after each payment.
           </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Dodo Payments (Global Merchant of Record):</strong>{" "}
+              handles USD/international refund execution, VAT/sales tax adjustments, and
+              automated tax invoices.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Razorpay (India INR / UPI / Cards):</strong>{" "}
+              handles domestic INR/UPI refunds (typically 5–7 business days to original
+              source) with GST-compliant receipts and credit notes issued by{" "}
+              <strong className="font-semibold text-[#0B0D12]">
+                {biz.legalName} (GSTIN {biz.gstin})
+              </strong>
+              .
+            </li>
+          </ul>
         </section>
 
         <section id="disputes" className="scroll-mt-24">

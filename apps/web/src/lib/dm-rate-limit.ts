@@ -107,7 +107,7 @@ export function formatDmBudgetBlockReason(
     case "daily_cap":
       return `Daily anti-ban DM cap reached (${maxDaily}/24h).`;
     case "account_unavailable":
-      return "Instagram account is inactive or needs reconnection in Settings → Channels.";
+      return "Instagram account is inactive or needs reconnection in Dashboard → Accounts.";
     default:
       return "Unable to reserve DM sending budget.";
   }

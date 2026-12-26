@@ -190,6 +190,19 @@ export default function ContactPage() {
             <Link href="/acceptable-use" className="font-medium text-[#1D4ED8] hover:underline">
               Acceptable Use Policy
             </Link>
+            . Legal notices, GDPR/DPDP data subject requests, and public-authority data
+            requests may also be directed to{" "}
+            <a href={`mailto:${biz.supportEmail}`} className="font-medium text-[#1D4ED8] hover:underline">
+              {biz.supportEmail}
+            </a>{" "}
+            — see our{" "}
+            <Link href="/privacy#public-authority" className="font-medium text-[#1D4ED8] hover:underline">
+              Public Authority Requests policy
+            </Link>{" "}
+            and{" "}
+            <Link href="/dpa" className="font-medium text-[#1D4ED8] hover:underline">
+              DPA
+            </Link>
             .
           </p>
         </section>

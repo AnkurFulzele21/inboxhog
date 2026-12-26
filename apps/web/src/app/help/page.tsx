@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Help Center — InboxHog",
     description:
-      "Guides for connecting Instagram, Playbooks, Reel scheduling, AI guardrails, CLI, and Remote MCP.",
+      "Guides for connecting Instagram, Automations, Reel scheduling, AI guardrails, CLI, and Remote MCP.",
     images: ["/brand/inboxhog-og.png"],
   },
 };

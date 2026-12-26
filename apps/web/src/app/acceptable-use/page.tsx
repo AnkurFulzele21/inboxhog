@@ -58,7 +58,7 @@ export default function AcceptableUsePage() {
         title="Acceptable Use &"
         italicTitle="Anti-Spam Policy"
         effectiveDate={biz.effectiveDate}
-        summary={`To protect creators, recipients, and platform integrity, every InboxHog Cloud workspace operated on ${biz.siteUrl} must follow this Acceptable Use & Anti-Spam Policy alongside Meta's Platform Terms and Instagram Community Guidelines.`}
+        summary={`To protect creators, recipients, and platform integrity, every InboxHog Cloud workspace operated on ${biz.siteUrl} must follow this Acceptable Use & Anti-Spam Policy alongside Meta's Platform Terms and Instagram Community Guidelines. ${biz.metaDisclaimer}`}
         toc={TOC}
         activePath="/acceptable-use"
       >
@@ -78,17 +78,32 @@ export default function AcceptableUsePage() {
               within 7 days.
             </li>
             <li>
-              <strong className="font-semibold text-[#0B0D12]">Mandatory opt-out honoring:</strong>{" "}
+              <strong className="font-semibold text-[#0B0D12]">Mandatory opt-out &amp; re-opt-in honoring:</strong>{" "}
               When any recipient replies{" "}
               <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">STOP</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">STOP ALL</code>,{" "}
               <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">UNSUBSCRIBE</code>,{" "}
-              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">CANCEL</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">UNSUB</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">OPTOUT</code>,{" "}
               <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">OPT OUT</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">CANCEL</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">NO MORE</code>,{" "}
               <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">QUIT</code>,{" "}
               <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">END</code>, or{" "}
               <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">REMOVE ME</code>,
               InboxHog immediately marks the contact unsubscribed and pauses automated
-              replies. You may not attempt to bypass or override an active opt-out.
+              replies. Automation resumes only if the recipient explicitly replies{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">START</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">RESUME</code>,{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">UNSTOP</code>, or{" "}
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">OPT IN</code>.
+              You may not attempt to bypass or override an active opt-out.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">AI disclosure toggle:</strong>{" "}
+              Where local rules or brand guidelines require automated-assistant
+              disclosure, enable <strong className="font-semibold text-[#0B0D12]">discloseAiAssistant</strong>{" "}
+              under <strong className="font-semibold text-[#0B0D12]">Dashboard → InboxHog AI → Skills &amp; goals</strong>.
             </li>
           </ul>
         </section>

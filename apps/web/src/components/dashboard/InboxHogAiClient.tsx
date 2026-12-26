@@ -72,7 +72,7 @@ const STARTER_KNOWLEDGE_PRESETS: Array<{
     desc: "Answer common cost, refund, and plan questions accurately.",
     title: "Pricing & plans FAQ",
     content:
-      "Starter covers 1 Instagram account with unlimited Reel automations. Pro unlocks 3 accounts, AI replies, and MCP access. Cancel anytime before your next billing cycle.",
+      "Starter ($29/mo) covers 1 Instagram account, AI replies (250/mo), and Remote MCP/CLI access. Pro ($79/mo) unlocks 5 Instagram accounts, Static API Keys, and Outgoing Webhooks. Cancel anytime before your next billing cycle.",
     icon: ChatCircleText,
   },
   {

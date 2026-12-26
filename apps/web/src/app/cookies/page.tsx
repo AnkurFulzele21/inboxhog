@@ -7,7 +7,7 @@ import { buildLegalPageGraph, serializeJsonLd } from "@/lib/seo-schema";
 export const metadata: Metadata = {
   title: "Cookie & Local Storage Policy",
   description:
-    "Exact inventory of strictly necessary first-party cookies and local browser storage used by InboxHog Cloud. Zero advertising or cross-site tracking cookies.",
+    "Exact inventory of essential first-party cookies, browser storage keys, cookieless PostHog analytics, and first-party DataFast attribution on InboxHog Cloud. Zero ad trackers.",
   alternates: { canonical: "/cookies" },
   openGraph: {
     type: "website",
@@ -16,19 +16,19 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "Cookie & Local Storage Policy — InboxHog",
     description:
-      "Strictly necessary authentication, CSRF, and bot-protection cookies only — zero ad trackers.",
+      "Essential auth/OAuth/workspace cookies, cookieless PostHog, and privacy-first DataFast attribution — zero ad trackers.",
     images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "InboxHog Cookie Policy" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Cookie & Local Storage Policy — InboxHog",
-    description: "Strictly necessary cookies only — zero advertising trackers on InboxHog Cloud.",
+    description: "Exact cookies, localStorage, and sessionStorage inventory for InboxHog Cloud.",
     images: ["/brand/inboxhog-og.png"],
   },
 };
 
 const TOC = [
-  { id: "summary", label: "1. Strictly necessary only" },
+  { id: "summary", label: "1. Cookie categories" },
   { id: "cookie-table", label: "2. Cookies & storage inventory" },
   { id: "no-trackers", label: "3. What we never use" },
   { id: "manage", label: "4. Managing browser cookies" },
@@ -46,7 +46,7 @@ export default function CookiesPage() {
             buildLegalPageGraph({
               name: "Cookie & Local Storage Policy",
               description:
-                "Complete inventory of strictly necessary cookies and local storage used on inboxhog.com.",
+                "Complete inventory of cookies, localStorage, and sessionStorage used on inboxhog.com.",
               path: "/cookies",
             })
           ),
@@ -57,22 +57,36 @@ export default function CookiesPage() {
         title="Cookie & Local"
         italicTitle="Storage Policy"
         effectiveDate={biz.effectiveDate}
-        summary="InboxHog uses strictly necessary first-party cookies and minimal browser storage required to keep you signed in, verify OAuth logins securely, and block automated login abuse. We do not use advertising cookies or cross-site tracking pixels."
+        summary="InboxHog uses essential first-party cookies for sign-in, OAuth security, and workspace/account selection, minimal browser storage for onboarding and checkout recovery, cookieless in-memory PostHog analytics, and a first-party DataFast revenue-attribution cookie when enabled. We never use third-party advertising cookies or cross-site tracking pixels."
         toc={TOC}
         activePath="/cookies"
       >
         <section id="summary" className="scroll-mt-24">
           <h2 className="font-editorial-serif text-2xl font-normal text-[#0B0D12]">
-            1. Why Consent Banners Aren&apos;t Needed for Strictly Necessary Cookies
+            1. Cookie &amp; Analytics Categories
           </h2>
-          <p className="mt-2.5">
-            Under the EU ePrivacy Directive, UK PECR, GDPR, and India&apos;s DPDP Act
-            2023, cookies strictly necessary to provide a service explicitly requested by
-            the user (authentication, CSRF protection, session continuity, and bot
-            prevention) do not require advertising consent. If InboxHog ever introduces
-            non-essential analytics or marketing cookies, we will update this policy and
-            obtain opt-in consent before loading them.
-          </p>
+          <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Strictly necessary / functional cookies:</strong>{" "}
+              Required for authentication, OAuth CSRF/PKCE protection, bot mitigation, and
+              remembering your active workspace and selected Instagram account inside the
+              dashboard. Under EU ePrivacy/UK PECR/GDPR and India&apos;s DPDP Act 2023,
+              strictly necessary cookies do not require advertising consent.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Cookieless product analytics (PostHog):</strong>{" "}
+              Configured strictly in memory (<code className="font-mono text-xs">persistence: &quot;memory&quot;</code>)
+              with session recording disabled — sets zero browser cookies or persistent
+              localStorage identifiers.
+            </li>
+            <li>
+              <strong className="font-semibold text-[#0B0D12]">Privacy-first attribution (DataFast):</strong>{" "}
+              When enabled, sets a first-party <code className="font-mono text-xs">datafast_visitor_id</code>{" "}
+              cookie solely to attribute signups and paid subscriptions back to our own
+              pages and campaigns. Never shared with ad networks or used for cross-site
+              retargeting.
+            </li>
+          </ul>
         </section>
 
         <section id="cookie-table" className="scroll-mt-24">
@@ -80,11 +94,11 @@ export default function CookiesPage() {
             2. Cookies &amp; Browser Storage Inventory
           </h2>
           <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E4E7EC]">
-            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-[#0B0D12]">
                   <th className="px-4 py-3 font-semibold">Name / Prefix</th>
-                  <th className="px-4 py-3 font-semibold">Type &amp; Provider</th>
+                  <th className="px-4 py-3 font-semibold">Type &amp; Attributes</th>
                   <th className="px-4 py-3 font-semibold">Purpose</th>
                   <th className="px-4 py-3 font-semibold">Duration</th>
                 </tr>
@@ -92,42 +106,82 @@ export default function CookiesPage() {
               <tbody className="divide-y divide-[#E4E7EC] bg-white">
                 <tr>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
-                    sb-*-auth-token
+                    sb-*-auth-token* &amp; sb-*-auth-token-code-verifier
                   </td>
                   <td className="px-4 py-3">First-party cookie (Supabase Auth)</td>
-                  <td className="px-4 py-3">Maintains your signed-in workspace session securely</td>
+                  <td className="px-4 py-3">Maintains signed-in workspace session (including chunked tokens) and PKCE verifier</td>
                   <td className="px-4 py-3 whitespace-nowrap">Session / up to 7d refresh</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    ih_google_oauth
+                  </td>
+                  <td className="px-4 py-3">HttpOnly, SameSite=Lax, Secure (path=/api/auth/google)</td>
+                  <td className="px-4 py-3">AES-256-GCM encrypted Google OAuth PKCE &amp; CSRF state during Sign in with Google</td>
+                  <td className="px-4 py-3 whitespace-nowrap">10 minutes</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
                     inboxhog_meta_oauth_state
                   </td>
-                  <td className="px-4 py-3">HttpOnly, SameSite=Lax cookie</td>
+                  <td className="px-4 py-3">HttpOnly, SameSite=Lax, Secure</td>
                   <td className="px-4 py-3">Signed CSRF state verification during Meta Login OAuth</td>
                   <td className="px-4 py-3 whitespace-nowrap">10 minutes</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    inboxhog_workspace_id
+                  </td>
+                  <td className="px-4 py-3">HttpOnly, SameSite=Lax, Secure</td>
+                  <td className="px-4 py-3">Remembers your active workspace across dashboard routes</td>
+                  <td className="px-4 py-3 whitespace-nowrap">30 days</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    inboxhog_account_id
+                  </td>
+                  <td className="px-4 py-3">HttpOnly, SameSite=Lax, Secure</td>
+                  <td className="px-4 py-3">Remembers your selected Instagram account filter (or All accounts)</td>
+                  <td className="px-4 py-3 whitespace-nowrap">30 days</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
                     cf_clearance / __cf_bm
                   </td>
                   <td className="px-4 py-3">Security cookie (Cloudflare)</td>
-                  <td className="px-4 py-3">Bot mitigation, DDoS protection, and Turnstile challenge verification</td>
+                  <td className="px-4 py-3">Bot mitigation, DDoS protection, and Turnstile verification</td>
                   <td className="px-4 py-3 whitespace-nowrap">30 min – 24h</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
-                    UI preferences
+                    datafast_visitor_id
                   </td>
-                  <td className="px-4 py-3">LocalStorage (First-party)</td>
-                  <td className="px-4 py-3">Remembers dashboard UI state (e.g., sidebar/view preferences)</td>
+                  <td className="px-4 py-3">First-party attribution cookie (DataFast)</td>
+                  <td className="px-4 py-3">Read server-side during trial/checkout to attribute revenue (when enabled); zero cross-site ad tracking</td>
+                  <td className="px-4 py-3 whitespace-nowrap">Per DataFast default</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    inboxhog_pending_welcome, inboxhog_welcomed_v1
+                  </td>
+                  <td className="px-4 py-3">localStorage (First-party)</td>
+                  <td className="px-4 py-3">Shows the one-time welcome celebration once after completing onboarding</td>
                   <td className="px-4 py-3 whitespace-nowrap">Until cleared</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
-                    DataFast &amp; PostHog
+                    ih_checkout_attempt
                   </td>
-                  <td className="px-4 py-3">Cookieless / in-memory analytics</td>
-                  <td className="px-4 py-3">Privacy-first funnel &amp; revenue attribution (session recording disabled, no cross-site ad tracking)</td>
+                  <td className="px-4 py-3">sessionStorage (First-party)</td>
+                  <td className="px-4 py-3">Detects aborted/back-button checkout exits so buttons reset cleanly and notify the user</td>
+                  <td className="px-4 py-3 whitespace-nowrap">Current browser tab</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#0B0D12]">
+                    PostHog
+                  </td>
+                  <td className="px-4 py-3">In-memory only (no cookies)</td>
+                  <td className="px-4 py-3">Privacy-first product funnel events with <code className="font-mono text-xs">persistence: &quot;memory&quot;</code> and session recording disabled</td>
                   <td className="px-4 py-3 whitespace-nowrap">Tab memory only</td>
                 </tr>
               </tbody>
@@ -153,17 +207,17 @@ export default function CookiesPage() {
           </h2>
           <p className="mt-2.5">
             You can inspect, block, or delete cookies anytime in your browser&apos;s
-            privacy settings (Chrome, Safari, Firefox, Edge, Brave). Blocking strictly
-            necessary cookies (especially{" "}
-            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">
-              sb-*-auth-token
-            </code>{" "}
-            or{" "}
-            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">
-              inboxhog_meta_oauth_state
-            </code>
-            ) will prevent you from staying signed in or completing Meta Login. For more
-            detail on how we handle personal data, see our{" "}
+            privacy settings (Chrome, Safari, Firefox, Edge, Brave). Blocking essential
+            cookies — especially{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">sb-*-auth-token*</code>,{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">ih_google_oauth</code>,{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">inboxhog_meta_oauth_state</code>,{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">inboxhog_workspace_id</code>, or{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">inboxhog_account_id</code>{" "}
+            — will disrupt sign-in, OAuth pairing, or account switching. Clearing or
+            blocking{" "}
+            <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-xs text-[#0B0D12]">datafast_visitor_id</code>{" "}
+            will not affect product functionality. For more detail, see our{" "}
             <Link href="/privacy" className="font-medium text-[#1D4ED8] hover:underline">
               Privacy Policy
             </Link>

@@ -320,7 +320,7 @@ async function retryDbWrite<T extends { error: { message?: string } | null }>(
     await markPostFailed(admin, {
       postId: post.id,
       workspaceId: post.workspace_id,
-      message: "Instagram token expired or revoked. Reconnect in Settings → Channels.",
+      message: "Instagram token expired or revoked. Reconnect in Dashboard → Accounts.",
     });
     return NextResponse.json({ ok: true, action: "needs_reconnect" });
   }
