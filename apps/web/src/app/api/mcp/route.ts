@@ -114,53 +114,143 @@ const ApproveOrReplyArgsSchema = z
 const MCP_TOOLS = [
   {
     name: "list_playbooks",
+    title: "List Instagram Playbooks",
     description:
-      "List all Instagram Comment-to-DM & AI Closer playbooks in the connected workspace.",
+      "List all Instagram Comment-to-DM and AI Closer playbooks in the connected workspace, including playbook IDs, names, trigger types and keywords, safety modes (draft_approve or auto_send), and active status.",
+    annotations: {
+      title: "List Instagram Playbooks",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "create_or_update_playbook",
+    title: "Create or Update Instagram Playbook",
     description:
-      "Create or update a 3-field InboxHog Playbook (trigger & keywords, AI closer goal + approved links, draft_approve vs auto_send).",
+      "Create a new Instagram Comment-to-DM and AI Closer playbook or update an existing one. Omit id to create a new playbook, or pass an existing playbook UUID in id to update its trigger keywords, rotated public replies, opening DM, AI closer goal, approved links, or safety mode.",
+    annotations: {
+      title: "Create or Update Instagram Playbook",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "string", description: "Optional existing Playbook UUID to update." },
-        socialAccountId: { type: "string", description: "Optional Instagram account UUID." },
-        name: { type: "string" },
+        id: {
+          type: "string",
+          format: "uuid",
+          description:
+            "Optional existing playbook UUID to update. Omit to create a new playbook.",
+        },
+        socialAccountId: {
+          type: "string",
+          format: "uuid",
+          description:
+            "Optional connected Instagram account UUID to scope this playbook to.",
+        },
+        name: {
+          type: "string",
+          minLength: 2,
+          maxLength: 100,
+          description: "Human-readable playbook name (2 to 100 characters).",
+        },
         triggerType: {
           type: "string",
           enum: ["keyword", "any_comment", "story_reply", "dm_inbound"],
+          description:
+            "Event type that triggers this playbook: keyword (comment matching triggerKeywords), any_comment, story_reply, or dm_inbound.",
         },
-        triggerKeywords: { type: "array", items: { type: "string" } },
-        publicReplyTemplates: { type: "array", items: { type: "string" } },
-        openingDmTemplate: { type: "string" },
-        aiCloserGoal: { type: "string" },
+        triggerKeywords: {
+          type: "array",
+          maxItems: 25,
+          items: { type: "string", minLength: 1, maxLength: 40 },
+          description:
+            "Up to 25 case-insensitive trigger keywords (1 to 40 characters each), used when triggerType is keyword.",
+        },
+        publicReplyTemplates: {
+          type: "array",
+          maxItems: 10,
+          items: { type: "string", minLength: 1, maxLength: 200 },
+          description:
+            "Up to 10 rotated public comment reply templates (1 to 200 characters each) posted beneath matching Reel comments.",
+        },
+        openingDmTemplate: {
+          type: "string",
+          minLength: 1,
+          maxLength: 900,
+          description:
+            "Opening Private Reply DM template (1 to 900 characters) sent automatically when triggered.",
+        },
+        aiCloserGoal: {
+          type: "string",
+          minLength: 5,
+          maxLength: 1000,
+          description:
+            "Instructions and qualification goal (5 to 1000 characters) guiding the AI Closer on follow-up DM turns.",
+        },
         approvedLinks: {
           type: "array",
+          maxItems: 10,
           items: {
             type: "object",
             properties: {
-              label: { type: "string" },
-              url: { type: "string" },
+              label: {
+                type: "string",
+                description: "Short display label for the approved URL.",
+              },
+              url: {
+                type: "string",
+                format: "uri",
+                description: "HTTPS destination URL allowlisted for AI replies.",
+              },
             },
             required: ["label", "url"],
           },
+          description:
+            "Up to 10 allowlisted { label, url } links the AI Closer is permitted to share. Unlisted URLs are blocked.",
         },
-        safetyMode: { type: "string", enum: ["draft_approve", "auto_send"] },
+        safetyMode: {
+          type: "string",
+          enum: ["draft_approve", "auto_send"],
+          description:
+            "draft_approve queues AI follow-up replies for human approval before sending; auto_send delivers replies automatically within Meta windows.",
+        },
       },
       additionalProperties: false,
     },
   },
   {
     name: "presign_media_upload",
+    title: "Presign Reel MP4 Upload URL",
     description:
-      "Request a short-lived signed PUT URL to upload a vertical MP4 Reel before calling schedule_instagram_reel.",
+      "Step 1 of the 2-step Instagram Reel scheduling flow. Request a short-lived signed Cloudflare R2 PUT URL for a vertical MP4 video (max 100 MB), upload the MP4 bytes via HTTP PUT to the returned uploadUrl, then pass the returned objectKey as mediaObjectKey to schedule_instagram_reel.",
+    annotations: {
+      title: "Presign Reel MP4 Upload URL",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
-        mimeType: { type: "string", enum: ["video/mp4"], description: "Vertical Reel MIME type (video/mp4)." },
-        fileSizeBytes: { type: "integer", description: "Exact file size in bytes (max 100 MB)." },
+        mimeType: {
+          type: "string",
+          enum: ["video/mp4"],
+          description: "Vertical Reel MIME type. Only video/mp4 is supported.",
+        },
+        fileSizeBytes: {
+          type: "integer",
+          minimum: 1,
+          maximum: MAX_MEDIA_BYTES,
+          description:
+            "Exact MP4 file size in bytes (integer between 1 and 104857600 / 100 MB).",
+        },
       },
       required: ["mimeType", "fileSizeBytes"],
       additionalProperties: false,
@@ -168,16 +258,49 @@ const MCP_TOOLS = [
   },
   {
     name: "schedule_instagram_reel",
+    title: "Schedule Instagram Reel",
     description:
-      "Schedule an uploaded workspace MP4 Reel on Instagram with an optional pre-attached Playbook.",
+      "Step 2 of the 2-step Instagram Reel scheduling flow. Schedule an MP4 Reel already uploaded via presign_media_upload to publish at scheduledFor, optionally attaching a Comment-to-DM playbook that activates automatically once the Reel goes live.",
+    annotations: {
+      title: "Schedule Instagram Reel",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       type: "object",
       properties: {
-        socialAccountId: { type: "string" },
-        playbookId: { type: ["string", "null"] },
-        mediaObjectKey: { type: "string" },
-        caption: { type: "string" },
-        scheduledFor: { type: "string", description: "ISO 8601 timestamp with timezone offset." },
+        socialAccountId: {
+          type: "string",
+          format: "uuid",
+          description:
+            "Optional connected Instagram account UUID. Defaults to the workspace primary account if omitted.",
+        },
+        playbookId: {
+          type: ["string", "null"],
+          format: "uuid",
+          description:
+            "Optional playbook UUID to attach to the published Reel for automated Comment-to-DM handling, or null for no automation.",
+        },
+        mediaObjectKey: {
+          type: "string",
+          minLength: 10,
+          maxLength: 300,
+          description:
+            "Workspace R2 objectKey returned by presign_media_upload (10 to 300 characters) after the MP4 PUT upload succeeds.",
+        },
+        caption: {
+          type: "string",
+          maxLength: 2200,
+          description: "Optional Instagram Reel caption (up to 2200 characters).",
+        },
+        scheduledFor: {
+          type: "string",
+          format: "date-time",
+          description:
+            "ISO 8601 publish timestamp with explicit timezone offset (for example 2026-12-30T18:00:00Z or 2026-12-30T23:30:00+05:30).",
+        },
       },
       required: ["mediaObjectKey", "scheduledFor"],
       additionalProperties: false,
@@ -185,30 +308,67 @@ const MCP_TOOLS = [
   },
   {
     name: "list_inbox_conversations",
+    title: "List Instagram DM Conversations",
     description:
-      "List recent Instagram DM threads and pending AI drafts (filter: all | pending_drafts | unread | paused).",
+      "List recent Instagram DM threads and pending AI drafts (filtered by status: all, pending_drafts, unread, or paused), or fetch one conversation's full message history and pending AI drafts by providing conversationId.",
+    annotations: {
+      title: "List Instagram DM Conversations",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
         status: {
           type: "string",
           enum: ["all", "pending_drafts", "unread", "paused"],
+          description:
+            "Optional thread filter: all (default), pending_drafts (awaiting approval), unread, or paused (human takeover active).",
         },
-        conversationId: { type: "string" },
+        conversationId: {
+          type: "string",
+          format: "uuid",
+          description:
+            "Optional conversation UUID to retrieve that single thread's full message history and pending AI drafts.",
+        },
       },
       additionalProperties: false,
     },
   },
   {
     name: "approve_or_send_dm",
+    title: "Approve AI Draft or Send Instagram DM",
     description:
-      "Approve and send a pending AI draft (approve: true) or send a manual Instagram DM (text: string, auto-pauses AI).",
+      "Send a reply on an Instagram DM thread inside Meta's 24-hour messaging window. Provide either approve: true to send the pending AI draft, or text (1 to 1000 characters) to send a manual DM (which automatically pauses AI replies on that thread for human takeover).",
+    annotations: {
+      title: "Approve AI Draft or Send Instagram DM",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       type: "object",
       properties: {
-        conversationId: { type: "string" },
-        approve: { type: "boolean" },
-        text: { type: "string" },
+        conversationId: {
+          type: "string",
+          format: "uuid",
+          description: "Target Instagram DM conversation UUID.",
+        },
+        approve: {
+          type: "boolean",
+          description:
+            "Set to true to approve and send the conversation's pending AI draft reply. Either approve: true or text is required.",
+        },
+        text: {
+          type: "string",
+          minLength: 1,
+          maxLength: 1000,
+          description:
+            "Manual Instagram DM text to send (1 to 1000 characters). Sending manual text automatically pauses AI Closer on this thread.",
+        },
       },
       required: ["conversationId"],
       additionalProperties: false,
@@ -216,21 +376,46 @@ const MCP_TOOLS = [
   },
   {
     name: "list_leads",
+    title: "List Captured Instagram Leads",
     description:
-      "List captured Instagram leads in the connected workspace (optional filter by intent: hot | warm | cold and search string).",
+      "List captured Instagram leads in the connected workspace, including handle, intent level, captured email, and lead status. Optionally filter by intent (hot, warm, or cold) or search across handle, name, email, and notes.",
+    annotations: {
+      title: "List Captured Instagram Leads",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
-        intent: { type: "string", enum: ["hot", "warm", "cold"] },
-        search: { type: "string" },
+        intent: {
+          type: "string",
+          enum: ["hot", "warm", "cold"],
+          description: "Optional lead intent filter: hot, warm, or cold.",
+        },
+        search: {
+          type: "string",
+          maxLength: 100,
+          description:
+            "Optional case-insensitive substring search across Instagram handle, name, email, or notes (max 100 characters).",
+        },
       },
       additionalProperties: false,
     },
   },
   {
     name: "get_daily_lead_report",
+    title: "Get Daily Reel-to-Lead Report",
     description:
-      "Fetch daily Reel-to-Lead outcome metrics: inbound caught, DMs sent, pending drafts, hot leads, emails captured, and failed publishes.",
+      "Fetch the last 24 hours of Reel-to-Lead outcome metrics for the connected workspace: inbound comments caught, DMs sent, pending AI drafts, hot leads, emails captured, failed Reel publishes, and connected Instagram token health.",
+    annotations: {
+      title: "Get Daily Reel-to-Lead Report",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
 ] as const;
@@ -508,7 +693,7 @@ export async function POST(request: NextRequest) {
       rpcResult(rpc.id, {
         protocolVersion: negotiatedVersion,
         capabilities: { tools: {} },
-        serverInfo: { name: "inboxhog", version: "0.2.0" },
+        serverInfo: { name: "inboxhog", title: "InboxHog", version: "0.2.2" },
       })
     );
   }
