@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a new automation capability, MCP tool, CLI flag, or integration
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What workflow problem are you trying to solve?
+      description: Describe the pain point or limitation clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should this work (dashboard UI, CLI command, MCP tool, or API)?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Automations & Reels
+        - AI Closer & Inbox
+        - Remote MCP & CLI
+        - Self-Hosting & Docker
+        - Other
+    validations:
+      required: false

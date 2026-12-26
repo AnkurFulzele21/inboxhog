@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Help Center & Setup Guides
+    url: https://inboxhog.com/help
+    about: Plain-English guides for connecting Instagram, Automations, Reels, CLI & Remote MCP.
+  - name: API, Remote MCP & Self-Hosting Docs
+    url: https://inboxhog.com/docs
+    about: REST API v1, 8-tool Remote MCP server, and Docker Compose self-hosting reference.
+  - name: Community Q&A (GitHub Discussions)
+    url: https://github.com/AnkurFulzele21/inboxhog/discussions
+    about: Ask setup, self-hosting, or workflow questions in Discussions.
