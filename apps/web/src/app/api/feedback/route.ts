@@ -10,7 +10,7 @@ import { sendOperationalAlertEmail } from "@/lib/email";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const FeedbackSchema = z.object({
-  category: z.enum(["setup", "feature", "bug", "billing"]),
+  category: z.enum(["ask_ankur", "setup", "feature", "bug", "billing"]),
   message: z.string().trim().min(5).max(2000),
   page: z.string().trim().max(200).optional(),
 });

@@ -8,7 +8,6 @@ import {
   Copy,
   Key,
   LinkSimple,
-  PlayCircle,
   PlugsConnected,
   Plus,
   TerminalWindow,
@@ -19,10 +18,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
-import {
-  notifyDashboard,
-  openDashboardTourModal,
-} from "@/components/dashboard/DashboardNotifications";
+import { notifyDashboard } from "@/components/dashboard/DashboardNotifications";
 import { cn } from "@/lib/utils";
 
 export interface AgentHubApiKey {
@@ -333,14 +329,6 @@ export function AgentHubClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openDashboardTourModal("agents")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
-          >
-            <PlayCircle className="h-3.5 w-3.5" weight="fill" />
-            Guide
-          </button>
           <button
             type="button"
             onClick={() => setGuideOpen(true)}

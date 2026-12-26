@@ -16,7 +16,6 @@ import {
   GearSix,
   House,
   Lifebuoy,
-  PlayCircle,
   Plus,
   Robot,
   SignOut,
@@ -31,18 +30,14 @@ import { Sidebar, SidebarBody, SidebarLink, useSidebar } from "@/components/ui/s
 import { cn } from "@/lib/utils";
 import {
   type ConnectInstagramModalPayload,
-  type DashboardTourStep,
   DashboardToastViewport,
   onOpenConnectInstagramModal,
-  onOpenDashboardTourModal,
   onOpenScheduledActivity,
   openConnectInstagramModal,
-  openDashboardTourModal,
 } from "./DashboardNotifications";
 import { ScheduledActivityDrawer } from "./ScheduledActivityDrawer";
 import { InstagramConnectModal } from "./InstagramConnectModal";
 import { PostConnectWizardModal } from "./PostConnectWizardModal";
-import { DashboardTourModal } from "./DashboardTourModal";
 import { FeedbackModal } from "./FeedbackModal";
 
 function getWorkspacePageLabel(pathname: string): string {
@@ -405,11 +400,11 @@ function SidebarNavInner({
         </nav>
       </div>
 
-      {/* Bottom Ask Ankur / Feedback + User Profile Popover */}
+      {/* Bottom Feedback + User Profile Popover */}
       <div ref={profileMenuRef} className="relative shrink-0 space-y-1 border-t border-[#E4E7EC] pt-3">
         <button
           type="button"
-          title={expanded ? undefined : "Ask Ankur / Feedback"}
+          title={expanded ? undefined : "Feedback"}
           onClick={onOpenFeedback}
           className="flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left text-xs font-medium text-[#475467] transition-colors hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
         >
@@ -428,7 +423,7 @@ function SidebarNavInner({
             aria-hidden={!expanded}
             className="overflow-hidden whitespace-nowrap text-xs font-medium"
           >
-            Ask Ankur / Feedback
+            Feedback
           </motion.span>
         </button>
         {profileMenuOpen && expanded && (
@@ -466,17 +461,6 @@ function SidebarNavInner({
                 <CreditCard className="h-3.5 w-3.5" />
                 Billing &amp; plan
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  openDashboardTourModal();
-                }}
-                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
-              >
-                <PlayCircle className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
-                Interactive walkthrough
-              </button>
               <Link
                 href="/docs"
                 className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
@@ -560,8 +544,6 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
-  const [tourStep, setTourStep] = useState<DashboardTourStep | undefined>(undefined);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
     initialSelectedAccountId
@@ -603,13 +585,6 @@ export function DashboardShell({
   useEffect(() => {
     setSelectedAccountId(initialSelectedAccountId);
   }, [initialSelectedAccountId]);
-
-  useEffect(() => {
-    return onOpenDashboardTourModal((step) => {
-      setTourStep(step);
-      setTourOpen(true);
-    });
-  }, []);
 
   const handleSelectAccount = async (nextAccountId: string | null) => {
     if (nextAccountId === selectedAccountId || switchingAccount) return;
@@ -740,24 +715,14 @@ export function DashboardShell({
           }
           mobilePageTitle={getWorkspacePageLabel(activeRoute)}
           mobileHeaderRight={
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="Open interactive tour"
-                onClick={() => setTourOpen(true)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8] transition-colors hover:bg-[#1D4ED8] hover:text-white"
-              >
-                <PlayCircle className="h-4 w-4" weight="fill" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setActivityOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
-              >
-                <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                <span>Activity</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setActivityOpen(true)}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
+            >
+              <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span>Activity</span>
+            </button>
           }
         >
           <SidebarNavInner
@@ -805,27 +770,14 @@ export function DashboardShell({
                 </button>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTourStep(undefined);
-                  setTourOpen(true);
-                }}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
-              >
-                <PlayCircle className="h-3.5 w-3.5" weight="fill" />
-                <span>Interactive tour</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActivityOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-all hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12] active:scale-[0.97]"
-              >
-                <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                <span>Scheduled activity</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setActivityOpen(true)}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-all hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12] active:scale-[0.97]"
+            >
+              <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span>Scheduled activity</span>
+            </button>
           </header>
         )}
         {schemaMissing && (
@@ -909,11 +861,6 @@ export function DashboardShell({
         }
       />
       <PostConnectWizardModal accounts={accounts} />
-      <DashboardTourModal
-        open={tourOpen}
-        initialStep={tourStep}
-        onClose={() => setTourOpen(false)}
-      />
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}

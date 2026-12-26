@@ -5,11 +5,9 @@ import Link from "next/link";
 import {
   CheckCircle,
   Fire,
-  PlayCircle,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { openDashboardTourModal } from "./DashboardNotifications";
 import type { OverviewDailyPoint } from "./HomeVelocityCard";
 
 function getUtcDayShort(dateKey: string): string {
@@ -102,15 +100,6 @@ export function HomeStreakHealthCard({
             </span>
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => openDashboardTourModal()}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 text-[11px] font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
-        >
-          <PlayCircle className="h-3.5 w-3.5" weight="fill" />
-          Tour
-        </button>
       </div>
 
       {/* Tactile 7-Day Vertical Pill Bars */}
