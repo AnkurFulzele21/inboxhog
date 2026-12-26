@@ -65,6 +65,9 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
+  other: {
+    "facebook-domain-verification": "zaa2j08s7nhlkf53dd5f848xfyqjy8",
+  },
 };
 
 export default function RootLayout({
