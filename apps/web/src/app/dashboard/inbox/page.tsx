@@ -1,5 +1,6 @@
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSelectedAccountId } from "@/lib/active-account";
 import {
   RealtimeInbox,
   type InboxCannedResponse,
@@ -30,6 +31,18 @@ export default async function InboxPage() {
 
   if (context) {
     const supabase = await createSupabaseServerClient();
+    const selectedAccountId = await getSelectedAccountId(context.workspaceId);
+
+    let convFullQuery = supabase
+      .from("conversations")
+      .select(FULL_CONV_SELECT)
+      .eq("workspace_id", context.workspaceId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (selectedAccountId) {
+      convFullQuery = convFullQuery.eq("social_account_id", selectedAccountId);
+    }
+
     const [
       convFullRes,
       draftRes,
@@ -39,12 +52,7 @@ export default async function InboxPage() {
       labelsRes,
       labelLinksRes,
     ] = await Promise.all([
-      supabase
-        .from("conversations")
-        .select(FULL_CONV_SELECT)
-        .eq("workspace_id", context.workspaceId)
-        .order("updated_at", { ascending: false })
-        .limit(50),
+      convFullQuery,
       supabase
         .from("messages")
         .select("conversation_id")
@@ -83,18 +91,33 @@ export default async function InboxPage() {
       (convFullRes.error.code === "42703" || convFullRes.error.code === "PGRST204")
     ) {
       migrationRequired = true;
-      const convBaseRes = await supabase
+      let convBaseQuery = supabase
         .from("conversations")
         .select(BASE_CONV_SELECT)
         .eq("workspace_id", context.workspaceId)
         .order("updated_at", { ascending: false })
         .limit(50);
+      if (selectedAccountId) {
+        convBaseQuery = convBaseQuery.eq("social_account_id", selectedAccountId);
+      }
+      const convBaseRes = await convBaseQuery;
       conversations = (convBaseRes.data ?? []) as InboxConversation[];
     } else if (!convFullRes.error) {
       conversations = (convFullRes.data ?? []) as InboxConversation[];
     }
 
-    initialLeads = (leadsRes.data ?? []) as InboxLead[];
+    const allowedConvIds = new Set(conversations.map((c) => c.id));
+    const allowedHandles = new Set(
+      conversations
+        .map((c) => (c.participant_handle ?? "").replace(/^@+/, "").trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    initialLeads = selectedAccountId
+      ? ((leadsRes.data ?? []) as InboxLead[]).filter((l) =>
+          allowedHandles.has((l.ig_handle ?? "").replace(/^@+/, "").trim().toLowerCase())
+        )
+      : ((leadsRes.data ?? []) as InboxLead[]);
     initialPlaybooks = (pbRes.data ?? []) as InboxPlaybookSummary[];
     if (
       cannedRes.error?.code === "42P01" ||
@@ -117,6 +140,7 @@ export default async function InboxPage() {
     }
 
     for (const row of draftRes.data ?? []) {
+      if (selectedAccountId && !allowedConvIds.has(row.conversation_id)) continue;
       draftCounts[row.conversation_id] = (draftCounts[row.conversation_id] ?? 0) + 1;
     }
 

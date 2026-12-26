@@ -20,6 +20,7 @@ import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
+import { openDashboardTourModal } from "./DashboardNotifications";
 
 export interface KnowledgeSourceRow {
   id: string;
@@ -305,6 +306,14 @@ export function InboxHogAiClient({
         </h1>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openDashboardTourModal("ai")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
+          >
+            <PlayCircle className="h-3.5 w-3.5" weight="fill" />
+            Guide
+          </button>
           <button
             type="button"
             onClick={() => setPlaygroundOpen(true)}

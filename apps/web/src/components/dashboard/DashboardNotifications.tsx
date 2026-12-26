@@ -58,9 +58,15 @@ export function openConnectInstagramModal(
   );
 }
 
-export function openDashboardTourModal(): void {
+export type DashboardTourStep = "automation" | "calendar" | "ai" | "agents";
+
+export function openDashboardTourModal(step?: DashboardTourStep): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(OPEN_TOUR_EVENT));
+  window.dispatchEvent(
+    new CustomEvent<{ step?: DashboardTourStep }>(OPEN_TOUR_EVENT, {
+      detail: step ? { step } : {},
+    })
+  );
 }
 
 export function onScheduleUpdated(handler: () => void): () => void {
@@ -86,10 +92,15 @@ export function onOpenConnectInstagramModal(
   return () => window.removeEventListener(OPEN_CONNECT_IG_EVENT, wrapped);
 }
 
-export function onOpenDashboardTourModal(handler: () => void): () => void {
+export function onOpenDashboardTourModal(
+  handler: (step?: DashboardTourStep) => void
+): () => void {
   if (typeof window === "undefined") return () => {};
-  window.addEventListener(OPEN_TOUR_EVENT, handler);
-  return () => window.removeEventListener(OPEN_TOUR_EVENT, handler);
+  const wrapped = (e: Event) => {
+    handler((e as CustomEvent<{ step?: DashboardTourStep }>).detail?.step);
+  };
+  window.addEventListener(OPEN_TOUR_EVENT, wrapped);
+  return () => window.removeEventListener(OPEN_TOUR_EVENT, wrapped);
 }
 
 interface ActiveToast extends DashboardToastPayload {

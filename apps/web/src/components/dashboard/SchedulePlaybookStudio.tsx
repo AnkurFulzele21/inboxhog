@@ -11,6 +11,7 @@ import {
   MagnifyingGlass,
   PaperPlaneTilt,
   PencilSimple,
+  PlayCircle,
   Plus,
   Robot,
   SquaresFour,
@@ -29,6 +30,8 @@ import { ReelComposerDrawer } from "./ReelComposerDrawer";
 import {
   dispatchScheduleUpdated,
   notifyDashboard,
+  openConnectInstagramModal,
+  openDashboardTourModal,
 } from "./DashboardNotifications";
 import {
   SequencesManagerTab,
@@ -523,13 +526,24 @@ export function SchedulePlaybookStudio({
 
         <div className="flex items-center gap-2.5">
           {initialAccounts.length === 0 && (
-            <Link
-              href="/dashboard/settings"
+            <button
+              type="button"
+              onClick={() => openConnectInstagramModal({ returnTo: "/dashboard/schedule" })}
               className="text-xs font-medium text-[#1D4ED8] hover:underline"
             >
               Connect IG
-            </Link>
+            </button>
           )}
+          <button
+            type="button"
+            onClick={() =>
+              openDashboardTourModal(tab === "calendar" ? "calendar" : "automation")
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
+          >
+            <PlayCircle className="h-3.5 w-3.5" weight="fill" />
+            Guide
+          </button>
           {primaryAction()}
         </div>
       </div>

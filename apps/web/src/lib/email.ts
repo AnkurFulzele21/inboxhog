@@ -132,3 +132,35 @@ export async function sendTeamInviteEmail(input: {
 
   return sendOperationalAlertEmail({ to: input.to, subject, html });
 }
+
+/**
+ * Postiz-style retention email reminding a workspace owner to publish or
+ * trigger an automation before their active daily streak resets at midnight UTC.
+ */
+export async function sendStreakExpiryReminderEmail(input: {
+  to: string;
+  workspaceName: string;
+  streakDays: number;
+  dashboardUrl: string;
+}): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
+  const safeWorkspace = escapeHtml(input.workspaceName.trim() || "InboxHog");
+  const safeUrl = escapeHtml(input.dashboardUrl);
+  const days = Math.max(1, Math.floor(input.streakDays));
+
+  const subject = `Your ${days}-day InboxHog streak ends in ~2 hours`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E4E7EC; border-radius: 16px; background: #FFFFFF;">
+      <p style="margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #1D4ED8;">InboxHog Activity Streak</p>
+      <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.3; color: #0B0D12;">Keep your ${days}-day streak alive</h1>
+      <p style="margin: 0 0 18px; font-size: 14px; color: #475467;">
+        <strong>${safeWorkspace}</strong> hasn&apos;t had Reel or DM activity yet today. Schedule a quick Reel or reply to an open thread before midnight UTC to keep your momentum going.
+      </p>
+      <p style="margin: 0 0 20px;">
+        <a href="${safeUrl}" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px;">Open InboxHog Studio</a>
+      </p>
+      <p style="margin: 0; font-size: 12px; color: #98A2B3;">You&apos;re receiving this because you own an active InboxHog workspace.</p>
+    </div>
+  `.trim();
+
+  return sendOperationalAlertEmail({ to: input.to, subject, html });
+}

@@ -1,5 +1,6 @@
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSelectedAccountId } from "@/lib/active-account";
 import {
   DashboardOverviewClient,
   type OverviewAccount,
@@ -54,87 +55,111 @@ export default async function DashboardOverviewPage() {
 
   if (context) {
     const supabase = await createSupabaseServerClient();
+    const selectedAccountId = await getSelectedAccountId(context.workspaceId);
     const sixtyDaysAgoIso = new Date(nowMs - 60 * DAY_MS).toISOString();
 
+    let convScopeQuery = supabase
+      .from("conversations")
+      .select("id, playbook_id, social_account_id, participant_handle")
+      .eq("workspace_id", context.workspaceId)
+      .order("updated_at", { ascending: false })
+      .limit(2000);
+    if (selectedAccountId) {
+      convScopeQuery = convScopeQuery.eq("social_account_id", selectedAccountId);
+    }
+
+    let postScopeQuery = supabase
+      .from("scheduled_posts")
+      .select("id")
+      .eq("workspace_id", context.workspaceId)
+      .limit(2000);
+    if (selectedAccountId) {
+      postScopeQuery = postScopeQuery.eq("social_account_id", selectedAccountId);
+    }
+
     const [
-      inRes,
-      outRes,
-      emailRes,
-      hotRes,
-      draftRes,
-      failRes,
-      activePbCountRes,
       acctRes,
       pbRes,
       postRes,
-      leadRes,
+      convsRes,
+      postScopeRes,
+      activePbCountRes,
+      failRes,
       messages60dRes,
       leads60dRes,
-      convsRes,
     ] = await Promise.all([
-      supabase
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .eq("direction", "inbound"),
-      supabase
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .eq("direction", "outbound")
-        .eq("delivery_state", "sent"),
-      supabase
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .not("email", "is", null)
-        .neq("email", ""),
-      supabase
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .eq("intent", "hot"),
-      supabase
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .eq("delivery_state", "draft_pending"),
-      supabase
-        .from("scheduled_posts")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .eq("status", "failed"),
-      supabase
-        .from("playbooks")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", context.workspaceId)
-        .eq("is_active", true),
-      supabase
-        .from("social_accounts")
-        .select("id, handle, token_expires_at, is_hidden")
-        .eq("workspace_id", context.workspaceId)
-        .eq("is_active", true)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("playbooks")
-        .select("id, name, trigger_type, trigger_keywords, safety_mode, is_active")
-        .eq("workspace_id", context.workspaceId)
-        .order("created_at", { ascending: false })
-        .limit(6),
-      supabase
-        .from("scheduled_posts")
-        .select("id, caption, status, scheduled_for, playbook_id")
-        .eq("workspace_id", context.workspaceId)
-        .in("status", ["scheduled", "publishing"])
-        .gte("scheduled_for", new Date(nowMs).toISOString())
-        .order("scheduled_for", { ascending: true })
-        .limit(5),
-      supabase
-        .from("leads")
-        .select("id, ig_handle, email, intent, created_at")
-        .eq("workspace_id", context.workspaceId)
-        .order("created_at", { ascending: false })
-        .limit(6),
+      selectedAccountId
+        ? supabase
+            .from("social_accounts")
+            .select("id, handle, token_expires_at, is_hidden")
+            .eq("workspace_id", context.workspaceId)
+            .eq("is_active", true)
+            .eq("id", selectedAccountId)
+            .order("created_at", { ascending: false })
+        : supabase
+            .from("social_accounts")
+            .select("id, handle, token_expires_at, is_hidden")
+            .eq("workspace_id", context.workspaceId)
+            .eq("is_active", true)
+            .order("created_at", { ascending: false }),
+      selectedAccountId
+        ? supabase
+            .from("playbooks")
+            .select("id, name, trigger_type, trigger_keywords, safety_mode, is_active")
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", selectedAccountId)
+            .order("created_at", { ascending: false })
+            .limit(6)
+        : supabase
+            .from("playbooks")
+            .select("id, name, trigger_type, trigger_keywords, safety_mode, is_active")
+            .eq("workspace_id", context.workspaceId)
+            .order("created_at", { ascending: false })
+            .limit(6),
+      selectedAccountId
+        ? supabase
+            .from("scheduled_posts")
+            .select("id, caption, status, scheduled_for, playbook_id")
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", selectedAccountId)
+            .in("status", ["scheduled", "publishing"])
+            .gte("scheduled_for", new Date(nowMs).toISOString())
+            .order("scheduled_for", { ascending: true })
+            .limit(5)
+        : supabase
+            .from("scheduled_posts")
+            .select("id, caption, status, scheduled_for, playbook_id")
+            .eq("workspace_id", context.workspaceId)
+            .in("status", ["scheduled", "publishing"])
+            .gte("scheduled_for", new Date(nowMs).toISOString())
+            .order("scheduled_for", { ascending: true })
+            .limit(5),
+      convScopeQuery,
+      selectedAccountId ? postScopeQuery : Promise.resolve({ data: [], error: null }),
+      selectedAccountId
+        ? supabase
+            .from("playbooks")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", selectedAccountId)
+            .eq("is_active", true)
+        : supabase
+            .from("playbooks")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", context.workspaceId)
+            .eq("is_active", true),
+      selectedAccountId
+        ? supabase
+            .from("scheduled_posts")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", selectedAccountId)
+            .eq("status", "failed")
+        : supabase
+            .from("scheduled_posts")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", context.workspaceId)
+            .eq("status", "failed"),
       supabase
         .from("messages")
         .select("direction, delivery_state, created_at, conversation_id")
@@ -144,30 +169,17 @@ export default async function DashboardOverviewPage() {
         .limit(5000),
       supabase
         .from("leads")
-        .select("intent, email, created_at")
+        .select("id, ig_handle, email, intent, created_at, conversation_id, source_post_id")
         .eq("workspace_id", context.workspaceId)
-        .gte("created_at", sixtyDaysAgoIso)
         .order("created_at", { ascending: false })
-        .limit(2000),
-      supabase
-        .from("conversations")
-        .select("id, playbook_id, social_account_id")
-        .eq("workspace_id", context.workspaceId)
-        .order("updated_at", { ascending: false })
         .limit(2000),
     ]);
 
     const queryErrors = [
-      inRes.error,
-      outRes.error,
-      emailRes.error,
-      hotRes.error,
-      draftRes.error,
       failRes.error,
       activePbCountRes.error,
       pbRes.error,
       postRes.error,
-      leadRes.error,
       messages60dRes.error,
       leads60dRes.error,
       convsRes.error,
@@ -178,13 +190,15 @@ export default async function DashboardOverviewPage() {
     }
 
     if (acctRes.error) {
-      // Fallback pre-migration when is_hidden column does not exist yet
-      const baseAcctRes = await supabase
+      const baseQuery = supabase
         .from("social_accounts")
         .select("id, handle, token_expires_at")
         .eq("workspace_id", context.workspaceId)
         .eq("is_active", true)
         .order("created_at", { ascending: false });
+      const baseAcctRes = selectedAccountId
+        ? await baseQuery.eq("id", selectedAccountId)
+        : await baseQuery;
       if (baseAcctRes.error) {
         hasLoadError = true;
         console.error("[dashboard] social_accounts fallback error:", baseAcctRes.error.code ?? "unknown");
@@ -197,33 +211,111 @@ export default async function DashboardOverviewPage() {
         .map(({ id, handle, token_expires_at }) => ({ id, handle, token_expires_at }));
     }
 
-    inboundCaught = inRes.count ?? 0;
-    dmsSent = outRes.count ?? 0;
-    emailsCaptured = emailRes.count ?? 0;
-    hotLeads = hotRes.count ?? 0;
-    pendingDrafts = draftRes.count ?? 0;
-    failedPosts = failRes.count ?? 0;
-    activePlaybookCount = activePbCountRes.count ?? 0;
-    playbooks = (pbRes.data ?? []) as OverviewPlaybook[];
-    upcomingPosts = (postRes.data ?? []) as OverviewPost[];
-    recentLeads = (leadRes.data ?? []) as OverviewLead[];
-
-    for (const acct of connectedAccounts) {
-      accountActivity[acct.id] = new Array<number>(14).fill(0);
-    }
-
+    const allowedConvIds = new Set<string>();
+    const allowedHandles = new Set<string>();
+    const allowedPostIds = new Set<string>();
     const convToAccount = new Map<string, string>();
     for (const conv of convsRes.data ?? []) {
-      if (conv.id && conv.social_account_id) {
-        convToAccount.set(conv.id, conv.social_account_id);
+      if (conv.id) {
+        allowedConvIds.add(conv.id);
+        if (conv.social_account_id) {
+          convToAccount.set(conv.id, conv.social_account_id);
+        }
+      }
+      if (conv.participant_handle) {
+        allowedHandles.add(conv.participant_handle.replace(/^@+/, "").trim().toLowerCase());
       }
       if (conv.playbook_id) {
         playbookCounts[conv.playbook_id] =
           (playbookCounts[conv.playbook_id] ?? 0) + 1;
       }
     }
+    for (const p of postScopeRes.data ?? []) {
+      if (p.id) allowedPostIds.add(p.id);
+    }
 
-    for (const msg of messages60dRes.data ?? []) {
+    const filteredMessages = selectedAccountId
+      ? (messages60dRes.data ?? []).filter(
+          (m) => Boolean(m.conversation_id) && allowedConvIds.has(m.conversation_id!)
+        )
+      : (messages60dRes.data ?? []);
+
+    const filteredLeads = selectedAccountId
+      ? (leads60dRes.data ?? []).filter((l) => {
+          const h = (l.ig_handle ?? "").replace(/^@+/, "").trim().toLowerCase();
+          return (
+            (l.conversation_id && allowedConvIds.has(l.conversation_id)) ||
+            (l.source_post_id && allowedPostIds.has(l.source_post_id)) ||
+            (h && allowedHandles.has(h))
+          );
+        })
+      : (leads60dRes.data ?? []);
+
+    // All-time counts when unfiltered; scoped counts when filtered to a single account
+    if (!selectedAccountId) {
+      const [inRes, outRes, emailRes, hotRes, draftRes] = await Promise.all([
+        supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", context.workspaceId)
+          .eq("direction", "inbound"),
+        supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", context.workspaceId)
+          .eq("direction", "outbound")
+          .eq("delivery_state", "sent"),
+        supabase
+          .from("leads")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", context.workspaceId)
+          .not("email", "is", null)
+          .neq("email", ""),
+        supabase
+          .from("leads")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", context.workspaceId)
+          .eq("intent", "hot"),
+        supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", context.workspaceId)
+          .eq("delivery_state", "draft_pending"),
+      ]);
+      inboundCaught = inRes.count ?? 0;
+      dmsSent = outRes.count ?? 0;
+      emailsCaptured = emailRes.count ?? 0;
+      hotLeads = hotRes.count ?? 0;
+      pendingDrafts = draftRes.count ?? 0;
+    } else {
+      inboundCaught = filteredMessages.filter((m) => m.direction === "inbound").length;
+      dmsSent = filteredMessages.filter(
+        (m) => m.direction === "outbound" && m.delivery_state === "sent"
+      ).length;
+      pendingDrafts = filteredMessages.filter(
+        (m) => m.delivery_state === "draft_pending"
+      ).length;
+      emailsCaptured = filteredLeads.filter((l) => Boolean(l.email?.trim())).length;
+      hotLeads = filteredLeads.filter((l) => l.intent === "hot").length;
+    }
+
+    failedPosts = failRes.count ?? 0;
+    activePlaybookCount = activePbCountRes.count ?? 0;
+    playbooks = (pbRes.data ?? []) as OverviewPlaybook[];
+    upcomingPosts = (postRes.data ?? []) as OverviewPost[];
+    recentLeads = filteredLeads.slice(0, 6).map((l) => ({
+      id: l.id,
+      ig_handle: l.ig_handle,
+      email: l.email,
+      intent: l.intent,
+      created_at: l.created_at,
+    })) as OverviewLead[];
+
+    for (const acct of connectedAccounts) {
+      accountActivity[acct.id] = new Array<number>(14).fill(0);
+    }
+
+    for (const msg of filteredMessages) {
       const parsed = new Date(msg.created_at);
       if (Number.isNaN(parsed.getTime())) continue;
       const key = toDayKey(parsed);
@@ -244,7 +336,7 @@ export default async function DashboardOverviewPage() {
       }
     }
 
-    for (const lead of leads60dRes.data ?? []) {
+    for (const lead of filteredLeads) {
       const parsed = new Date(lead.created_at);
       if (Number.isNaN(parsed.getTime())) continue;
       const bucket = dailyMap.get(toDayKey(parsed));

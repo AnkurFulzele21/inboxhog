@@ -5,7 +5,10 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { refreshLongLivedToken } from "@/lib/meta";
 import { handleMetaComplianceError } from "@/lib/meta-compliance-runtime";
-import { sendOperationalAlertEmail } from "@/lib/email";
+import {
+  sendOperationalAlertEmail,
+  sendStreakExpiryReminderEmail,
+} from "@/lib/email";
 
 const MAX_BODY_BYTES = 16_384;
 const REFRESH_WINDOW_DAYS = 14;
@@ -284,10 +287,113 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Bounded Postiz-style 2-hour streak expiry reminder sweep (runs during UTC 21:00–23:59)
+  let streakRemindersSent = 0;
+  const nowDate = new Date();
+  if (nowDate.getUTCHours() >= 21) {
+    try {
+      const todayKey = nowDate.toISOString().slice(0, 10);
+      const todayStartIso = `${todayKey}T00:00:00.000Z`;
+      const yesterdayStartIso = new Date(
+        Date.parse(todayStartIso) - 24 * 60 * 60 * 1000
+      ).toISOString();
+      const weekAgoIso = new Date(
+        Date.parse(todayStartIso) - 7 * 24 * 60 * 60 * 1000
+      ).toISOString();
+
+      const recentMsgsRes = await admin
+        .from("messages")
+        .select("workspace_id, created_at")
+        .gte("created_at", weekAgoIso)
+        .order("created_at", { ascending: false })
+        .limit(2000);
+
+      if (!recentMsgsRes.error && recentMsgsRes.data) {
+        const wsDays = new Map<string, Set<string>>();
+        for (const row of recentMsgsRes.data) {
+          if (!row.workspace_id || !row.created_at) continue;
+          const day = row.created_at.slice(0, 10);
+          const set = wsDays.get(row.workspace_id) ?? new Set<string>();
+          set.add(day);
+          wsDays.set(row.workspace_id, set);
+        }
+
+        const yesterdayKey = yesterdayStartIso.slice(0, 10);
+        const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+
+        for (const [workspaceId, daysSet] of wsDays.entries()) {
+          if (streakRemindersSent >= 25) break;
+          if (!daysSet.has(yesterdayKey) || daysSet.has(todayKey)) continue;
+
+          // Compute consecutive streak ending yesterday
+          let streakDays = 0;
+          for (let d = 1; d <= 7; d++) {
+            const checkKey = new Date(
+              Date.parse(todayStartIso) - d * 24 * 60 * 60 * 1000
+            )
+              .toISOString()
+              .slice(0, 10);
+            if (daysSet.has(checkKey)) streakDays += 1;
+            else break;
+          }
+          if (streakDays < 1) continue;
+
+          const dedupKey = `streak_reminder:${workspaceId}:${todayKey}`;
+          const dedup = await admin
+            .from("webhook_events")
+            .upsert(
+              {
+                channel: "instagram",
+                external_event_id: dedupKey,
+                event_type: "streak_reminder",
+                payload: { workspace_id: workspaceId, streak_days: streakDays },
+                processed_at: new Date().toISOString(),
+              },
+              { onConflict: "channel,external_event_id", ignoreDuplicates: true }
+            )
+            .select("id");
+
+          if (!dedup.data || dedup.data.length === 0) continue;
+
+          const ownerRes = await admin
+            .from("workspace_members")
+            .select("user_id, workspaces(name)")
+            .eq("workspace_id", workspaceId)
+            .eq("role", "owner")
+            .limit(1)
+            .maybeSingle();
+
+          if (!ownerRes.data?.user_id) continue;
+          const ownerUser = await admin.auth.admin.getUserById(ownerRes.data.user_id);
+          const ownerEmail = ownerUser.data?.user?.email;
+          if (!ownerEmail) continue;
+
+          const rawWs = ownerRes.data.workspaces as
+            | { name?: string }
+            | Array<{ name?: string }>
+            | null;
+          const wsName =
+            (Array.isArray(rawWs) ? rawWs[0]?.name : rawWs?.name) || "InboxHog";
+
+          const sent = await sendStreakExpiryReminderEmail({
+            to: ownerEmail,
+            workspaceName: wsName,
+            streakDays,
+            dashboardUrl: `${canonicalOrigin}/dashboard/schedule`,
+          });
+          if (sent.sent) streakRemindersSent += 1;
+        }
+      }
+    } catch {
+      // Non-blocking streak reminder sweep
+    }
+  }
+
   return NextResponse.json({
     scanned: (accounts ?? []).length,
     refreshed,
     failed,
     expiredFlagged,
+    streakRemindersSent,
   });
 }

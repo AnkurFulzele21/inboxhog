@@ -1,5 +1,6 @@
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSelectedAccountId } from "@/lib/active-account";
 import {
   LeadsCrmClient,
   type ContactTagRow,
@@ -9,7 +10,7 @@ import {
 
 const BASE_SELECT =
   "id, ig_handle, full_name, email, intent, notes, source_post_id, created_at";
-const FULL_SELECT = `${BASE_SELECT}, status, automations_paused`;
+const FULL_SELECT = `${BASE_SELECT}, status, automations_paused, conversation_id`;
 
 export default async function LeadsPage() {
   const { context } = await getActiveWorkspaceContext();
@@ -20,7 +21,8 @@ export default async function LeadsPage() {
 
   if (context) {
     const supabase = await createSupabaseServerClient();
-    const [fullRes, tagsRes, linksRes] = await Promise.all([
+    const selectedAccountId = await getSelectedAccountId(context.workspaceId);
+    const [fullRes, tagsRes, linksRes, convScopeRes, postScopeRes] = await Promise.all([
       supabase
         .from("leads")
         .select(FULL_SELECT)
@@ -37,8 +39,25 @@ export default async function LeadsPage() {
         .select("lead_id, tag_id")
         .eq("workspace_id", context.workspaceId)
         .limit(5000),
+      selectedAccountId
+        ? supabase
+            .from("conversations")
+            .select("id, participant_handle")
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", selectedAccountId)
+            .limit(2000)
+        : Promise.resolve({ data: [], error: null }),
+      selectedAccountId
+        ? supabase
+            .from("scheduled_posts")
+            .select("id")
+            .eq("workspace_id", context.workspaceId)
+            .eq("social_account_id", selectedAccountId)
+            .limit(2000)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
+    let rawLeads: Array<LeadRow & { conversation_id?: string | null }> = [];
     if (
       fullRes.error &&
       (fullRes.error.code === "42703" || fullRes.error.code === "PGRST204")
@@ -50,7 +69,7 @@ export default async function LeadsPage() {
         .eq("workspace_id", context.workspaceId)
         .order("created_at", { ascending: false })
         .limit(200);
-      leads = ((baseRes.data ?? []) as Array<Omit<LeadRow, "status" | "automations_paused">>).map(
+      rawLeads = ((baseRes.data ?? []) as Array<Omit<LeadRow, "status" | "automations_paused">>).map(
         (l) => ({
           ...l,
           status: "subscribed",
@@ -58,7 +77,29 @@ export default async function LeadsPage() {
         })
       );
     } else if (!fullRes.error) {
-      leads = (fullRes.data ?? []) as LeadRow[];
+      rawLeads = (fullRes.data ?? []) as Array<LeadRow & { conversation_id?: string | null }>;
+    }
+
+    if (selectedAccountId) {
+      const convIds = new Set((convScopeRes.data ?? []).map((c) => c.id));
+      const handles = new Set(
+        (convScopeRes.data ?? [])
+          .map((c) => (c.participant_handle ?? "").replace(/^@+/, "").trim().toLowerCase())
+          .filter(Boolean)
+      );
+      const postIds = new Set((postScopeRes.data ?? []).map((p) => p.id));
+      leads = rawLeads
+        .filter((l) => {
+          const h = (l.ig_handle ?? "").replace(/^@+/, "").trim().toLowerCase();
+          return (
+            (l.conversation_id && convIds.has(l.conversation_id)) ||
+            (l.source_post_id && postIds.has(l.source_post_id)) ||
+            (h && handles.has(h))
+          );
+        })
+        .map(({ conversation_id: _cid, ...rest }) => rest);
+    } else {
+      leads = rawLeads.map(({ conversation_id: _cid, ...rest }) => rest);
     }
 
     if (

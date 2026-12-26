@@ -1,5 +1,6 @@
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSelectedAccountId } from "@/lib/active-account";
 import { getEnvReadiness } from "@/lib/env";
 import {
   SchedulePlaybookStudio,
@@ -70,6 +71,34 @@ export default async function SchedulePage(props: {
 
   if (context) {
     const supabase = await createSupabaseServerClient();
+    const selectedAccountId = await getSelectedAccountId(context.workspaceId);
+
+    let pbFullQuery = supabase
+      .from("playbooks")
+      .select(FULL_PB_SELECT)
+      .eq("workspace_id", context.workspaceId)
+      .order("created_at", { ascending: false });
+    let postQuery = supabase
+      .from("scheduled_posts")
+      .select(
+        "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message, cover_object_key, publish_options"
+      )
+      .eq("workspace_id", context.workspaceId)
+      .order("scheduled_for", { ascending: false })
+      .limit(100);
+    let seqQuery = supabase
+      .from("automation_sequences")
+      .select("id, social_account_id, name, is_active, steps, updated_at")
+      .eq("workspace_id", context.workspaceId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+
+    if (selectedAccountId) {
+      pbFullQuery = pbFullQuery.eq("social_account_id", selectedAccountId);
+      postQuery = postQuery.eq("social_account_id", selectedAccountId);
+      seqQuery = seqQuery.eq("social_account_id", selectedAccountId);
+    }
+
     const [acctRes, pbFullRes, postRes, folderRes, seqRes, tplRes] =
       await Promise.all([
         supabase
@@ -78,31 +107,15 @@ export default async function SchedulePage(props: {
           .eq("workspace_id", context.workspaceId)
           .eq("is_active", true)
           .order("created_at", { ascending: false }),
-        supabase
-          .from("playbooks")
-          .select(FULL_PB_SELECT)
-          .eq("workspace_id", context.workspaceId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("scheduled_posts")
-          .select(
-            "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message, cover_object_key, publish_options"
-          )
-          .eq("workspace_id", context.workspaceId)
-          .order("scheduled_for", { ascending: false })
-          .limit(100),
+        pbFullQuery,
+        postQuery,
         supabase
           .from("automation_folders")
           .select("id, name, created_at")
           .eq("workspace_id", context.workspaceId)
           .order("created_at", { ascending: false })
           .limit(50),
-        supabase
-          .from("automation_sequences")
-          .select("id, social_account_id, name, is_active, steps, updated_at")
-          .eq("workspace_id", context.workspaceId)
-          .order("updated_at", { ascending: false })
-          .limit(50),
+        seqQuery,
         supabase
           .from("user_templates")
           .select("id, name, description, share_slug, created_at")
@@ -111,12 +124,17 @@ export default async function SchedulePage(props: {
           .limit(50),
       ]);
 
-    accounts = (acctRes.data ?? []) as StudioAccount[];
+    const rawAccounts = (acctRes.data ?? []) as StudioAccount[];
+    accounts = selectedAccountId
+      ? [...rawAccounts].sort(
+          (a, b) => Number(b.id === selectedAccountId) - Number(a.id === selectedAccountId)
+        )
+      : rawAccounts;
     if (
       postRes.error &&
       (postRes.error.code === "42703" || postRes.error.code === "PGRST204")
     ) {
-      const basePostRes = await supabase
+      let basePostQuery = supabase
         .from("scheduled_posts")
         .select(
           "id, social_account_id, playbook_id, caption, status, scheduled_for, external_media_id, error_message"
@@ -124,6 +142,10 @@ export default async function SchedulePage(props: {
         .eq("workspace_id", context.workspaceId)
         .order("scheduled_for", { ascending: false })
         .limit(100);
+      if (selectedAccountId) {
+        basePostQuery = basePostQuery.eq("social_account_id", selectedAccountId);
+      }
+      const basePostRes = await basePostQuery;
       posts = (basePostRes.data ?? []) as StudioPost[];
     } else if (!postRes.error) {
       posts = (postRes.data ?? []) as StudioPost[];
@@ -134,19 +156,27 @@ export default async function SchedulePage(props: {
       (pbFullRes.error.code === "42703" || pbFullRes.error.code === "PGRST204")
     ) {
       migrationRequired = true;
-      const pbMidRes = await supabase
+      let pbMidQuery = supabase
         .from("playbooks")
         .select(MID_PB_SELECT)
         .eq("workspace_id", context.workspaceId)
         .order("created_at", { ascending: false });
+      if (selectedAccountId) {
+        pbMidQuery = pbMidQuery.eq("social_account_id", selectedAccountId);
+      }
+      const pbMidRes = await pbMidQuery;
       if (!pbMidRes.error) {
         playbooks = (pbMidRes.data ?? []) as StudioPlaybook[];
       } else {
-        const pbBaseRes = await supabase
+        let pbBaseQuery = supabase
           .from("playbooks")
           .select(BASE_PB_SELECT)
           .eq("workspace_id", context.workspaceId)
           .order("created_at", { ascending: false });
+        if (selectedAccountId) {
+          pbBaseQuery = pbBaseQuery.eq("social_account_id", selectedAccountId);
+        }
+        const pbBaseRes = await pbBaseQuery;
         playbooks = (pbBaseRes.data ?? []) as StudioPlaybook[];
       }
     } else if (!pbFullRes.error) {

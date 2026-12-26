@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSelectedAccountId } from "@/lib/active-account";
 import { DashboardShell, type ShellAccount } from "@/components/dashboard/DashboardShell";
 
 export const dynamic = "force-dynamic";
@@ -29,16 +30,21 @@ export default async function DashboardLayout({
   }
 
   let accounts: ShellAccount[] = [];
+  let selectedAccountId: string | null = null;
   if (context) {
     const supabase = await createSupabaseServerClient();
-    const fullRes = await supabase
-      .from("social_accounts")
-      .select("id, handle, is_active, is_pinned, is_hidden")
-      .eq("workspace_id", context.workspaceId)
-      .order("is_pinned", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(50);
+    const [fullRes, selId] = await Promise.all([
+      supabase
+        .from("social_accounts")
+        .select("id, handle, is_active, is_pinned, is_hidden")
+        .eq("workspace_id", context.workspaceId)
+        .order("is_pinned", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(50),
+      getSelectedAccountId(context.workspaceId),
+    ]);
 
+    selectedAccountId = selId;
     if (fullRes.error) {
       const baseRes = await supabase
         .from("social_accounts")
@@ -52,6 +58,9 @@ export default async function DashboardLayout({
         (a) => !a.is_hidden
       );
     }
+    if (selectedAccountId && !accounts.some((a) => a.id === selectedAccountId)) {
+      selectedAccountId = null;
+    }
   }
 
   return (
@@ -62,6 +71,7 @@ export default async function DashboardLayout({
       userAvatarUrl={context?.userAvatarUrl ?? null}
       plan={context?.isTrialing ? `${context.plan}_trial` : (context?.plan ?? "free")}
       accounts={accounts}
+      initialSelectedAccountId={selectedAccountId}
       schemaMissing={schemaMissing}
     >
       {children}

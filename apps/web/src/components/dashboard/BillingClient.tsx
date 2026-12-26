@@ -160,6 +160,8 @@ export function BillingClient({
   const [openingPortal, setOpeningPortal] = useState(false);
   const [cancellingRazorpay, setCancellingRazorpay] = useState(false);
   const [cancelSaveOpen, setCancelSaveOpen] = useState(false);
+  const [retentionRequesting, setRetentionRequesting] = useState(false);
+  const [retentionRequested, setRetentionRequested] = useState(false);
   const [cancelScheduled, setCancelScheduled] = useState(cancelAtPeriodEnd);
   const [error, setError] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] =
@@ -347,6 +349,34 @@ export function BillingClient({
     }
   };
 
+  const requestRetentionOffer = async () => {
+    setRetentionRequesting(true);
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "billing",
+          message: `Retention offer request: 50% off for 3 months or temporary pause on ${currentPlan} plan (${currentProvider}).`,
+          page: "/dashboard/billing",
+        }),
+      });
+      if (!res.ok) throw new Error("Could not submit request.");
+      setRetentionRequested(true);
+      notifyDashboard({
+        message: "Request sent! Ankur will apply your pause or 50% discount shortly.",
+        tone: "success",
+      });
+    } catch {
+      notifyDashboard({
+        message: "Could not send request. Please email support@inboxhog.com.",
+        tone: "error",
+      });
+    } finally {
+      setRetentionRequesting(false);
+    }
+  };
+
   const cancelRazorpay = async () => {
     setError(null);
     setCancellingRazorpay(true);
@@ -430,14 +460,23 @@ export function BillingClient({
             </button>
           )}
           {currentProvider === "dodo_payments" && hasCustomer && isAdmin && (
-            <button
-              type="button"
-              disabled={openingPortal}
-              onClick={() => void openPortal()}
-              className="inline-flex h-9 items-center rounded-full bg-[#0B0D12] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-50"
-            >
-              {openingPortal ? "Opening…" : "Billing portal"}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setCancelSaveOpen(true)}
+                className="inline-flex h-9 items-center rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+              >
+                Pause or cancel
+              </button>
+              <button
+                type="button"
+                disabled={openingPortal}
+                onClick={() => void openPortal()}
+                className="inline-flex h-9 items-center rounded-full bg-[#0B0D12] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-50"
+              >
+                {openingPortal ? "Opening…" : "Billing portal"}
+              </button>
+            </>
           )}
           {currentProvider === "razorpay" &&
             currentStatus === "active" &&
@@ -1082,34 +1121,64 @@ export function BillingClient({
               Need help getting your first results?
             </p>
             <p className="mt-1 leading-relaxed text-[#475467]">
-              Most creators stay once their first Comment-to-DM Reel is live. Book a free 15-minute setup call with Ankur and we&apos;ll configure your flows together.
+              Most creators stay once their first Comment-to-DM Reel is live. Pause your plan, claim 50% off for the next 3 months, or book a free 15-minute setup call with Ankur.
             </p>
-            <a
-              href={
-                (() => {
-                  const raw = process.env.NEXT_PUBLIC_BOOKING_URL?.trim() || "";
-                  return raw.startsWith("https://")
-                    ? raw
-                    : "mailto:support@inboxhog.com?subject=15-min%20InboxHog%20Setup%20Help";
-                })()
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex h-8 items-center rounded-full bg-white px-3.5 text-xs font-semibold text-[#1D4ED8] shadow-[0_2px_8px_rgba(29,78,216,0.12)] ring-1 ring-[#BFDBFE] transition-colors hover:bg-[#1D4ED8] hover:text-white"
-            >
-              Book free 15-min setup call →
-            </a>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {retentionRequested ? (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white">
+                  <Check className="h-3.5 w-3.5" weight="bold" />
+                  50% / pause requested
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={retentionRequesting}
+                  onClick={() => void requestRetentionOffer()}
+                  className="inline-flex h-8 items-center rounded-full bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-50"
+                >
+                  {retentionRequesting ? "Requesting…" : "Claim 50% off / 3 mo or Pause"}
+                </button>
+              )}
+              <a
+                href={
+                  (() => {
+                    const raw = process.env.NEXT_PUBLIC_BOOKING_URL?.trim() || "";
+                    return raw.startsWith("https://")
+                      ? raw
+                      : "mailto:support@inboxhog.com?subject=15-min%20InboxHog%20Setup%20Help";
+                  })()
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center rounded-full bg-white px-3.5 text-xs font-semibold text-[#1D4ED8] shadow-[0_2px_8px_rgba(29,78,216,0.12)] ring-1 ring-[#BFDBFE] transition-colors hover:bg-[#F8FAFC]"
+              >
+                Book 15-min call →
+              </a>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              disabled={cancellingRazorpay}
-              onClick={() => void cancelRazorpay()}
-              className="rounded-full px-3.5 py-2 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEF3F2] disabled:opacity-50"
-            >
-              {cancellingRazorpay ? "Cancelling…" : "Confirm cancel at period end"}
-            </button>
+            {currentProvider === "razorpay" && currentStatus === "active" && !cancelScheduled ? (
+              <button
+                type="button"
+                disabled={cancellingRazorpay}
+                onClick={() => void cancelRazorpay()}
+                className="rounded-full px-3.5 py-2 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEF3F2] disabled:opacity-50"
+              >
+                {cancellingRazorpay ? "Cancelling…" : "Confirm cancel at period end"}
+              </button>
+            ) : currentProvider === "dodo_payments" && hasCustomer ? (
+              <button
+                type="button"
+                disabled={openingPortal}
+                onClick={() => void openPortal()}
+                className="rounded-full px-3.5 py-2 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEF3F2] disabled:opacity-50"
+              >
+                Continue to billing portal
+              </button>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               disabled={cancellingRazorpay}

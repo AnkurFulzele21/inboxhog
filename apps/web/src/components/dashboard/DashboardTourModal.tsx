@@ -592,9 +592,11 @@ function AgentsDemoPane() {
 export function DashboardTourModal({
   open,
   onClose,
+  initialStep,
 }: {
   open: boolean;
   onClose: () => void;
+  initialStep?: TourStepId;
 }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [stepIdx, setStepIdx] = useState(0);
@@ -604,6 +606,10 @@ export function DashboardTourModal({
 
   useEffect(() => {
     if (!open) return;
+    if (initialStep) {
+      const targetIdx = TOUR_STEPS.findIndex((s) => s.id === initialStep);
+      if (targetIdx >= 0) setStepIdx(targetIdx);
+    }
     const id = overlayIdRef.current;
     pushOverlay(id);
     const onKeyDown = (e: KeyboardEvent) => {
@@ -616,7 +622,7 @@ export function DashboardTourModal({
       window.removeEventListener("keydown", onKeyDown);
       popOverlay(id);
     };
-  }, [open]);
+  }, [open, initialStep]);
 
   const activeStep = TOUR_STEPS[stepIdx] ?? TOUR_STEPS[0];
   const progressPct = Math.round(((stepIdx + 1) / TOUR_STEPS.length) * 100);

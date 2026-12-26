@@ -8,6 +8,7 @@ import {
   Copy,
   Key,
   LinkSimple,
+  PlayCircle,
   PlugsConnected,
   Plus,
   TerminalWindow,
@@ -18,7 +19,10 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
 import { StatusNotice } from "@/components/ui/status-notice";
-import { notifyDashboard } from "@/components/dashboard/DashboardNotifications";
+import {
+  notifyDashboard,
+  openDashboardTourModal,
+} from "@/components/dashboard/DashboardNotifications";
 import { cn } from "@/lib/utils";
 
 export interface AgentHubApiKey {
@@ -328,7 +332,15 @@ export function AgentHubClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openDashboardTourModal("agents")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
+          >
+            <PlayCircle className="h-3.5 w-3.5" weight="fill" />
+            Guide
+          </button>
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
@@ -444,8 +456,119 @@ export function AgentHubClient({
 
       {/* Tab 1: Quick Connect */}
       {tab === "connect" && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {quickConnectCards.map((card) => {
+        <div className="space-y-6">
+          {/* Creator-Friendly Prompt Recipes (Postiz Agentic Playbook) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
+                  1-click agent prompt recipes
+                </h2>
+                <p className="text-xs text-[#667085]">
+                  Copy a ready-made prompt and paste it into Claude, ChatGPT, or OpenClaw after connecting.
+                </p>
+              </div>
+              <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
+                No coding needed
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {[
+                {
+                  id: "recipe-reels",
+                  agent: "Claude",
+                  logo: "/logos/claude.webp",
+                  title: "Schedule 3 Reels & attach GUIDE DM",
+                  prompt:
+                    "Schedule 3 Instagram Reels for Mon, Wed, and Fri at 6 PM and attach my GUIDE comment-to-DM automation to all three.",
+                },
+                {
+                  id: "recipe-leads",
+                  agent: "ChatGPT",
+                  logo: "/logos/chatgpt.webp",
+                  title: "Audit hot leads & draft replies",
+                  prompt:
+                    "Pull my hot Instagram leads from the last 7 days, summarize who asked about pricing, and draft friendly follow-up DMs for my approval.",
+                },
+                {
+                  id: "recipe-flow",
+                  agent: "Claude / OpenClaw",
+                  logo: "/logos/claude.webp",
+                  title: "Launch a Follow-for-Link Reel flow",
+                  prompt:
+                    "Create a new Comment-to-DM automation on my latest Reel triggered by LINK with a friendly public comment reply and my offer URL.",
+                },
+                {
+                  id: "recipe-brief",
+                  agent: "CLI / Any Agent",
+                  logo: null,
+                  title: "Daily inbox briefing",
+                  prompt:
+                    "Show my InboxHog daily stats, list any pending AI drafts awaiting review, and check if any scheduled Reels failed.",
+                },
+              ].map((recipe) => {
+                const isCopied = copiedId === recipe.id;
+                return (
+                  <div
+                    key={recipe.id}
+                    className="flex flex-col justify-between gap-3 rounded-[20px] border border-[#E4E7EC]/90 bg-white p-4.5 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)] transition-shadow hover:shadow-[0_18px_36px_-18px_rgba(29,78,216,0.16)]"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#0B0D12]">
+                          {recipe.logo ? (
+                            <img
+                              src={recipe.logo}
+                              alt={recipe.agent}
+                              className="h-4.5 w-4.5 rounded-sm object-contain"
+                            />
+                          ) : (
+                            <TerminalWindow className="h-4 w-4 text-[#1D4ED8]" weight="bold" />
+                          )}
+                          <span>{recipe.title}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[10.5px] font-medium text-[#525866] ring-1 ring-[#E4E7EC]">
+                          {recipe.agent}
+                        </span>
+                      </div>
+                      <p className="rounded-xl border border-[#F2F4F7] bg-[#F8FAFC] px-3 py-2 text-xs leading-relaxed text-[#475467]">
+                        &ldquo;{recipe.prompt}&rdquo;
+                      </p>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => void copyText(recipe.prompt, recipe.id)}
+                        className={cn(
+                          "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[11px] font-semibold transition-all active:scale-[0.97]",
+                          isCopied
+                            ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                            : "border-[#E4E7EC] bg-white text-[#344054] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                        )}
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" weight="bold" />
+                            Copied prompt
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            Copy prompt
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Technical Connection Endpoints */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {quickConnectCards.map((card) => {
             const Icon = card.icon;
             const copied = copiedId === card.id;
             return (
@@ -493,6 +616,7 @@ export function AgentHubClient({
               </div>
             );
           })}
+          </div>
         </div>
       )}
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarBlank, Check, Plus, X } from "@phosphor-icons/react";
+import { ArrowRight, CalendarBlank, Check, Fire, Lightning, Plus, X } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { Confetti, type ConfettiRef } from "@/components/ui/confetti";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -15,6 +15,7 @@ import { HomeAccountCard, type HomeAccountItem } from "./HomeAccountCard";
 import { HomeKpiCard } from "./HomeKpiCard";
 import { HomeStreakHealthCard } from "./HomeStreakHealthCard";
 import { HomeVelocityCard, type OverviewDailyPoint } from "./HomeVelocityCard";
+import { TestAutomationModal } from "./TestAutomationModal";
 
 export type OverviewAccount = HomeAccountItem;
 export type { OverviewDailyPoint };
@@ -117,6 +118,7 @@ export function DashboardOverviewClient({
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
   const togglingRef = useRef<Set<string>>(new Set());
   const [activityTab, setActivityTab] = useState<"contacts" | "reels">("contacts");
+  const [testModalOpen, setTestModalOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -276,6 +278,17 @@ export function DashboardOverviewClient({
   const recent14 = dailySeries.slice(-14);
   const rawPrimary = connectedAccounts[0]?.handle?.replace(/^@+/, "").trim() || "";
   const primaryHandle = rawPrimary ? `@${rawPrimary}` : null;
+  const primaryActivePlaybook = playbooks.find((p) => p.is_active) ?? null;
+
+  let streakDays = 0;
+  for (let i = dailySeries.length - 1; i >= 0; i--) {
+    const pt = dailySeries[i];
+    if (pt && pt.inbound + pt.dmsSent > 0) {
+      streakDays += 1;
+    } else if (i < dailySeries.length - 1) {
+      break;
+    }
+  }
 
   const heroSubtitle = !hasAccount
     ? "Connect Instagram to turn Reel comments into instant DMs and qualified leads."
@@ -360,6 +373,32 @@ export function DashboardOverviewClient({
             <p className="mt-1.5 text-xs font-medium text-[#475467] sm:text-sm">
               {heroSubtitle}
             </p>
+            {hasAccount && (
+              <div className="mt-3 inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full border border-[#DBEAFE] bg-white/92 px-3.5 py-1.5 text-[11px] font-medium text-[#344054] shadow-[0_6px_18px_-10px_rgba(29,78,216,0.22)] backdrop-blur-md">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B0D12]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8] animate-pulse motion-reduce:animate-none" />
+                  Webhook live
+                </span>
+                <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                <span className={cn("tabular-nums", failedPosts > 0 ? "font-semibold text-[#B42318]" : "text-[#475467]")}>
+                  {failedPosts} failed {failedPosts === 1 ? "Reel" : "Reels"}
+                </span>
+                <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] tabular-nums">
+                  <Fire className="h-3 w-3" weight="fill" />
+                  {streakDays}-day streak
+                </span>
+                <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                <button
+                  type="button"
+                  onClick={() => setTestModalOpen(true)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  <Lightning className="h-3 w-3" weight="fill" />
+                  Test my automation
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -683,7 +722,35 @@ export function DashboardOverviewClient({
             )}
           </section>
 
-          {!setupComplete && (
+          {!setupComplete && hasAccount && activeCount > 0 ? (
+            <section className="rounded-[20px] border border-[#DBEAFE] bg-gradient-to-br from-[#EFF6FF] via-white to-white p-5 shadow-[0_12px_32px_-18px_rgba(29,78,216,0.2)]">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white shadow-[0_6px_14px_-6px_rgba(29,78,216,0.45)]">
+                  <Lightning className="h-4.5 w-4.5" weight="fill" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
+                    Run your 5-second live test
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#525866]">
+                    Comment{" "}
+                    <strong className="text-[#0B0D12]">
+                      {primaryActivePlaybook?.trigger_keywords[0] || "your keyword"}
+                    </strong>{" "}
+                    on any Reel to confirm your auto-DM fires live.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTestModalOpen(true)}
+                    className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-all hover:bg-[#1E40AF] active:scale-[0.98]"
+                  >
+                    Test my automation
+                    <ArrowRight className="h-3 w-3" weight="bold" />
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : !setupComplete ? (
             <section className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
               <div className="flex items-center justify-between pb-3">
                 <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
@@ -759,9 +826,17 @@ export function DashboardOverviewClient({
                 ))}
               </ul>
             </section>
-          )}
+          ) : null}
         </div>
       </div>
+
+      <TestAutomationModal
+        open={testModalOpen}
+        onClose={() => setTestModalOpen(false)}
+        primaryHandle={primaryHandle}
+        playbookName={primaryActivePlaybook?.name ?? null}
+        keyword={primaryActivePlaybook?.trigger_keywords[0] ?? null}
+      />
     </div>
   );
 }

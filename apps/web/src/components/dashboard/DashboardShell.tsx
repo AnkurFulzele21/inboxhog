@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import {
   BookOpen,
@@ -15,6 +15,7 @@ import {
   FilmSlate,
   GearSix,
   House,
+  Lifebuoy,
   PlayCircle,
   Plus,
   Robot,
@@ -22,6 +23,7 @@ import {
   SquaresFour,
   UserCircle,
   Users,
+  X,
 } from "@phosphor-icons/react";
 import { InboxHogLogo } from "@/components/landing/InboxHogLogo";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
@@ -29,6 +31,7 @@ import { Sidebar, SidebarBody, SidebarLink, useSidebar } from "@/components/ui/s
 import { cn } from "@/lib/utils";
 import {
   type ConnectInstagramModalPayload,
+  type DashboardTourStep,
   DashboardToastViewport,
   onOpenConnectInstagramModal,
   onOpenDashboardTourModal,
@@ -40,6 +43,7 @@ import { ScheduledActivityDrawer } from "./ScheduledActivityDrawer";
 import { InstagramConnectModal } from "./InstagramConnectModal";
 import { PostConnectWizardModal } from "./PostConnectWizardModal";
 import { DashboardTourModal } from "./DashboardTourModal";
+import { FeedbackModal } from "./FeedbackModal";
 
 function getWorkspacePageLabel(pathname: string): string {
   if (pathname.startsWith("/dashboard/schedule")) return "Automations";
@@ -89,6 +93,7 @@ interface DashboardShellProps {
   userAvatarUrl?: string | null;
   plan: string;
   accounts?: ShellAccount[];
+  initialSelectedAccountId?: string | null;
   schemaMissing?: boolean;
   children: React.ReactNode;
 }
@@ -100,6 +105,10 @@ function SidebarNavInner({
   userAvatarUrl,
   plan,
   accounts,
+  selectedAccountId,
+  switchingAccount,
+  onSelectAccount,
+  onOpenFeedback,
   initials,
   activeRoute,
   onNavigate,
@@ -110,6 +119,10 @@ function SidebarNavInner({
   userAvatarUrl: string | null;
   plan: string;
   accounts: ShellAccount[];
+  selectedAccountId: string | null;
+  switchingAccount: boolean;
+  onSelectAccount: (accountId: string | null) => void;
+  onOpenFeedback: () => void;
   initials: string;
   activeRoute: string;
   onNavigate: (e: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
@@ -120,9 +133,6 @@ function SidebarNavInner({
 
   const [acctMenuOpen, setAcctMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [selectedAcctId, setSelectedAcctId] = useState<string>(
-    accounts.find((a) => a.is_active)?.id ?? accounts[0]?.id ?? ""
-  );
 
   const acctMenuRef = useRef<HTMLDivElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -157,7 +167,16 @@ function SidebarNavInner({
     };
   }, []);
 
-  const currentAccount = accounts.find((a) => a.id === selectedAcctId) ?? accounts[0];
+  const currentAccount = selectedAccountId
+    ? accounts.find((a) => a.id === selectedAccountId) ?? null
+    : null;
+  const switcherTitle = currentAccount
+    ? `@${currentAccount.handle.replace(/^@+/, "")}`
+    : accounts.length > 1
+      ? `All accounts (${accounts.length})`
+      : accounts[0]
+        ? `@${accounts[0].handle.replace(/^@+/, "")}`
+        : workspaceName;
 
   return (
     <>
@@ -194,17 +213,11 @@ function SidebarNavInner({
             aria-expanded={acctMenuOpen}
             aria-label="Switch Instagram account"
             onClick={() => setAcctMenuOpen((prev) => !prev)}
-            title={
-              expanded
-                ? undefined
-                : currentAccount
-                  ? `@${currentAccount.handle.replace(/^@+/, "")}`
-                  : workspaceName
-            }
+            title={expanded ? undefined : switcherTitle}
             className="flex w-full items-center gap-2.5 overflow-hidden rounded-xl border border-[#E4E7EC] bg-white px-2 py-2 text-left shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-[#BFDBFE]"
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#1D4ED8] text-[0.68rem] font-semibold text-white">
-              {currentAccount ? (
+              {currentAccount || accounts.length === 1 ? (
                 <img
                   src="/logos/instagram.webp"
                   alt="Instagram"
@@ -227,9 +240,7 @@ function SidebarNavInner({
             >
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold text-[#0B0D12]">
-                  {currentAccount
-                    ? `@${currentAccount.handle.replace(/^@+/, "")}`
-                    : workspaceName}
+                  {switchingAccount ? "Switching…" : switcherTitle}
                 </p>
                 <p className="flex items-center gap-1.5 text-[11px] font-medium capitalize text-[#525866]">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8]" />
@@ -257,16 +268,44 @@ function SidebarNavInner({
                 </p>
               ) : (
                 <ul className="max-h-48 space-y-0.5 overflow-y-auto">
+                  {accounts.length > 1 && (
+                    <li role="none">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAcctMenuOpen(false);
+                          onSelectAccount(null);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
+                          selectedAccountId === null
+                            ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                            : "text-[#344054] hover:bg-[#F8F9FB]"
+                        )}
+                      >
+                        <span className="truncate">
+                          All accounts ({accounts.length})
+                        </span>
+                        {selectedAccountId === null && (
+                          <Check className="h-3.5 w-3.5 shrink-0" weight="bold" />
+                        )}
+                      </button>
+                    </li>
+                  )}
                   {accounts.map((acct) => {
-                    const selected = acct.id === currentAccount?.id;
+                    const selected =
+                      accounts.length === 1
+                        ? true
+                        : acct.id === selectedAccountId;
                     return (
                       <li key={acct.id} role="none">
                         <button
                           type="button"
                           role="menuitem"
                           onClick={() => {
-                            setSelectedAcctId(acct.id);
                             setAcctMenuOpen(false);
+                            onSelectAccount(acct.id);
                           }}
                           className={cn(
                             "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
@@ -366,8 +405,32 @@ function SidebarNavInner({
         </nav>
       </div>
 
-      {/* Bottom User Profile Popover (ManyChat-style) */}
-      <div ref={profileMenuRef} className="relative shrink-0 border-t border-[#E4E7EC] pt-3">
+      {/* Bottom Ask Ankur / Feedback + User Profile Popover */}
+      <div ref={profileMenuRef} className="relative shrink-0 space-y-1 border-t border-[#E4E7EC] pt-3">
+        <button
+          type="button"
+          title={expanded ? undefined : "Ask Ankur / Feedback"}
+          onClick={onOpenFeedback}
+          className="flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left text-xs font-medium text-[#475467] transition-colors hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#F5F7FA] text-[#1D4ED8]">
+            <Lifebuoy className="h-4 w-4" weight="fill" />
+          </span>
+          <motion.span
+            initial={false}
+            animate={{
+              opacity: expanded ? 1 : 0,
+              width: expanded ? "auto" : 0,
+            }}
+            transition={
+              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }
+            }
+            aria-hidden={!expanded}
+            className="overflow-hidden whitespace-nowrap text-xs font-medium"
+          >
+            Ask Ankur / Feedback
+          </motion.span>
+        </button>
         {profileMenuOpen && expanded && (
           <div
             role="menu"
@@ -487,15 +550,23 @@ export function DashboardShell({
   userAvatarUrl = null,
   plan,
   accounts = [],
+  initialSelectedAccountId = null,
   schemaMissing = false,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<DashboardTourStep | undefined>(undefined);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    initialSelectedAccountId
+  );
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [connectModal, setConnectModal] = useState<{
     open: boolean;
     returnTo: string;
@@ -530,8 +601,41 @@ export function DashboardShell({
   }, []);
 
   useEffect(() => {
-    return onOpenDashboardTourModal(() => setTourOpen(true));
+    setSelectedAccountId(initialSelectedAccountId);
+  }, [initialSelectedAccountId]);
+
+  useEffect(() => {
+    return onOpenDashboardTourModal((step) => {
+      setTourStep(step);
+      setTourOpen(true);
+    });
   }, []);
+
+  const handleSelectAccount = async (nextAccountId: string | null) => {
+    if (nextAccountId === selectedAccountId || switchingAccount) return;
+    const prev = selectedAccountId;
+    setSelectedAccountId(nextAccountId);
+    setSwitchingAccount(true);
+    try {
+      const res = await fetch("/api/accounts/active", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: nextAccountId ?? "all" }),
+      });
+      if (!res.ok) {
+        throw new Error("Could not switch account.");
+      }
+      router.refresh();
+    } catch {
+      setSelectedAccountId(prev);
+    } finally {
+      setSwitchingAccount(false);
+    }
+  };
+
+  const activeFilterAccount = selectedAccountId
+    ? accounts.find((a) => a.id === selectedAccountId) ?? null
+    : null;
 
   useEffect(() => {
     return onOpenConnectInstagramModal(
@@ -663,6 +767,13 @@ export function DashboardShell({
             userAvatarUrl={liveAvatar}
             plan={plan}
             accounts={accounts}
+            selectedAccountId={selectedAccountId}
+            switchingAccount={switchingAccount}
+            onSelectAccount={(id) => void handleSelectAccount(id)}
+            onOpenFeedback={() => {
+              setMobileOpen(false);
+              setFeedbackOpen(true);
+            }}
             initials={initials}
             activeRoute={activeRoute}
             onNavigate={handleNavigate}
@@ -678,13 +789,29 @@ export function DashboardShell({
       >
         {!isInboxRoute && (
           <header className="hidden h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[#EAECEF] bg-white px-5 sm:px-7 lg:flex">
-            <span className="font-display truncate text-sm font-semibold tracking-[-0.015em] text-[#0B0D12]">
-              {getWorkspacePageLabel(activeRoute)}
-            </span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="font-display truncate text-sm font-semibold tracking-[-0.015em] text-[#0B0D12]">
+                {getWorkspacePageLabel(activeRoute)}
+              </span>
+              {activeFilterAccount && (
+                <button
+                  type="button"
+                  onClick={() => void handleSelectAccount(null)}
+                  title="Clear account filter"
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 text-[11px] font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+                >
+                  <span>@{activeFilterAccount.handle.replace(/^@+/, "")}</span>
+                  <X className="h-3 w-3" weight="bold" />
+                </button>
+              )}
+            </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={() => setTourOpen(true)}
+                onClick={() => {
+                  setTourStep(undefined);
+                  setTourOpen(true);
+                }}
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
               >
                 <PlayCircle className="h-3.5 w-3.5" weight="fill" />
@@ -782,7 +909,16 @@ export function DashboardShell({
         }
       />
       <PostConnectWizardModal accounts={accounts} />
-      <DashboardTourModal open={tourOpen} onClose={() => setTourOpen(false)} />
+      <DashboardTourModal
+        open={tourOpen}
+        initialStep={tourStep}
+        onClose={() => setTourOpen(false)}
+      />
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        currentPage={pathname}
+      />
       <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />
       <ConfirmDialogHost />
     </div>
