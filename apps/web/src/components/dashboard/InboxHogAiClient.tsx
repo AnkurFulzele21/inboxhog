@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ChatCircleText,
+  LinkSimple,
   PaperPlaneRight,
   PlayCircle,
   Plus,
+  Sparkle,
   ThumbsDown,
   ThumbsUp,
   Trash,
@@ -51,6 +54,49 @@ interface PlaygroundTurn {
   fallbackReason?: "byo_key_error" | "no_key" | "provider_error" | "quota_exceeded";
   feedback?: "up" | "down";
 }
+
+const STARTER_KNOWLEDGE_PRESETS: Array<{
+  id: string;
+  sourceType: "faq" | "url" | "text";
+  label: string;
+  desc: string;
+  title: string;
+  sourceUrl?: string;
+  content: string;
+  icon: typeof Sparkle;
+}> = [
+  {
+    id: "pricing-faq",
+    sourceType: "faq",
+    label: "Pricing & Plans FAQ",
+    desc: "Answer common cost, refund, and plan questions accurately.",
+    title: "Pricing & plans FAQ",
+    content:
+      "Starter covers 1 Instagram account with unlimited Reel automations. Pro unlocks 3 accounts, AI replies, and MCP access. Cancel anytime before your next billing cycle.",
+    icon: ChatCircleText,
+  },
+  {
+    id: "offer-link",
+    sourceType: "url",
+    label: "Offer / Booking Link",
+    desc: "Store your approved checkout or discovery-call URL.",
+    title: "Primary offer & booking link",
+    sourceUrl: "https://yourbrand.com/offer",
+    content:
+      "Share this link only when a follower asks to book a call, claim the free guide, or view pricing details.",
+    icon: LinkSimple,
+  },
+  {
+    id: "brand-tone",
+    sourceType: "text",
+    label: "Brand Tone & Guardrails",
+    desc: "Set reply length, voice rules, and handoff triggers.",
+    title: "Brand tone & handoff rules",
+    content:
+      "Keep DM replies friendly, direct, and under 2 sentences. Never invent discounts or deadlines. Hand off custom agency or partnership inquiries to a human.",
+    icon: Sparkle,
+  },
+];
 
 export function InboxHogAiClient({
   initialSources,
@@ -320,8 +366,8 @@ export function InboxHogAiClient({
         </div>
 
         <Link
-          href="/dashboard/settings"
-          className="text-xs font-medium text-[#667085] hover:text-[#1D4ED8]"
+          href="/dashboard/settings?tab=developer"
+          className="text-xs font-medium text-[#667085] transition-colors hover:text-[#1D4ED8]"
         >
           BYO AI key →
         </Link>
@@ -329,25 +375,51 @@ export function InboxHogAiClient({
 
       {/* Knowledge List */}
       {section === "knowledge" && (
-        <div className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
+        <div className="overflow-hidden rounded-[20px] border border-[#E4E7EC]/90 bg-white shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
           {sources.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-              <p className="font-display text-sm font-semibold text-[#0B0D12]">
-                No knowledge sources yet
-              </p>
-              <p className="mt-1 text-xs text-[#667085]">
-                Add FAQs, offer details, or brand notes to ground AI replies.
-              </p>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setAddOpen(true)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white"
-                >
-                  <Plus className="h-3.5 w-3.5" weight="bold" />
-                  Add source
-                </button>
-              )}
+            <div className="px-6 py-10">
+              <div className="text-center">
+                <p className="font-display text-sm font-semibold text-[#0B0D12]">
+                  Ground your AI in seconds
+                </p>
+                <p className="mx-auto mt-1 max-w-md text-xs text-[#667085]">
+                  Pick a starter preset below to pre-fill your first source, or use <strong className="font-semibold text-[#0B0D12]">Add source</strong> above.
+                </p>
+              </div>
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                {STARTER_KNOWLEDGE_PRESETS.map((preset) => {
+                  const Icon = preset.icon;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      disabled={!isAdmin}
+                      onClick={() => {
+                        setSourceType(preset.sourceType);
+                        setTitle(preset.title);
+                        setSourceUrl(preset.sourceUrl ?? "");
+                        setContent(preset.content);
+                        setAddError(null);
+                        setAddOpen(true);
+                      }}
+                      className="group flex flex-col items-start rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-4 text-left transition-all duration-150 hover:border-[#BFDBFE] hover:bg-white hover:shadow-[0_10px_24px_-12px_rgba(29,78,216,0.2)] active:scale-[0.98] disabled:cursor-default disabled:opacity-60"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8] transition-colors group-hover:bg-[#1D4ED8] group-hover:text-white">
+                        <Icon className="h-4 w-4" weight="fill" />
+                      </span>
+                      <span className="font-display mt-3 text-xs font-semibold text-[#0B0D12]">
+                        {preset.label}
+                      </span>
+                      <span className="mt-1 text-[11px] leading-relaxed text-[#667085]">
+                        {preset.desc}
+                      </span>
+                      <span className="mt-3 text-[11px] font-semibold text-[#1D4ED8]">
+                        Use preset →
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <ul className="divide-y divide-[#F2F4F7]">
@@ -405,7 +477,7 @@ export function InboxHogAiClient({
       {/* Skills & Goals */}
       {section === "skills" && (
         <div className="space-y-4">
-          <div className="divide-y divide-[#F2F4F7] overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
+          <div className="divide-y divide-[#F2F4F7] overflow-hidden rounded-[20px] border border-[#E4E7EC]/90 bg-white shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
             <div className="flex items-center justify-between gap-4 px-5 py-4">
               <div>
                 <p className="font-display text-sm font-semibold text-[#0B0D12]">
@@ -460,7 +532,7 @@ export function InboxHogAiClient({
             {skills.goals.map((goal) => (
               <div
                 key={goal.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#EAECEF] bg-white p-5"
+                className="flex flex-col justify-between rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_10px_24px_-16px_rgba(11,13,18,0.1)] transition-shadow hover:shadow-[0_14px_30px_-16px_rgba(29,78,216,0.14)]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">

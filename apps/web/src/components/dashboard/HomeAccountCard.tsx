@@ -192,7 +192,7 @@ export function HomeAccountCard({
   }, []);
 
   return (
-    <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
+    <section className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)] transition-shadow duration-200 hover:shadow-[0_18px_40px_-18px_rgba(29,78,216,0.14)]">
       <div className="flex items-center justify-between pb-3.5">
         <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
           Connected accounts

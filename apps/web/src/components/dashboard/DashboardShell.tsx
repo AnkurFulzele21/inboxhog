@@ -15,10 +15,9 @@ import {
   FilmSlate,
   GearSix,
   House,
-  InstagramLogo,
+  PlayCircle,
   Plus,
   Robot,
-  RocketLaunch,
   SignOut,
   SquaresFour,
   UserCircle,
@@ -32,11 +31,15 @@ import {
   type ConnectInstagramModalPayload,
   DashboardToastViewport,
   onOpenConnectInstagramModal,
+  onOpenDashboardTourModal,
   onOpenScheduledActivity,
+  openConnectInstagramModal,
+  openDashboardTourModal,
 } from "./DashboardNotifications";
 import { ScheduledActivityDrawer } from "./ScheduledActivityDrawer";
 import { InstagramConnectModal } from "./InstagramConnectModal";
 import { PostConnectWizardModal } from "./PostConnectWizardModal";
+import { DashboardTourModal } from "./DashboardTourModal";
 
 function getWorkspacePageLabel(pathname: string): string {
   if (pathname.startsWith("/dashboard/schedule")) return "Automations";
@@ -294,17 +297,17 @@ function SidebarNavInner({
                   <SquaresFour className="h-3.5 w-3.5" />
                   Manage accounts
                 </Link>
-                <Link
-                  href="/dashboard/accounts"
-                  onClick={(e) => {
+                <button
+                  type="button"
+                  onClick={() => {
                     setAcctMenuOpen(false);
-                    onNavigate(e, "/dashboard/accounts");
+                    openConnectInstagramModal({ returnTo: activeRoute || "/dashboard" });
                   }}
-                  className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                  className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold text-[#1D4ED8] transition-colors hover:bg-[#EFF6FF]"
                 >
                   <Plus className="h-3.5 w-3.5" weight="bold" />
                   Add Instagram account
-                </Link>
+                </button>
               </div>
             </div>
           )}
@@ -379,26 +382,15 @@ function SidebarNavInner({
             </div>
             <div className="mt-1 space-y-0.5">
               <Link
-                href="/dashboard/accounts"
+                href="/dashboard/settings?tab=profile"
                 onClick={(e) => {
                   setProfileMenuOpen(false);
-                  onNavigate(e, "/dashboard/accounts");
+                  onNavigate(e, "/dashboard/settings");
                 }}
                 className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
               >
-                <SquaresFour className="h-3.5 w-3.5" />
-                Manage accounts
-              </Link>
-              <Link
-                href="/dashboard/onboarding"
-                onClick={(e) => {
-                  setProfileMenuOpen(false);
-                  onNavigate(e, "/dashboard/onboarding");
-                }}
-                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
-              >
-                <RocketLaunch className="h-3.5 w-3.5" />
-                Guided onboarding
+                <UserCircle className="h-3.5 w-3.5" />
+                My profile
               </Link>
               <Link
                 href="/dashboard/billing"
@@ -411,6 +403,17 @@ function SidebarNavInner({
                 <CreditCard className="h-3.5 w-3.5" />
                 Billing &amp; plan
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  openDashboardTourModal();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+              >
+                <PlayCircle className="h-3.5 w-3.5 text-[#1D4ED8]" weight="fill" />
+                Interactive walkthrough
+              </button>
               <Link
                 href="/docs"
                 className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
@@ -492,6 +495,7 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [connectModal, setConnectModal] = useState<{
     open: boolean;
     returnTo: string;
@@ -523,6 +527,10 @@ export function DashboardShell({
 
   useEffect(() => {
     return onOpenScheduledActivity(() => setActivityOpen(true));
+  }, []);
+
+  useEffect(() => {
+    return onOpenDashboardTourModal(() => setTourOpen(true));
   }, []);
 
   useEffect(() => {
@@ -628,14 +636,24 @@ export function DashboardShell({
           }
           mobilePageTitle={getWorkspacePageLabel(activeRoute)}
           mobileHeaderRight={
-            <button
-              type="button"
-              onClick={() => setActivityOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
-            >
-              <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              <span>Activity</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Open interactive tour"
+                onClick={() => setTourOpen(true)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8] transition-colors hover:bg-[#1D4ED8] hover:text-white"
+              >
+                <PlayCircle className="h-4 w-4" weight="fill" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivityOpen(true)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
+              >
+                <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                <span>Activity</span>
+              </button>
+            </div>
           }
         >
           <SidebarNavInner
@@ -663,14 +681,24 @@ export function DashboardShell({
             <span className="font-display truncate text-sm font-semibold tracking-[-0.015em] text-[#0B0D12]">
               {getWorkspacePageLabel(activeRoute)}
             </span>
-            <button
-              type="button"
-              onClick={() => setActivityOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-colors hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
-            >
-              <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              <span>Scheduled activity</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTourOpen(true)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1D4ED8] transition-all hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
+              >
+                <PlayCircle className="h-3.5 w-3.5" weight="fill" />
+                <span>Interactive tour</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivityOpen(true)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 text-xs font-medium text-[#344054] transition-all hover:border-[#D0D5DD] hover:bg-[#F8F9FB] hover:text-[#0B0D12] active:scale-[0.97]"
+              >
+                <ClockCounterClockwise className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                <span>Scheduled activity</span>
+              </button>
+            </div>
           </header>
         )}
         {schemaMissing && (
@@ -754,6 +782,7 @@ export function DashboardShell({
         }
       />
       <PostConnectWizardModal accounts={accounts} />
+      <DashboardTourModal open={tourOpen} onClose={() => setTourOpen(false)} />
       <DashboardToastViewport onOpenActivity={() => setActivityOpen(true)} />
       <ConfirmDialogHost />
     </div>

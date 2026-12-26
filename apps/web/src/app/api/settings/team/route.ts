@@ -4,6 +4,11 @@ import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
+import { sendTeamInviteEmail } from "@/lib/email";
+import {
+  buildTeamInviteUrl,
+  resolveTeamMemberProfiles,
+} from "@/lib/team-invite-token";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -13,6 +18,10 @@ const InviteSchema = z.object({
   groupName: z.string().trim().min(1).max(60).default("General"),
 });
 
+const ResendSchema = z.object({
+  invitationId: z.string().uuid(),
+});
+
 function isMissingTable(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
   if (err.code === "42P01" || err.code === "PGRST205") return true;
@@ -20,7 +29,7 @@ function isMissingTable(err: { code?: string; message?: string } | null | undefi
   return lower.includes("does not exist") || lower.includes("could not find the table");
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const { authenticated, context } = await getActiveWorkspaceContext();
   if (!authenticated || !context) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: NO_STORE });
@@ -41,10 +50,12 @@ export async function GET() {
     );
   }
 
+  const enrichedMembers = await resolveTeamMemberProfiles(membersRes.data ?? []);
+
   if (!isAdmin) {
     return NextResponse.json(
       {
-        members: membersRes.data ?? [],
+        members: enrichedMembers,
         invitations: [],
         migrationRequired: false,
       },
@@ -69,10 +80,26 @@ export async function GET() {
     );
   }
 
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  const invitations = migrationRequired
+    ? []
+    : (invitesRes.data ?? []).map((inv) => ({
+        ...inv,
+        invite_url:
+          inv.status === "pending"
+            ? buildTeamInviteUrl(canonicalOrigin, {
+                invitationId: inv.id,
+                workspaceId: context.workspaceId,
+                email: inv.email,
+                iat: Date.now(),
+              })
+            : null,
+      }));
+
   return NextResponse.json(
     {
-      members: membersRes.data ?? [],
-      invitations: migrationRequired ? [] : (invitesRes.data ?? []),
+      members: enrichedMembers,
+      invitations,
       migrationRequired,
     },
     { status: 200, headers: NO_STORE }
@@ -148,7 +175,117 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({ invitation: inserted.data }, { status: 201, headers: NO_STORE });
+  const inviteUrl = buildTeamInviteUrl(canonicalOrigin, {
+    invitationId: inserted.data.id,
+    workspaceId: context.workspaceId,
+    email: inserted.data.email,
+    iat: Date.now(),
+  });
+
+  let emailSent = false;
+  let emailSkipped = true;
+  if (inviteUrl) {
+    const emailRes = await sendTeamInviteEmail({
+      to: inserted.data.email,
+      inviterName: context.userFullName || context.email,
+      workspaceName: context.workspaceName,
+      role: inserted.data.role,
+      groupName: inserted.data.group_name,
+      inviteUrl,
+    });
+    emailSent = emailRes.sent;
+    emailSkipped = Boolean(emailRes.skipped);
+  }
+
+  return NextResponse.json(
+    {
+      invitation: {
+        ...inserted.data,
+        invite_url: inviteUrl,
+      },
+      emailSent,
+      emailSkipped,
+    },
+    { status: 201, headers: NO_STORE }
+  );
+}
+
+export async function PATCH(request: NextRequest) {
+  const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
+  if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
+    return NextResponse.json(
+      { error: "Cross-origin request denied." },
+      { status: 403, headers: NO_STORE }
+    );
+  }
+
+  const { authenticated, context } = await getActiveWorkspaceContext();
+  if (!authenticated || !context) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: NO_STORE });
+  }
+  if (context.role !== "owner" && context.role !== "admin") {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403, headers: NO_STORE });
+  }
+
+  const body = await readBoundedJson(request, 4_096);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status, headers: NO_STORE });
+  }
+  const parsed = ResendSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid invitation id." },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const invRes = await supabase
+    .from("workspace_invitations")
+    .select("id, email, role, group_name, status")
+    .eq("id", parsed.data.invitationId)
+    .eq("workspace_id", context.workspaceId)
+    .maybeSingle();
+
+  if (invRes.error || !invRes.data || invRes.data.status !== "pending") {
+    return NextResponse.json(
+      { error: "Pending invitation not found." },
+      { status: 404, headers: NO_STORE }
+    );
+  }
+
+  const inviteUrl = buildTeamInviteUrl(canonicalOrigin, {
+    invitationId: invRes.data.id,
+    workspaceId: context.workspaceId,
+    email: invRes.data.email,
+    iat: Date.now(),
+  });
+
+  if (!inviteUrl) {
+    return NextResponse.json(
+      { error: "Could not generate an invite link right now." },
+      { status: 500, headers: NO_STORE }
+    );
+  }
+
+  const emailRes = await sendTeamInviteEmail({
+    to: invRes.data.email,
+    inviterName: context.userFullName || context.email,
+    workspaceName: context.workspaceName,
+    role: invRes.data.role,
+    groupName: invRes.data.group_name,
+    inviteUrl,
+  });
+
+  return NextResponse.json(
+    {
+      ok: true,
+      inviteUrl,
+      emailSent: emailRes.sent,
+      emailSkipped: Boolean(emailRes.skipped),
+    },
+    { status: 200, headers: NO_STORE }
+  );
 }
 
 export async function DELETE(request: NextRequest) {

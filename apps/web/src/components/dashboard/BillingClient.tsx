@@ -159,6 +159,7 @@ export function BillingClient({
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [cancellingRazorpay, setCancellingRazorpay] = useState(false);
+  const [cancelSaveOpen, setCancelSaveOpen] = useState(false);
   const [cancelScheduled, setCancelScheduled] = useState(cancelAtPeriodEnd);
   const [error, setError] = useState<string | null>(null);
   const [checkoutNotice, setCheckoutNotice] =
@@ -359,6 +360,7 @@ export function BillingClient({
         throw new Error(data.error || "Unable to schedule cancellation.");
       }
       setCancelScheduled(true);
+      setCancelSaveOpen(false);
       notifyDashboard({
         message: "Cancellation scheduled for the end of your current billing period.",
         tone: "info",
@@ -444,10 +446,10 @@ export function BillingClient({
               <button
                 type="button"
                 disabled={cancellingRazorpay}
-                onClick={() => void cancelRazorpay()}
-                className="inline-flex h-9 items-center rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#525866] hover:bg-[#F2F4F7] hover:text-[#0B0D12] disabled:opacity-50"
+                onClick={() => setCancelSaveOpen(true)}
+                className="inline-flex h-9 items-center rounded-full border border-[#EAECEF] bg-white px-4 text-xs font-medium text-[#525866] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12] disabled:opacity-50"
               >
-                {cancellingRazorpay ? "Cancelling…" : "Cancel at period end"}
+                Cancel at period end
               </button>
             )}
         </div>
@@ -491,7 +493,7 @@ export function BillingClient({
 
       {/* Current Plan & Usage Summary Row */}
       <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <div className="flex flex-col justify-between rounded-2xl border border-[#EAECEF] bg-white p-6">
+        <div className="flex flex-col justify-between rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
           <div>
             <p className="text-xs font-medium text-[#667085]">Current plan</p>
             <div className="mt-2 flex items-center gap-2.5">
@@ -527,7 +529,7 @@ export function BillingClient({
         </div>
 
         {usage && (
-          <div className="rounded-2xl border border-[#EAECEF] bg-white p-6">
+          <div className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
                 Monthly usage
@@ -856,7 +858,7 @@ export function BillingClient({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
+        <div className="overflow-hidden rounded-[20px] border border-[#E4E7EC]/90 bg-white shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
           {receipts.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
               <Receipt className="h-6 w-6 text-[#98A2B3]" />
@@ -1063,6 +1065,62 @@ export function BillingClient({
           </div>
         )}
       </AnimatePresence>
+
+      {/* Postiz-style Cancellation Save Dialog */}
+      <DialogModal
+        open={cancelSaveOpen}
+        onClose={() => {
+          if (!cancellingRazorpay) setCancelSaveOpen(false);
+        }}
+        title="Before you cancel…"
+        subtitle="Your automations, contacts, and scheduled Reels keep running until the end of your current billing period."
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-4 text-xs text-[#1E40AF]">
+            <p className="font-semibold text-[#0B0D12]">
+              Need help getting your first results?
+            </p>
+            <p className="mt-1 leading-relaxed text-[#475467]">
+              Most creators stay once their first Comment-to-DM Reel is live. Book a free 15-minute setup call with Ankur and we&apos;ll configure your flows together.
+            </p>
+            <a
+              href={
+                (() => {
+                  const raw = process.env.NEXT_PUBLIC_BOOKING_URL?.trim() || "";
+                  return raw.startsWith("https://")
+                    ? raw
+                    : "mailto:support@inboxhog.com?subject=15-min%20InboxHog%20Setup%20Help";
+                })()
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex h-8 items-center rounded-full bg-white px-3.5 text-xs font-semibold text-[#1D4ED8] shadow-[0_2px_8px_rgba(29,78,216,0.12)] ring-1 ring-[#BFDBFE] transition-colors hover:bg-[#1D4ED8] hover:text-white"
+            >
+              Book free 15-min setup call →
+            </a>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              disabled={cancellingRazorpay}
+              onClick={() => void cancelRazorpay()}
+              className="rounded-full px-3.5 py-2 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEF3F2] disabled:opacity-50"
+            >
+              {cancellingRazorpay ? "Cancelling…" : "Confirm cancel at period end"}
+            </button>
+            <button
+              type="button"
+              disabled={cancellingRazorpay}
+              onClick={() => setCancelSaveOpen(false)}
+              className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white transition-all hover:bg-[#1E40AF] active:scale-[0.98] disabled:opacity-50"
+            >
+              Keep my plan
+            </button>
+          </div>
+        </div>
+      </DialogModal>
     </div>
   );
 }

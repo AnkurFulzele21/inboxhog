@@ -232,7 +232,7 @@ export function HomeVelocityCard({
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#EAECEF] bg-white">
+    <section className="overflow-hidden rounded-[20px] border border-[#E4E7EC]/90 bg-white shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)] transition-shadow duration-200 hover:shadow-[0_18px_40px_-18px_rgba(29,78,216,0.14)]">
       <div className="p-5 sm:p-6">
         {/* Top Row: Title + Period Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3">

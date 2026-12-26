@@ -2,14 +2,27 @@ import { CheckCircle, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getWorkspaceCustomization } from "@/lib/workspace-settings";
-import { getMaxDailyDms, getMaxHourlyDms } from "@/lib/dm-rate-limit";
+import { getCanonicalAppUrl } from "@/lib/qstash";
+import {
+  buildTeamInviteUrl,
+  resolveTeamMemberProfiles,
+} from "@/lib/team-invite-token";
 import {
   CompanySettingsClient,
   type CompanyPrefsState,
-  type SettingsAccountRow,
   type SettingsInvitation,
+  type SettingsSection,
   type SettingsTeamMember,
 } from "@/components/dashboard/CompanySettingsClient";
+
+const VALID_SECTIONS = new Set<SettingsSection>([
+  "profile",
+  "general",
+  "notifications",
+  "team",
+  "billing",
+  "developer",
+]);
 
 const META_ERROR_MESSAGES: Record<string, string> = {
   forbidden: "Only workspace owners and admins can connect or disconnect Instagram accounts.",
@@ -24,6 +37,7 @@ const META_ERROR_MESSAGES: Record<string, string> = {
 
 export default async function SettingsPage(props: {
   searchParams: Promise<{
+    tab?: string;
     meta_connected?: string;
     meta_disconnected?: string;
     meta_error?: string;
@@ -32,12 +46,14 @@ export default async function SettingsPage(props: {
   const searchParams = await props.searchParams;
   const { context } = await getActiveWorkspaceContext();
   const isAdmin = context?.role === "owner" || context?.role === "admin";
+  const requestedTab = typeof searchParams.tab === "string" ? searchParams.tab.trim().toLowerCase() : "";
+  const initialSection: SettingsSection = VALID_SECTIONS.has(requestedTab as SettingsSection)
+    ? (requestedTab as SettingsSection)
+    : "profile";
 
-  let accounts: SettingsAccountRow[] = [];
   let members: SettingsTeamMember[] = [];
   let invitations: SettingsInvitation[] = [];
   let migrationRequired = false;
-  let complianceMigrationRequired = false;
   let customization = {
     workspaceName: context?.workspaceName ?? "My Studio",
     byoLlmProvider: null as "gemini" | "openai" | "anthropic" | null,
@@ -62,14 +78,7 @@ export default async function SettingsPage(props: {
 
   if (context) {
     const supabase = await createSupabaseServerClient();
-    const [acctRes, wsCustom, memRes, invRes, wsPrefsRes] = await Promise.all([
-      supabase
-        .from("social_accounts")
-        .select(
-          "id, channel, handle, token_expires_at, daily_dm_count, hourly_dm_count, meta_usage_pct, circuit_breaker_until, circuit_breaker_reason, needs_reconnect, is_active"
-        )
-        .eq("workspace_id", context.workspaceId)
-        .order("created_at", { ascending: false }),
+    const [wsCustom, memRes, invRes, wsPrefsRes] = await Promise.all([
       getWorkspaceCustomization(context.workspaceId, context.workspaceName),
       supabase
         .from("workspace_members")
@@ -90,29 +99,8 @@ export default async function SettingsPage(props: {
         .maybeSingle(),
     ]);
 
-    if (
-      acctRes.error &&
-      (acctRes.error.code === "42703" || acctRes.error.code === "PGRST204")
-    ) {
-      complianceMigrationRequired = true;
-      const baseAcctRes = await supabase
-        .from("social_accounts")
-        .select("id, channel, handle, token_expires_at, daily_dm_count, is_active")
-        .eq("workspace_id", context.workspaceId)
-        .order("created_at", { ascending: false });
-      accounts = (baseAcctRes.data ?? []).map((row) => ({
-        ...row,
-        hourly_dm_count: 0,
-        meta_usage_pct: 0,
-        circuit_breaker_until: null,
-        circuit_breaker_reason: null,
-        needs_reconnect: false,
-      }));
-    } else {
-      accounts = (acctRes.data ?? []) as SettingsAccountRow[];
-    }
     customization = wsCustom;
-    members = (memRes.data ?? []) as SettingsTeamMember[];
+    members = await resolveTeamMemberProfiles(memRes.data ?? []);
 
     if (invRes.error) {
       if (
@@ -122,7 +110,19 @@ export default async function SettingsPage(props: {
         migrationRequired = true;
       }
     } else if (isAdmin) {
-      invitations = (invRes.data ?? []) as SettingsInvitation[];
+      const canonicalOrigin = getCanonicalAppUrl("https://inboxhog.com");
+      invitations = (invRes.data ?? []).map((inv) => ({
+        ...inv,
+        invite_url:
+          inv.status === "pending"
+            ? buildTeamInviteUrl(canonicalOrigin, {
+                invitationId: inv.id,
+                workspaceId: context.workspaceId,
+                email: inv.email,
+                iat: Date.now(),
+              })
+            : null,
+      }));
     }
 
     if (wsPrefsRes.error) {
@@ -180,8 +180,6 @@ export default async function SettingsPage(props: {
     typeof searchParams.meta_error === "string"
       ? META_ERROR_MESSAGES[searchParams.meta_error] ?? null
       : null;
-  const maxHourlyDms = getMaxHourlyDms();
-  const maxDailyDms = getMaxDailyDms();
 
   return (
     <div className="space-y-6">
@@ -193,7 +191,7 @@ export default async function SettingsPage(props: {
           </span>
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-[#525866]">
-          Manage channels, workspace timezone, notifications, team members, billing invoices, AI keys, and webhooks.
+          Manage your profile, workspace preferences, notifications, team members, invoices, AI keys, and webhooks.
         </p>
       </div>
 
@@ -217,13 +215,11 @@ export default async function SettingsPage(props: {
       )}
 
       <CompanySettingsClient
+        initialSection={initialSection}
         currentUserId={context?.userId ?? ""}
         isAdmin={Boolean(isAdmin)}
         role={context?.role ?? "member"}
         plan={context?.plan ?? "free"}
-        maxHourlyDms={maxHourlyDms}
-        maxDailyDms={maxDailyDms}
-        accounts={accounts}
         customization={customization}
         initialPrefs={initialPrefs}
         initialProfile={{
@@ -236,7 +232,6 @@ export default async function SettingsPage(props: {
         initialMembers={members}
         initialInvitations={invitations}
         migrationRequired={migrationRequired}
-        complianceMigrationRequired={complianceMigrationRequired}
       />
     </div>
   );

@@ -30,6 +30,7 @@ const TOAST_EVENT = "inboxhog:dashboard-toast";
 const SCHEDULE_EVENT = "inboxhog:schedule-updated";
 const OPEN_ACTIVITY_EVENT = "inboxhog:open-scheduled-activity";
 const OPEN_CONNECT_IG_EVENT = "inboxhog:open-connect-instagram";
+const OPEN_TOUR_EVENT = "inboxhog:open-dashboard-tour";
 
 export function notifyDashboard(payload: DashboardToastPayload): void {
   if (typeof window === "undefined") return;
@@ -57,6 +58,11 @@ export function openConnectInstagramModal(
   );
 }
 
+export function openDashboardTourModal(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(OPEN_TOUR_EVENT));
+}
+
 export function onScheduleUpdated(handler: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   window.addEventListener(SCHEDULE_EVENT, handler);
@@ -78,6 +84,12 @@ export function onOpenConnectInstagramModal(
   };
   window.addEventListener(OPEN_CONNECT_IG_EVENT, wrapped);
   return () => window.removeEventListener(OPEN_CONNECT_IG_EVENT, wrapped);
+}
+
+export function onOpenDashboardTourModal(handler: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(OPEN_TOUR_EVENT, handler);
+  return () => window.removeEventListener(OPEN_TOUR_EVENT, handler);
 }
 
 interface ActiveToast extends DashboardToastPayload {

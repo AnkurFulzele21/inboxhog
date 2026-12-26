@@ -83,3 +83,52 @@ export async function sendFounderWelcomeEmail(input: {
 
   return sendOperationalAlertEmail({ to: input.to, subject, html });
 }
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Sends a team workspace invitation email containing a signed accept link.
+ */
+export async function sendTeamInviteEmail(input: {
+  to: string;
+  inviterName: string;
+  workspaceName: string;
+  role: string;
+  groupName: string;
+  inviteUrl: string;
+}): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
+  const safeInviter = escapeHtml(input.inviterName.trim() || "A teammate");
+  const safeWorkspace = escapeHtml(input.workspaceName.trim() || "InboxHog");
+  const safeRole = escapeHtml(input.role.trim() || "member");
+  const safeGroup = escapeHtml(input.groupName.trim() || "General");
+  const safeUrl = escapeHtml(input.inviteUrl);
+
+  const subject = `${input.inviterName.trim() || "Your teammate"} invited you to ${input.workspaceName.trim() || "InboxHog"}`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E4E7EC; border-radius: 16px; background: #FFFFFF;">
+      <p style="margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #1D4ED8;">InboxHog Workspace Invitation</p>
+      <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.3; color: #0B0D12;">Join ${safeWorkspace} on InboxHog</h1>
+      <p style="margin: 0 0 18px; font-size: 14px; color: #475467;">
+        <strong>${safeInviter}</strong> invited you to collaborate in <strong>${safeWorkspace}</strong> as a <strong>${safeRole}</strong> in the <strong>${safeGroup}</strong> group.
+      </p>
+      <p style="margin: 0 0 22px;">
+        <a href="${safeUrl}" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px;">Accept invitation</a>
+      </p>
+      <p style="margin: 0 0 8px; font-size: 12px; color: #667085;">
+        This link expires in 7 days. If the button doesn&apos;t work, copy and paste this URL into your browser:
+      </p>
+      <p style="margin: 0 0 16px; font-size: 12px; color: #1D4ED8; word-break: break-all;">${safeUrl}</p>
+      <p style="margin: 0; font-size: 12px; color: #98A2B3;">If you weren&apos;t expecting this invite, you can safely ignore this email.</p>
+    </div>
+  `.trim();
+
+  return sendOperationalAlertEmail({ to: input.to, subject, html });
+}

@@ -1,16 +1,16 @@
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getMaxDailyDms, getMaxHourlyDms } from "@/lib/dm-rate-limit";
 import {
   AccountsManagerClient,
   type ManagedAccountRow,
-  type WorkspaceTemplateRow,
 } from "@/components/dashboard/AccountsManagerClient";
 
 const META_ERROR_MESSAGES: Record<string, string> = {
   account_linked_elsewhere:
     "This Instagram account is currently connected to another InboxHog workspace. Remove it there first, then try connecting here again.",
   oauth_denied:
-    "Instagram connection was cancelled before completion. Click Add new account whenever you're ready.",
+    "Instagram connection was cancelled before completion. Click Add Instagram account whenever you're ready.",
   account_limit_reached:
     "Your current plan has reached its Instagram account limit. Upgrade in Billing or remove an existing account.",
   forbidden:
@@ -29,12 +29,14 @@ export default async function AccountsPage(props: {
   const initialError =
     typeof searchParams.meta_error === "string"
       ? META_ERROR_MESSAGES[searchParams.meta_error] ??
-        "We couldn't finish connecting Instagram. Please click Add new account to try again."
+        "We couldn't finish connecting Instagram. Please click Add Instagram account to try again."
       : null;
+
   let accounts: ManagedAccountRow[] = [];
-  let templates: WorkspaceTemplateRow[] = [];
   let totalLeads = 0;
   let migrationRequired = false;
+  const maxHourlyDms = getMaxHourlyDms();
+  const maxDailyDms = getMaxDailyDms();
 
   if (context) {
     const supabase = await createSupabaseServerClient();
@@ -42,7 +44,7 @@ export default async function AccountsPage(props: {
     const fullAcct = await supabase
       .from("social_accounts")
       .select(
-        "id, channel, handle, is_active, is_pinned, is_hidden, daily_dm_count, token_expires_at"
+        "id, channel, handle, is_active, is_pinned, is_hidden, daily_dm_count, hourly_dm_count, meta_usage_pct, circuit_breaker_until, circuit_breaker_reason, needs_reconnect, token_expires_at"
       )
       .eq("workspace_id", context.workspaceId)
       .order("is_pinned", { ascending: false })
@@ -56,6 +58,11 @@ export default async function AccountsPage(props: {
       is_pinned?: boolean;
       is_hidden?: boolean;
       daily_dm_count: number;
+      hourly_dm_count?: number;
+      meta_usage_pct?: number;
+      circuit_breaker_until?: string | null;
+      circuit_breaker_reason?: string | null;
+      needs_reconnect?: boolean;
       token_expires_at: string | null;
     }> = [];
 
@@ -76,7 +83,7 @@ export default async function AccountsPage(props: {
       rawAccts = fullAcct.data ?? [];
     }
 
-    const [countEntries, leadRes, tplRes] = await Promise.all([
+    const [countEntries, leadRes] = await Promise.all([
       Promise.all(
         rawAccts.map(async (a) => {
           const res = await supabase
@@ -91,12 +98,6 @@ export default async function AccountsPage(props: {
         .from("leads")
         .select("id", { count: "exact", head: true })
         .eq("workspace_id", context.workspaceId),
-      supabase
-        .from("user_templates")
-        .select("id, name, description, created_at")
-        .eq("workspace_id", context.workspaceId)
-        .order("created_at", { ascending: false })
-        .limit(20),
     ]);
 
     const chatCounts: Record<string, number> = Object.fromEntries(countEntries);
@@ -108,36 +109,39 @@ export default async function AccountsPage(props: {
       is_active: a.is_active,
       is_pinned: Boolean(a.is_pinned),
       is_hidden: Boolean(a.is_hidden),
-      daily_dm_count: a.daily_dm_count,
+      daily_dm_count: a.daily_dm_count ?? 0,
+      hourly_dm_count: a.hourly_dm_count ?? 0,
+      meta_usage_pct: a.meta_usage_pct ?? 0,
+      circuit_breaker_until: a.circuit_breaker_until ?? null,
+      circuit_breaker_reason: a.circuit_breaker_reason ?? null,
+      needs_reconnect: Boolean(a.needs_reconnect),
       chat_count: chatCounts[a.id] ?? 0,
       token_expires_at: a.token_expires_at,
     }));
     totalLeads = leadRes.count ?? 0;
-    if (!tplRes.error && tplRes.data) {
-      templates = tplRes.data as WorkspaceTemplateRow[];
-    }
   }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-[clamp(1.7rem,2.8vw,2.15rem)] font-semibold tracking-[-0.03em] text-[#0B0D12]">
-          Manage{" "}
+          Connected{" "}
           <span className="font-editorial-serif font-normal italic text-[#1D4ED8]">
             accounts
           </span>
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-[#525866]">
-          Switch, pin, hide, and scale multiple Instagram Creator &amp; Business profiles inside one unified workspace.
+          Manage your Instagram Creator &amp; Business connections, rate-limit health, and token safety from one place.
         </p>
       </div>
 
       <AccountsManagerClient
         initialAccounts={accounts}
-        initialTemplates={templates}
         plan={context?.plan ?? "free"}
         role={context?.role ?? "member"}
         totalLeads={totalLeads}
+        maxHourlyDms={maxHourlyDms}
+        maxDailyDms={maxDailyDms}
         migrationRequired={migrationRequired}
         initialNotice={initialNotice}
         initialError={initialError}

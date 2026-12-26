@@ -13,6 +13,7 @@ import {
 } from "./DashboardNotifications";
 import { HomeAccountCard, type HomeAccountItem } from "./HomeAccountCard";
 import { HomeKpiCard } from "./HomeKpiCard";
+import { HomeStreakHealthCard } from "./HomeStreakHealthCard";
 import { HomeVelocityCard, type OverviewDailyPoint } from "./HomeVelocityCard";
 
 export type OverviewAccount = HomeAccountItem;
@@ -189,12 +190,13 @@ export function DashboardOverviewClient({
     inboundCaught > 0 ? Math.min(100, Math.round((dmsSent / inboundCaught) * 100)) : 0;
 
   const setupSteps = [
-    { label: "Connect Instagram", done: hasAccount, href: "/dashboard/settings" },
+    { label: "Connect Instagram", done: hasAccount, href: "/dashboard/accounts", action: "connect" as const },
     { label: "Publish an automation", done: activeCount > 0, href: "/dashboard/schedule" },
     { label: "Deliver first DM", done: dmsSent > 0, href: "/dashboard/inbox" },
   ];
   const setupComplete = setupSteps.every((s) => s.done);
 
+  // Only show top action cue for urgent live issues; Quick setup handles onboarding steps cleanly without duplication.
   const primaryCue =
     pendingDrafts > 0
       ? {
@@ -208,20 +210,7 @@ export function DashboardOverviewClient({
             cta: "Open Calendar",
             href: "/dashboard/schedule?tab=calendar",
           }
-        : !hasAccount
-          ? {
-              title: "Connect your Instagram account to go live",
-              cta: "Connect Instagram",
-              href: "/dashboard/settings",
-              action: "connect" as const,
-            }
-          : activeCount === 0
-            ? {
-                title: "Launch your first Comment-to-DM automation",
-                cta: "Open Studio",
-                href: "/dashboard/schedule",
-              }
-            : null;
+        : null;
 
   const handleTogglePlaybook = async (pb: OverviewPlaybook, nextActive: boolean) => {
     const prevActive = pb.is_active;
@@ -441,31 +430,20 @@ export function DashboardOverviewClient({
         />
       </section>
 
-      {/* Single Focused Action Cue */}
+      {/* Single Focused Urgent Action Cue */}
       {primaryCue && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAECEF] bg-white px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#E4E7EC]/90 bg-white px-5 py-3.5 shadow-[0_10px_24px_-16px_rgba(11,13,18,0.12)]">
           <div className="flex items-center gap-2.5 text-sm font-medium text-[#0B0D12]">
             <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
             <span>{primaryCue.title}</span>
           </div>
-          {"action" in primaryCue && primaryCue.action === "connect" ? (
-            <button
-              type="button"
-              onClick={() => openConnectInstagramModal({ returnTo: "/dashboard" })}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
-            >
-              {primaryCue.cta}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          ) : (
-            <Link
-              href={primaryCue.href}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
-            >
-              {primaryCue.cta}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
+          <Link
+            href={primaryCue.href}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+          >
+            {primaryCue.cta}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       )}
 
@@ -475,7 +453,7 @@ export function DashboardOverviewClient({
         <div className="space-y-5 lg:col-span-7">
           <HomeVelocityCard dailySeries={dailySeries} />
 
-          <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
+          <section className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
             <div className="flex items-center justify-between pb-3.5">
               <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
                 Automations
@@ -489,20 +467,13 @@ export function DashboardOverviewClient({
             </div>
 
             {playbooks.length === 0 ? (
-              <div className="flex flex-col items-center rounded-xl border border-dashed border-[#D0D5DD] bg-[#FAFAFB] px-4 py-8 text-center">
+              <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-5 py-8 text-center">
                 <p className="text-xs font-semibold text-[#0B0D12]">
                   No automations yet
                 </p>
-                <p className="mt-1 text-[11px] text-[#667085]">
-                  Build a step-by-step comment-to-DM flow in under a minute.
+                <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-[#667085]">
+                  Click <strong className="font-semibold text-[#0B0D12]">New automation</strong> in the banner above to launch a Comment-to-DM flow in under a minute.
                 </p>
-                <Link
-                  href="/dashboard/schedule"
-                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
-                >
-                  <Plus className="h-3.5 w-3.5" weight="bold" />
-                  Create your first automation
-                </Link>
               </div>
             ) : (
               <ul className="divide-y divide-[#F2F4F7]">
@@ -557,14 +528,20 @@ export function DashboardOverviewClient({
           </section>
         </div>
 
-        {/* Right: Connected Accounts + Tabbed Contacts/Reels + Quick Setup */}
+        {/* Right: Postiz Streak & Health + Connected Accounts + Tabbed Contacts/Reels + Quick Setup */}
         <div className="space-y-5 lg:col-span-5">
+          <HomeStreakHealthCard
+            dailySeries={dailySeries}
+            failedPosts={failedPosts}
+            hasAccount={hasAccount}
+          />
+
           <HomeAccountCard
             accounts={connectedAccounts}
             accountActivity={accountActivity}
           />
 
-          <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
+          <section className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
             <div className="flex items-center justify-between gap-2 pb-3.5">
               <div
                 role="group"
@@ -707,7 +684,7 @@ export function DashboardOverviewClient({
           </section>
 
           {!setupComplete && (
-            <section className="rounded-2xl border border-[#EAECEF] bg-white p-5">
+            <section className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)]">
               <div className="flex items-center justify-between pb-3">
                 <h2 className="font-display text-sm font-semibold text-[#0B0D12]">
                   Quick setup
@@ -716,38 +693,68 @@ export function DashboardOverviewClient({
                   href="/dashboard/onboarding"
                   className="text-xs font-medium text-[#1D4ED8] hover:underline"
                 >
-                  Guided tour
+                  Setup wizard
                 </Link>
               </div>
               <ul className="divide-y divide-[#F2F4F7]">
                 {setupSteps.map((step) => (
                   <li key={step.label}>
-                    <Link
-                      href={step.href}
-                      className="flex items-center justify-between py-2.5 text-xs transition-colors hover:text-[#1D4ED8]"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span
-                          className={cn(
-                            "flex h-4.5 w-4.5 items-center justify-center rounded-full border",
-                            step.done
-                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                              : "border-[#D0D5DD] bg-white"
-                          )}
-                        >
-                          {step.done ? <Check className="h-3 w-3" weight="bold" /> : null}
+                    {"action" in step && step.action === "connect" ? (
+                      <button
+                        type="button"
+                        onClick={() => openConnectInstagramModal({ returnTo: "/dashboard" })}
+                        className="flex w-full items-center justify-between py-2.5 text-left text-xs transition-colors hover:text-[#1D4ED8]"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <span
+                            className={cn(
+                              "flex h-4.5 w-4.5 items-center justify-center rounded-full border",
+                              step.done
+                                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                : "border-[#D0D5DD] bg-white"
+                            )}
+                          >
+                            {step.done ? <Check className="h-3 w-3" weight="bold" /> : null}
+                          </span>
+                          <span
+                            className={cn(
+                              "font-medium",
+                              step.done ? "text-[#8A94A6] line-through" : "text-[#0B0D12]"
+                            )}
+                          >
+                            {step.label}
+                          </span>
                         </span>
-                        <span
-                          className={cn(
-                            "font-medium",
-                            step.done ? "text-[#8A94A6] line-through" : "text-[#0B0D12]"
-                          )}
-                        >
-                          {step.label}
+                        <ArrowRight className="h-3.5 w-3.5 text-[#98A2B3]" />
+                      </button>
+                    ) : (
+                      <Link
+                        href={step.href}
+                        className="flex items-center justify-between py-2.5 text-xs transition-colors hover:text-[#1D4ED8]"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <span
+                            className={cn(
+                              "flex h-4.5 w-4.5 items-center justify-center rounded-full border",
+                              step.done
+                                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                : "border-[#D0D5DD] bg-white"
+                            )}
+                          >
+                            {step.done ? <Check className="h-3 w-3" weight="bold" /> : null}
+                          </span>
+                          <span
+                            className={cn(
+                              "font-medium",
+                              step.done ? "text-[#8A94A6] line-through" : "text-[#0B0D12]"
+                            )}
+                          >
+                            {step.label}
+                          </span>
                         </span>
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#98A2B3]" />
-                    </Link>
+                        <ArrowRight className="h-3.5 w-3.5 text-[#98A2B3]" />
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

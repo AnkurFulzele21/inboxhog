@@ -82,7 +82,7 @@ export function HomeKpiCard({
   };
 
   return (
-    <div className="group relative rounded-2xl border border-[#EAECEF] bg-white p-5 transition-all duration-200 hover:border-[#D0D5DD] hover:shadow-[0_12px_30px_-16px_rgba(11,13,18,0.14)]">
+    <div className="group relative rounded-[20px] border border-[#E4E7EC]/90 bg-white p-5 shadow-[0_12px_32px_-18px_rgba(11,13,18,0.12),0_1px_2px_rgba(11,13,18,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#BFDBFE] hover:shadow-[0_18px_40px_-18px_rgba(29,78,216,0.18)]">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F6F8] text-[#344054] transition-colors group-hover:bg-[#EFF6FF] group-hover:text-[#1D4ED8]">

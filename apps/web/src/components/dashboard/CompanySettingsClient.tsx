@@ -1,23 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
+  Check,
   CheckCircle,
+  Copy,
   CreditCard,
   GearSix,
-  InstagramLogo,
   Key,
-  Plug,
+  PaperPlaneTilt,
   Trash,
   UploadSimple,
   UserCircle,
   UsersThree,
-  WarningCircle,
 } from "@phosphor-icons/react";
-import { DisconnectAccountButton } from "./DisconnectAccountButton";
-import { MetaPermissionsDisclosure } from "./MetaPermissionsDisclosure";
 import { WorkspaceCustomizationForm } from "./WorkspaceCustomizationForm";
 import { notifyDashboard } from "./DashboardNotifications";
 import { DialogModal } from "@/components/ui/dialog-modal";
@@ -33,24 +31,12 @@ export interface UserProfileState {
   avatarUrl: string | null;
 }
 
-export interface SettingsAccountRow {
-  id: string;
-  channel: string;
-  handle: string;
-  token_expires_at: string | null;
-  daily_dm_count: number;
-  hourly_dm_count?: number;
-  meta_usage_pct?: number;
-  circuit_breaker_until?: string | null;
-  circuit_breaker_reason?: string | null;
-  needs_reconnect?: boolean;
-  is_active: boolean;
-}
-
 export interface SettingsTeamMember {
   user_id: string;
   role: string;
   created_at: string;
+  email?: string | null;
+  full_name?: string | null;
 }
 
 export interface SettingsInvitation {
@@ -60,6 +46,7 @@ export interface SettingsInvitation {
   group_name: string;
   status: string;
   created_at: string;
+  invite_url?: string | null;
 }
 
 export interface CompanyPrefsState {
@@ -77,9 +64,8 @@ export interface CompanyPrefsState {
   invoiceAddress: string;
 }
 
-type SettingsSection =
+export type SettingsSection =
   | "profile"
-  | "channels"
   | "general"
   | "notifications"
   | "team"
@@ -87,28 +73,23 @@ type SettingsSection =
   | "developer";
 
 export function CompanySettingsClient({
+  initialSection = "profile",
   currentUserId = "",
   isAdmin,
   role,
   plan,
-  maxHourlyDms,
-  maxDailyDms,
-  accounts,
   customization,
   initialPrefs,
   initialProfile,
   initialMembers,
   initialInvitations,
   migrationRequired,
-  complianceMigrationRequired = false,
 }: {
+  initialSection?: SettingsSection;
   currentUserId?: string;
   isAdmin: boolean;
   role: string;
   plan: string;
-  maxHourlyDms: number;
-  maxDailyDms: number;
-  accounts: SettingsAccountRow[];
   customization: {
     workspaceName: string;
     byoLlmProvider: "gemini" | "openai" | "anthropic" | null;
@@ -121,14 +102,11 @@ export function CompanySettingsClient({
   initialMembers: SettingsTeamMember[];
   initialInvitations: SettingsInvitation[];
   migrationRequired: boolean;
-  complianceMigrationRequired?: boolean;
 }) {
-  const [section, setSection] = useState<SettingsSection>("profile");
+  const [section, setSection] = useState<SettingsSection>(initialSection);
   const [profile, setProfile] = useState<UserProfileState>(initialProfile);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [accountRows, setAccountRows] = useState<SettingsAccountRow[]>(accounts);
-  const [clearingAccountId, setClearingAccountId] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<CompanyPrefsState>(initialPrefs);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [invitations, setInvitations] =
@@ -138,9 +116,15 @@ export function CompanySettingsClient({
   const [inviteGroup, setInviteGroup] = useState("General");
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
 
   const saveCompanyPrefs = async (patch: Record<string, unknown>, successMsg: string) => {
     if (!isAdmin) return;
@@ -182,6 +166,8 @@ export function CompanySettingsClient({
       });
       const json = (await res.json().catch(() => ({}))) as {
         invitation?: SettingsInvitation;
+        emailSent?: boolean;
+        emailSkipped?: boolean;
         error?: string;
       };
       if (!res.ok || !json.invitation) {
@@ -193,11 +179,67 @@ export function CompanySettingsClient({
       setInviteGroup("General");
       setInviteError(null);
       setInviteModalOpen(false);
-      setNotice(`Invitation saved for ${json.invitation.email} (${json.invitation.group_name}).`);
+      setNotice(
+        json.emailSent
+          ? `Invite email sent to ${json.invitation.email}. You can also copy the invite link below.`
+          : `Invite created for ${json.invitation.email}. Copy the invite link below and share it with them directly.`
+      );
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : "Failed to save invite.");
     } finally {
       setInviting(false);
+    }
+  };
+
+  const handleCopyInviteLink = async (inv: SettingsInvitation) => {
+    if (!inv.invite_url) return;
+    try {
+      await navigator.clipboard.writeText(inv.invite_url);
+      setCopiedInviteId(inv.id);
+      notifyDashboard({ message: `Invite link copied for ${inv.email}.`, tone: "success" });
+      window.setTimeout(() => {
+        setCopiedInviteId((curr) => (curr === inv.id ? null : curr));
+      }, 2200);
+    } catch {
+      setError("Could not copy link. Please copy it manually.");
+    }
+  };
+
+  const handleResendInvite = async (inv: SettingsInvitation) => {
+    if (!isAdmin || resendingId === inv.id) return;
+    setError(null);
+    setNotice(null);
+    setResendingId(inv.id);
+    try {
+      const res = await fetch("/api/settings/team", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invitationId: inv.id }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        inviteUrl?: string;
+        emailSent?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "Could not resend invitation.");
+      }
+      if (json.inviteUrl) {
+        setInvitations((list) =>
+          list.map((row) =>
+            row.id === inv.id ? { ...row, invite_url: json.inviteUrl } : row
+          )
+        );
+      }
+      setNotice(
+        json.emailSent
+          ? `Resent invite email to ${inv.email}.`
+          : `Fresh invite link generated for ${inv.email}. Use Copy link to share it directly.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend invitation.");
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -214,38 +256,6 @@ export function CompanySettingsClient({
     } catch {
       setInvitations(prev);
       setError("Could not revoke invitation.");
-    }
-  };
-
-  const handleClearCircuitBreaker = async (accountId: string) => {
-    if (!isAdmin) return;
-    setError(null);
-    setNotice(null);
-    setClearingAccountId(accountId);
-    try {
-      const res = await fetch("/api/accounts", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId, clearCircuitBreaker: true }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error || "Could not resume sending.");
-      setAccountRows((prev) =>
-        prev.map((a) =>
-          a.id === accountId
-            ? {
-                ...a,
-                circuit_breaker_until: null,
-                circuit_breaker_reason: null,
-              }
-            : a
-        )
-      );
-      setNotice("Sending cooldown cleared for this Instagram account.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not resume sending.");
-    } finally {
-      setClearingAccountId(null);
     }
   };
 
@@ -393,7 +403,6 @@ export function CompanySettingsClient({
 
   const navItems: Array<{ id: SettingsSection; label: string; icon: typeof GearSix }> = [
     { id: "profile", label: "My Profile", icon: UserCircle },
-    { id: "channels", label: "Channels", icon: InstagramLogo },
     { id: "general", label: "General", icon: GearSix },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "team", label: "Team & Groups", icon: UsersThree },
@@ -415,8 +424,15 @@ export function CompanySettingsClient({
         </div>
       )}
 
+      {migrationRequired && (
+        <StatusNotice
+          tone="info"
+          message="Some workspace settings are temporarily syncing. Refresh shortly."
+        />
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        {/* Left Settings Sub-Nav (ManyChat-style) */}
+        {/* Left Settings Sub-Nav */}
         <nav aria-label="Settings sections" className="flex flex-wrap gap-1 lg:flex-col">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -427,9 +443,9 @@ export function CompanySettingsClient({
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-colors",
+                  "flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-all active:scale-[0.98]",
                   active
-                    ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                    ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
                     : "text-[#525866] hover:bg-white hover:text-[#0B0D12]"
                 )}
               >
@@ -438,13 +454,20 @@ export function CompanySettingsClient({
               </button>
             );
           })}
+          <Link
+            href="/dashboard/accounts"
+            className="mt-2 hidden items-center justify-between rounded-xl border border-[#E4E7EC]/80 bg-white/70 px-3.5 py-2.5 text-xs font-medium text-[#525866] transition-colors hover:border-[#DBEAFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] lg:flex"
+          >
+            <span>Instagram accounts</span>
+            <span aria-hidden="true">→</span>
+          </Link>
         </nav>
 
         <div className="min-w-0 space-y-5">
           {section === "profile" && (
             <form
               onSubmit={handleSaveProfile}
-              className="space-y-6 rounded-2xl border border-[#EAECEF] bg-white p-6"
+              className="space-y-6 rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]"
             >
               <div>
                 <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
@@ -574,139 +597,8 @@ export function CompanySettingsClient({
             </form>
           )}
 
-          {section === "channels" && (
-            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
-                    Instagram Connections
-                  </h2>
-                  <p className="mt-1 max-w-xl text-xs text-[#525866]">
-                    Connect Instagram Creator or Business accounts built on the Instagram Platform API.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href="/dashboard/accounts"
-                    className="rounded-full border border-[#E4E7EC] bg-[#F8F9FB] px-4 py-2 text-xs font-semibold text-[#344054] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
-                  >
-                    Manage accounts
-                  </Link>
-                  {isAdmin && (
-                    <a
-                      href="/api/auth/meta/connect"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
-                    >
-                      <Plug className="h-3.5 w-3.5" weight="bold" />
-                      Connect Instagram
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              {isAdmin && (
-                <MetaPermissionsDisclosure compact className="mt-5" />
-              )}
-
-              {accountRows.length === 0 ? (
-                <div className="mt-5 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8F9FB] px-5 py-6 text-center text-sm text-[#525866]">
-                  No Instagram accounts connected yet.
-                </div>
-              ) : (
-                <ul className="mt-5 space-y-3">
-                  {accountRows.map((acct) => {
-                    const breakerUntilMs = acct.circuit_breaker_until
-                      ? new Date(acct.circuit_breaker_until).getTime()
-                      : 0;
-                    const breakerOpen =
-                      Number.isFinite(breakerUntilMs) && breakerUntilMs > Date.now();
-                    const hourlyCount = acct.hourly_dm_count ?? 0;
-                    const usagePct = acct.meta_usage_pct ?? 0;
-
-                    return (
-                      <li
-                        key={acct.id}
-                        className="space-y-2.5 rounded-xl border border-[#E4E7EC] bg-[#F8F9FB] px-4 py-3.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#0B0D12]">
-                              @{acct.handle.replace(/^@+/, "")}
-                            </p>
-                            <p className="mt-0.5 text-xs text-[#525866] tabular-nums">
-                              Hourly DMs: {hourlyCount}/{maxHourlyDms} · Daily DMs:{" "}
-                              {acct.daily_dm_count}/{maxDailyDms} · Meta API usage:{" "}
-                              {usagePct}% · Stop opt-out active
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
-                              {acct.token_expires_at &&
-                              !Number.isNaN(new Date(acct.token_expires_at).getTime())
-                                ? `Token expires ${new Date(acct.token_expires_at).toISOString().slice(0, 10)}`
-                                : "Token does not expire (System User token)"}
-                            </p>
-                          </div>
-                          {isAdmin && (
-                            <DisconnectAccountButton
-                              accountId={acct.id}
-                              handle={acct.handle}
-                            />
-                          )}
-                        </div>
-
-                        {acct.needs_reconnect && (
-                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EAECEF] bg-white px-3 py-2 text-xs text-[#B42318]">
-                            <span>
-                              Meta access token expired or was revoked. Reconnect Instagram to resume sending.
-                            </span>
-                            {isAdmin && (
-                              <a
-                                href="/api/auth/meta/connect"
-                                className="shrink-0 font-semibold text-[#1D4ED8] hover:underline"
-                              >
-                                Reconnect
-                              </a>
-                            )}
-                          </div>
-                        )}
-
-                        {breakerOpen && (
-                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EAECEF] bg-white px-3 py-2 text-xs text-[#B42318]">
-                            <span>
-                              {acct.circuit_breaker_reason ||
-                                "Meta safety shield paused automated sending temporarily."}{" "}
-                              (until{" "}
-                              <span suppressHydrationWarning>
-                                {new Intl.DateTimeFormat(undefined, {
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                }).format(new Date(breakerUntilMs))}
-                              </span>
-                              )
-                            </span>
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                disabled={clearingAccountId === acct.id}
-                                onClick={() => handleClearCircuitBreaker(acct.id)}
-                                className="shrink-0 rounded-full border border-[#D0D5DD] bg-[#F8F9FB] px-3 py-1 text-[11px] font-semibold text-[#0B0D12] hover:border-[#1D4ED8] hover:text-[#1D4ED8] disabled:opacity-50"
-                              >
-                                {clearingAccountId === acct.id
-                                  ? "Resuming…"
-                                  : "Resume sending"}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
-
           {section === "general" && (
-            <div className="space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+            <div className="space-y-5 rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
                   General preferences
@@ -808,7 +700,7 @@ export function CompanySettingsClient({
           )}
 
           {section === "notifications" && (
-            <div className="space-y-5 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+            <div className="space-y-5 rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
                   Notification settings
@@ -908,21 +800,21 @@ export function CompanySettingsClient({
 
           {section === "team" && (
             <div className="space-y-5">
-              <div className="rounded-2xl border border-[#EAECEF] bg-white p-6">
+              <div className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="font-display text-sm font-semibold text-[#0B0D12]">
                       Active members ({initialMembers.length})
                     </h3>
                     <p className="mt-0.5 text-xs text-[#667085]">
-                      Manage workspace members and pending invitations.
+                      Invite teammates by email or share a signed 7-day invite link.
                     </p>
                   </div>
                   {isAdmin && (
                     <button
                       type="button"
                       onClick={() => setInviteModalOpen(true)}
-                      className="inline-flex h-9 items-center rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                      className="inline-flex h-9 items-center rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white shadow-[0_6px_16px_-6px_rgba(29,78,216,0.4)] transition-all hover:bg-[#1E40AF] active:scale-[0.98]"
                     >
                       Invite teammate
                     </button>
@@ -936,7 +828,7 @@ export function CompanySettingsClient({
                     setInviteModalOpen(false);
                   }}
                   title="Invite a teammate"
-                  subtitle="Add a teammate to your workspace roster."
+                  subtitle="We'll email a signed invite link and also give you a 1-click copy link."
                   maxWidthClass="max-w-sm"
                 >
                   <form onSubmit={handleInvite} className="space-y-4">
@@ -1003,9 +895,9 @@ export function CompanySettingsClient({
                       <button
                         type="submit"
                         disabled={inviting}
-                        className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                        className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white transition-all hover:bg-[#1E40AF] active:scale-[0.98] disabled:opacity-50"
                       >
-                        {inviting ? "Saving…" : "Save invite"}
+                        {inviting ? "Sending…" : "Send invite"}
                       </button>
                     </div>
                   </form>
@@ -1016,17 +908,25 @@ export function CompanySettingsClient({
                     const isSelf =
                       (Boolean(currentUserId) && m.user_id === currentUserId) ||
                       (!currentUserId && m.role === "owner");
+                    const displayName =
+                      m.full_name ||
+                      (isSelf ? profile.fullName || profile.email : m.email) ||
+                      "Workspace member";
+                    const displayEmail = m.email || (isSelf ? profile.email : null);
                     return (
-                      <li key={m.user_id} className="flex items-center justify-between py-2.5">
+                      <li key={m.user_id} className="flex items-center justify-between gap-3 py-3">
                         <div className="min-w-0">
-                          <p className="truncate font-medium text-[#0B0D12]">
-                            {isSelf
-                              ? profile.fullName || profile.email || "You"
-                              : "Workspace member"}
+                          <p className="flex items-center gap-2 truncate font-medium text-[#0B0D12]">
+                            <span className="truncate">{displayName}</span>
+                            {isSelf && (
+                              <span className="shrink-0 rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[10px] font-medium text-[#525866]">
+                                You
+                              </span>
+                            )}
                           </p>
-                          {isSelf && profile.email && (
+                          {displayEmail && displayEmail !== displayName && (
                             <p className="truncate text-[11px] text-[#667085]">
-                              {profile.email}
+                              {displayEmail}
                             </p>
                           )}
                         </div>
@@ -1041,32 +941,82 @@ export function CompanySettingsClient({
                 {invitations.length > 0 && (
                   <div className="mt-6 border-t border-[#F2F4F7] pt-4">
                     <h3 className="font-display text-sm font-semibold text-[#0B0D12]">
-                      Pending invitations ({invitations.length})
+                      Pending invitations ({invitations.filter((i) => i.status === "pending").length})
                     </h3>
                     <ul className="mt-3 divide-y divide-[#F2F4F7] text-xs">
-                      {invitations.map((inv) => (
-                        <li
-                          key={inv.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                        >
-                          <div>
-                            <p className="font-medium text-[#0B0D12]">{inv.email}</p>
-                            <p className="text-[#667085]">
-                              {inv.group_name} · {inv.role}
-                            </p>
-                          </div>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              aria-label={`Revoke ${inv.email}`}
-                              onClick={() => void handleRevokeInvite(inv)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] text-[#667085] hover:bg-red-50 hover:text-red-700"
-                            >
-                              <Trash className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </li>
-                      ))}
+                      {invitations.map((inv) => {
+                        const isPending = inv.status === "pending";
+                        const isCopied = copiedInviteId === inv.id;
+                        return (
+                          <li
+                            key={inv.id}
+                            className="flex flex-wrap items-center justify-between gap-3 py-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="truncate font-medium text-[#0B0D12]">
+                                  {inv.email}
+                                </p>
+                                {!isPending && (
+                                  <span className="shrink-0 rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[10px] font-medium capitalize text-[#525866]">
+                                    {inv.status}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[#667085]">
+                                {inv.group_name} · <span className="capitalize">{inv.role}</span>
+                              </p>
+                            </div>
+                            {isAdmin && (
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {isPending && inv.invite_url && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCopyInviteLink(inv)}
+                                    className={cn(
+                                      "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-all active:scale-[0.97]",
+                                      isCopied
+                                        ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                                        : "border-[#E4E7EC] bg-white text-[#344054] hover:border-[#BFDBFE] hover:text-[#1D4ED8]"
+                                    )}
+                                  >
+                                    {isCopied ? (
+                                      <>
+                                        <Check className="h-3.5 w-3.5" weight="bold" />
+                                        Copied
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3.5 w-3.5" />
+                                        Copy link
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                                {isPending && (
+                                  <button
+                                    type="button"
+                                    disabled={resendingId === inv.id}
+                                    onClick={() => void handleResendInvite(inv)}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-3 text-[11px] font-medium text-[#344054] transition-all hover:bg-[#F8F9FB] hover:text-[#0B0D12] active:scale-[0.97] disabled:opacity-50"
+                                  >
+                                    <PaperPlaneTilt className="h-3 w-3" />
+                                    {resendingId === inv.id ? "Sending…" : "Resend"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  aria-label={`Revoke ${inv.email}`}
+                                  onClick={() => void handleRevokeInvite(inv)}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E7EC] text-[#667085] transition-colors hover:bg-red-50 hover:text-red-700"
+                                >
+                                  <Trash className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
@@ -1076,7 +1026,7 @@ export function CompanySettingsClient({
 
           {section === "billing" && (
             <div className="space-y-5">
-              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <div className="rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-lg font-semibold text-[#0B0D12]">
@@ -1095,7 +1045,7 @@ export function CompanySettingsClient({
                 </div>
               </div>
 
-              <div className="space-y-4 rounded-2xl border border-[#E4E7EC] bg-white p-6">
+              <div className="space-y-4 rounded-[20px] border border-[#E4E7EC]/90 bg-white p-6 shadow-[0_12px_30px_-18px_rgba(11,13,18,0.1),0_1px_2px_rgba(11,13,18,0.03)]">
                 <h3 className="font-display text-base font-semibold text-[#0B0D12]">
                   Invoice details
                 </h3>

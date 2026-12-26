@@ -1,10 +1,15 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import {
   resolveWorkspaceEntitlement,
   type PlanId,
   type SubscriptionRecordInput,
 } from "@inboxhog/shared";
 import { createSupabaseServerClient } from "./server";
+import { ACTIVE_WORKSPACE_COOKIE } from "@/lib/team-invite-token";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface WorkspaceContext {
   userId: string;
@@ -53,18 +58,28 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
     };
   }
 
-  const membership = await supabase
+  let preferredWorkspaceId: string | null = null;
+  try {
+    const cookieStore = await cookies();
+    const rawCookie = cookieStore.get(ACTIVE_WORKSPACE_COOKIE)?.value?.trim() ?? "";
+    if (UUID_RE.test(rawCookie)) {
+      preferredWorkspaceId = rawCookie;
+    }
+  } catch {
+    preferredWorkspaceId = null;
+  }
+
+  const membershipsRes = await supabase
     .from("workspace_members")
     .select(
       "workspace_id, role, workspaces(name, subscriptions(plan, status, provider, cancel_at_period_end, current_period_end, external_subscription_id))"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .limit(20);
 
-  if (membership.error) {
-    const msg = membership.error.message.toLowerCase();
+  if (membershipsRes.error) {
+    const msg = membershipsRes.error.message.toLowerCase();
     const schemaMissing =
       msg.includes("does not exist") || msg.includes("could not find the table");
     return {
@@ -75,7 +90,8 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
     };
   }
 
-  if (!membership.data) {
+  const allMemberships = membershipsRes.data ?? [];
+  if (allMemberships.length === 0) {
     return {
       authenticated: true,
       userEmail: user.email ?? null,
@@ -91,7 +107,23 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
       | SubscriptionRecordInput[]
       | null;
   };
-  const rawWs = membership.data.workspaces as
+
+  // Strict hierarchy: validated cookie matching user's own memberships -> active team workspace -> earliest membership
+  const selectedMembership =
+    (preferredWorkspaceId
+      ? allMemberships.find((m) => m.workspace_id === preferredWorkspaceId)
+      : undefined) ??
+    allMemberships.find((m) => {
+      const rw = m.workspaces as WorkspaceJoin | WorkspaceJoin[] | null;
+      const wo = Array.isArray(rw) ? rw[0] : rw;
+      const rs = wo?.subscriptions;
+      const so = Array.isArray(rs) ? rs[0] : rs;
+      const ent = resolveWorkspaceEntitlement(so, { email: user.email ?? null });
+      return ent.hasActiveAccess;
+    }) ??
+    allMemberships[0];
+
+  const rawWs = selectedMembership.workspaces as
     | WorkspaceJoin
     | WorkspaceJoin[]
     | null;
@@ -167,9 +199,9 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
       userAvatarUrl,
       userJobTitle,
       userBio,
-      workspaceId: membership.data.workspace_id,
+      workspaceId: selectedMembership.workspace_id,
       workspaceName: wsName || "My Studio",
-      role: membership.data.role,
+      role: selectedMembership.role,
       plan: entitlement.effectivePlan,
       rawPlan: entitlement.rawPlan,
       subscriptionStatus: entitlement.status,
