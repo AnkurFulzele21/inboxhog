@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "inboxhog",
+  "displayName": "InboxHog",
+  "version": "0.2.2",
+  "description": "Schedule Instagram Reels, automate Comment-to-DM flows, review AI DM drafts, and export captured leads via OAuth 2.1 MCP.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Show my daily Instagram lead report and highlight pending DM drafts",
+    "Create a GUIDE Comment-to-DM playbook in Draft & Approve mode",
+    "Schedule my latest MP4 Reel with a caption and attach my active playbook"
+  ],
+  "author": {
+    "name": "Buildkar Media",
+    "email": "support@inboxhog.com",
+    "url": "https://inboxhog.com"
+  },
+  "homepage": "https://inboxhog.com/docs",
+  "repository": "https://github.com/AnkurFulzele21/inboxhog",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "instagram",
+    "reels",
+    "comment-to-dm",
+    "social-media",
+    "marketing",
+    "automation",
+    "mcp"
+  ]
+}

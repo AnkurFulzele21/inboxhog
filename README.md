@@ -97,6 +97,17 @@ Explore the [InboxHog MCP server listing on Glama](https://glama.ai/mcp/servers/
 - browse all 8 tools and check the live quality & security score
 - test the server online using [Glama MCP Inspector](https://glama.ai/mcp/inspector)
 
+### Google Antigravity Plugin
+
+Install the bundled MCP server + `inboxhog` workflow skill directly in Antigravity:
+
+```bash
+git clone https://github.com/AnkurFulzele21/inboxhog.git
+agy plugin install ./inboxhog/plugins/antigravity
+```
+
+See [`plugins/antigravity/README.md`](./plugins/antigravity/README.md) for details.
+
 ---
 
 ## Docker Compose Quickstart

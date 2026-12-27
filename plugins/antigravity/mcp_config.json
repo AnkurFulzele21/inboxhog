@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "inboxhog": {
+      "serverUrl": "https://inboxhog.com/api/mcp"
+    }
+  }
+}
