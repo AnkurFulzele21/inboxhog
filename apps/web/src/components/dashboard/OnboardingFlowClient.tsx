@@ -212,15 +212,20 @@ export function OnboardingFlowClient({
     setFinishing(true);
     try {
       window.localStorage.setItem("inboxhog_pending_welcome", "1");
+      const trimmedName = studioName.trim();
       await fetch("/api/settings/company", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ onboardingCompleted: true }),
+        body: JSON.stringify({
+          onboardingCompleted: true,
+          ...(trimmedName ? { name: trimmedName } : {}),
+        }),
       });
     } catch {
       // Non-blocking fallback
     } finally {
       router.push("/dashboard?welcome=1");
+      router.refresh();
     }
   };
 

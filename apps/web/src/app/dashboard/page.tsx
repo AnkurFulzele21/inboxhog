@@ -352,8 +352,8 @@ export default async function DashboardOverviewPage() {
   }
 
   const greetingName =
+    context?.workspaceName?.trim() ||
     context?.userFullName?.trim().split(/\s+/)[0] ||
-    context?.workspaceName ||
     "InboxHog";
 
   return (
