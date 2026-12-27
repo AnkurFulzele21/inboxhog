@@ -16,7 +16,7 @@ import {
   sanitizeAuthNextPath,
 } from "@/lib/auth-redirect";
 
-type AuthMode = "signin" | "signup" | "magic" | "verify_otp" | "forgot";
+type AuthMode = "signin" | "signup" | "forgot";
 
 type TurnstileApi = {
   render: (
@@ -96,9 +96,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [otpCode, setOtpCode] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -111,7 +109,7 @@ export default function LoginPage() {
     const sp = new URLSearchParams(window.location.search);
     setOauthOriginLabel(detectOAuthOriginLabel(sp.get("next")));
     const m = sp.get("mode");
-    if (m === "signup" || m === "signin" || m === "magic" || m === "forgot") {
+    if (m === "signup" || m === "signin" || m === "forgot") {
       setMode(m);
     }
     const errParam = sp.get("error");
@@ -127,12 +125,6 @@ export default function LoginPage() {
       );
     }
   }, []);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [resendCooldown]);
 
   const renderTurnstile = useCallback(() => {
     if (
@@ -175,7 +167,6 @@ export default function LoginPage() {
     setError(null);
     setNotice(null);
     setConfirmPassword("");
-    if (next !== "verify_otp") setOtpCode("");
   };
 
   const submitAuth = async (submitMode: AuthMode) => {
@@ -210,7 +201,6 @@ export default function LoginPage() {
           ...(submitMode === "signin" || submitMode === "signup"
             ? { password }
             : {}),
-          ...(submitMode === "verify_otp" ? { otpCode: otpCode.trim() } : {}),
           next: nextPath,
           turnstileToken,
         }),
@@ -223,13 +213,6 @@ export default function LoginPage() {
       };
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Authentication failed.");
-      }
-
-      if (submitMode === "magic") {
-        setMode("verify_otp");
-        setResendCooldown(60);
-        setNotice("We sent a sign-in link and code to your email. Enter the code below or click the link.");
-        return;
       }
 
       if (submitMode === "forgot") {
@@ -272,16 +255,14 @@ export default function LoginPage() {
     window.location.href = `/api/auth/google/start?next=${encodeURIComponent(nextPath)}`;
   };
 
-  const isSignInTab = mode === "signin" || mode === "magic" || mode === "verify_otp";
+  const isSignInTab = mode === "signin";
 
   const heading =
     mode === "signup"
       ? "Create your account"
       : mode === "forgot"
         ? "Reset your password"
-        : mode === "verify_otp"
-          ? "Check your inbox"
-          : "Log in to InboxHog";
+        : "Log in to InboxHog";
 
   const submitLabel =
     loading
@@ -290,11 +271,7 @@ export default function LoginPage() {
         ? "Create account"
         : mode === "forgot"
           ? "Send reset link"
-          : mode === "magic"
-            ? "Send login code & link"
-            : mode === "verify_otp"
-              ? "Verify code & sign in"
-              : "Sign in";
+          : "Sign in";
 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-white text-[#0B0D12] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
@@ -374,7 +351,7 @@ export default function LoginPage() {
           ) : null}
 
           {/* Primary Google Button */}
-          {mode !== "forgot" && mode !== "verify_otp" ? (
+          {mode !== "forgot" ? (
             <>
               <button
                 type="button"
@@ -394,36 +371,6 @@ export default function LoginPage() {
             </>
           ) : null}
 
-          {/* Sign-in Method Switch (Password vs Email Code) */}
-          {mode === "signin" || mode === "magic" ? (
-            <div className="mb-3.5 flex items-center justify-center gap-4 text-xs">
-              <button
-                type="button"
-                aria-pressed={mode === "signin"}
-                onClick={() => switchMode("signin")}
-                className={`pb-0.5 font-medium transition-colors ${
-                  mode === "signin"
-                    ? "border-b-2 border-[#1D4ED8] text-[#0B0D12]"
-                    : "text-[#667085] hover:text-[#0B0D12]"
-                }`}
-              >
-                Password
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "magic"}
-                onClick={() => switchMode("magic")}
-                className={`pb-0.5 font-medium transition-colors ${
-                  mode === "magic"
-                    ? "border-b-2 border-[#1D4ED8] text-[#0B0D12]"
-                    : "text-[#667085] hover:text-[#0B0D12]"
-                }`}
-              >
-                Email code / link
-              </button>
-            </div>
-          ) : null}
-
           <form onSubmit={handleSubmit} className="mt-3 space-y-3">
             <div>
               <label htmlFor="auth-email" className="sr-only">
@@ -434,11 +381,10 @@ export default function LoginPage() {
                 type="email"
                 required
                 autoComplete="email"
-                readOnly={mode === "verify_otp"}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Work email"
-                className="h-11 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 text-base text-[#0B0D12] placeholder:text-[#667085] transition-colors read-only:opacity-75 focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
+                className="h-11 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 text-base text-[#0B0D12] placeholder:text-[#667085] transition-colors focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -515,32 +461,6 @@ export default function LoginPage() {
               </div>
             ) : null}
 
-            {mode === "verify_otp" ? (
-              <div>
-                <label
-                  htmlFor="auth-otp-code"
-                  className="mb-1.5 block text-xs font-medium text-[#344054]"
-                >
-                  Verification code (6–8 digits)
-                </label>
-                <input
-                  id="auth-otp-code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="\d{6,8}"
-                  required
-                  maxLength={8}
-                  value={otpCode}
-                  onChange={(e) =>
-                    setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 8))
-                  }
-                  placeholder="123456"
-                  className="h-11 w-full rounded-xl border border-[#D0D5DD] bg-[#F8F9FB] px-3.5 text-center font-mono text-base tracking-[0.25em] text-[#0B0D12] placeholder:text-[#98A2B3] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
-                />
-              </div>
-            ) : null}
-
             {error ? (
               <StatusNotice
                 tone="error"
@@ -576,31 +496,8 @@ export default function LoginPage() {
           </form>
 
           {/* Secondary Links */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#667085]">
-            {mode === "verify_otp" ? (
-              <>
-                <button
-                  type="button"
-                  disabled={loading || resendCooldown > 0}
-                  onClick={() => void submitAuth("magic")}
-                  className="font-medium text-[#1D4ED8] hover:underline disabled:text-[#98A2B3] disabled:no-underline"
-                >
-                  {resendCooldown > 0
-                    ? `Resend code in ${resendCooldown}s`
-                    : "Resend code"}
-                </button>
-                <span aria-hidden="true" className="text-[#D0D5DD]">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => switchMode("magic")}
-                  className="hover:text-[#0B0D12] hover:underline"
-                >
-                  Use another email
-                </button>
-              </>
-            ) : mode === "forgot" ? (
+          {mode === "forgot" ? (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#667085]">
               <button
                 type="button"
                 onClick={() => switchMode("signin")}
@@ -608,8 +505,8 @@ export default function LoginPage() {
               >
                 ← Back to sign in
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
 
         {/* Footer Legal Links */}
