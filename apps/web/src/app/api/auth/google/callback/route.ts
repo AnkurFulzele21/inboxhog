@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { decryptSecret, sanitizeAuthNextPath } from "@inboxhog/shared";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { sendFounderWelcomeEmail } from "@/lib/email";
 import { enforceRateLimit, rateLimitJsonResponse } from "@/lib/rate-limit";
 import {
   OAUTH_PENDING_COOKIE_NAME,
@@ -162,6 +163,13 @@ export async function GET(request: NextRequest) {
 
     if (error || !data?.session) {
       return safeRedirect(failUrl, isSecure);
+    }
+
+    if (data.user?.email && data.user.created_at) {
+      const createdMs = Date.parse(data.user.created_at);
+      if (Number.isFinite(createdMs) && Date.now() - createdMs < 60_000) {
+        void sendFounderWelcomeEmail({ to: data.user.email, trigger: "signup" });
+      }
     }
 
     return safeRedirect(`${canonicalOrigin}${nextPath}`, isSecure);

@@ -5,6 +5,148 @@ export interface AlertEmailInput {
 }
 
 /**
+ * Returns true when both `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are configured.
+ */
+export function isResendConfigured(): boolean {
+  return Boolean(
+    process.env.RESEND_API_KEY?.trim() && process.env.RESEND_FROM_EMAIL?.trim()
+  );
+}
+
+function formatFromAddress(rawFrom: string): string {
+  const trimmed = rawFrom.trim();
+  return trimmed.includes("<") ? trimmed : `InboxHog <${trimmed}>`;
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Shared branded HTML email layout matching InboxHog's cobalt editorial system.
+ * Uses table-based centering for consistent rendering across Gmail, Apple Mail, and Outlook.
+ */
+function renderInboxHogEmailLayout(input: {
+  badge: string;
+  heading: string;
+  intro: string;
+  bodyHtml?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  fallbackUrl?: string;
+  footerNote?: string;
+}): string {
+  const safeBadge = escapeHtml(input.badge);
+  const safeHeading = escapeHtml(input.heading);
+  const safeIntro = input.intro;
+  const safeCtaUrl = input.ctaUrl ? escapeHtml(input.ctaUrl) : "";
+  const safeCtaLabel = input.ctaLabel ? escapeHtml(input.ctaLabel) : "";
+  const safeFallbackUrl = input.fallbackUrl ? escapeHtml(input.fallbackUrl) : "";
+  const safeFooterNote = input.footerNote ? escapeHtml(input.footerNote) : "";
+
+  const ctaBlock =
+    safeCtaUrl && safeCtaLabel
+      ? `<tr>
+          <td style="padding: 24px 0 4px;">
+            <a href="${safeCtaUrl}" style="display: inline-block; background-color: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; line-height: 1; padding: 13px 26px; border-radius: 999px;">${safeCtaLabel}</a>
+          </td>
+        </tr>`
+      : "";
+
+  const fallbackBlock = safeFallbackUrl
+    ? `<tr>
+        <td style="padding: 18px 0 0; font-size: 12px; line-height: 1.5; color: #667085;">
+          If the button doesn&apos;t work, copy and paste this link into your browser:<br />
+          <a href="${safeFallbackUrl}" style="color: #1D4ED8; word-break: break-all; text-decoration: none;">${safeFallbackUrl}</a>
+        </td>
+      </tr>`
+    : "";
+
+  const noteBlock = safeFooterNote
+    ? `<tr>
+        <td style="padding: 14px 0 0; font-size: 12px; line-height: 1.5; color: #98A2B3;">
+          ${safeFooterNote}
+        </td>
+      </tr>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeHeading}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F6F8FC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0B0D12;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F6F8FC; padding: 28px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td style="height: 3px; background-color: #1D4ED8; font-size: 0; line-height: 0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding: 24px 28px 0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="vertical-align: middle;">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="vertical-align: middle; padding-right: 10px;">
+                          <img src="https://inboxhog.com/icon.png" alt="InboxHog" width="28" height="28" style="display: block; border-radius: 8px; border: 0;" />
+                        </td>
+                        <td style="vertical-align: middle; font-size: 16px; font-weight: 700; color: #0B0D12; letter-spacing: -0.02em;">InboxHog</td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" style="vertical-align: middle;">
+                    <span style="display: inline-block; background-color: #EFF6FF; color: #1D4ED8; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid #DBEAFE;">${safeBadge}</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 22px 28px 26px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; color: #0B0D12; padding-bottom: 10px;">
+                    ${safeHeading}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-size: 14.5px; line-height: 1.6; color: #475467;">
+                    ${safeIntro}
+                  </td>
+                </tr>
+                ${input.bodyHtml ? `<tr><td style="padding-top: 16px;">${input.bodyHtml}</td></tr>` : ""}
+                ${ctaBlock}
+                ${fallbackBlock}
+                ${noteBlock}
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 16px 28px; background-color: #F8FAFC; border-top: 1px solid #EAECF0; font-size: 12px; line-height: 1.5; color: #667085;">
+              InboxHog &middot; Buildkar Media &middot;
+              <a href="https://inboxhog.com" style="color: #1D4ED8; text-decoration: none;">inboxhog.com</a> &middot;
+              <a href="mailto:support@inboxhog.com" style="color: #1D4ED8; text-decoration: none;">support@inboxhog.com</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+}
+
+/**
  * Optional operational alert sender via Resend HTTP API.
  * Gracefully skips if `RESEND_API_KEY` or `RESEND_FROM_EMAIL` is not configured.
  */
@@ -12,8 +154,8 @@ export async function sendOperationalAlertEmail(
   input: AlertEmailInput
 ): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
-  const from = process.env.RESEND_FROM_EMAIL?.trim() ?? "";
-  if (!apiKey || !from) {
+  const rawFrom = process.env.RESEND_FROM_EMAIL?.trim() ?? "";
+  if (!apiKey || !rawFrom) {
     return { sent: false, skipped: true };
   }
 
@@ -25,8 +167,9 @@ export async function sendOperationalAlertEmail(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from,
+        from: formatFromAddress(rawFrom),
         to: [input.to],
+        reply_to: "support@inboxhog.com",
         subject: input.subject,
         html: input.html,
       }),
@@ -46,8 +189,32 @@ export async function sendOperationalAlertEmail(
 }
 
 /**
- * Sends a short, plain founder welcome email inviting new signups or trial users
- * to reply with their Instagram handle or book a quick 15-min setup call.
+ * Sends a branded InboxHog signup email verification link pointing to our own
+ * `/auth/callback?token_hash=...&type=signup` endpoint instead of Supabase's default mailer.
+ */
+export async function sendVerifyEmail(input: {
+  to: string;
+  verifyUrl: string;
+}): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
+  const subject = "Verify your email for InboxHog";
+  const html = renderInboxHogEmailLayout({
+    badge: "Verify Email",
+    heading: "Confirm your email address",
+    intro:
+      "Thanks for signing up for InboxHog! Confirm your email below to activate your account and launch your Instagram automation studio.",
+    ctaLabel: "Verify email address",
+    ctaUrl: input.verifyUrl,
+    fallbackUrl: input.verifyUrl,
+    footerNote:
+      "This verification link expires in 24 hours. If you didn't sign up for InboxHog, you can safely ignore this email.",
+  });
+
+  return sendOperationalAlertEmail({ to: input.to, subject, html });
+}
+
+/**
+ * Sends a branded welcome email with a 3-step quick-start card and a short personal
+ * note from Ankur inviting new signups or trial users to reply or book a quick setup call.
  */
 export async function sendFounderWelcomeEmail(input: {
   to: string;
@@ -60,37 +227,74 @@ export async function sendFounderWelcomeEmail(input: {
     rawBooking.startsWith("https://") || rawBooking.startsWith("mailto:")
       ? rawBooking
       : "mailto:support@inboxhog.com?subject=15-min%20InboxHog%20Setup%20Call";
-  const safeHref = bookingUrl.replace(/"/g, "&quot;");
+  const safeHref = escapeHtml(bookingUrl);
 
   const subject =
     input.trigger === "trial"
-      ? "Quick help setting up your first InboxHog Reel?"
-      : "Welcome to InboxHog — quick note from Ankur";
+      ? "Your 7-day InboxHog trial is live"
+      : "Welcome to InboxHog — let's get your first automation live";
 
-  const lead =
+  const heading =
     input.trigger === "trial"
-      ? "Your 7-day InboxHog trial is live! If you want to get your first Comment-to-DM automation running in under 10 minutes, just hit reply with your Instagram handle."
-      : "Thanks for signing up for InboxHog! I'm Ankur, the founder. If you'd like help connecting Instagram or migrating your flows from ManyChat, just hit reply with your Instagram handle.";
+      ? "Your 7-day trial is live"
+      : "Welcome to InboxHog";
 
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px;">
-      <p>Hey there,</p>
-      <p>${lead}</p>
-      <p>Prefer a quick screen-share? <a href="${safeHref}" style="color: #1D4ED8; font-weight: 600;">Book a free 15-min setup call</a> and I'll walk through it with you live.</p>
-      <p>Talk soon,<br/><strong>Ankur Fulzele</strong><br/>Founder, InboxHog (Buildkar Media)<br/><a href="https://inboxhog.com" style="color: #1D4ED8;">inboxhog.com</a></p>
-    </div>
+  const intro =
+    input.trigger === "trial"
+      ? "You&apos;re all set to explore Comment-to-DM workflows, Reel scheduling, and AI Inbox replies. Here&apos;s the fastest way to get your first win today:"
+      : "We&apos;re glad you&apos;re here. Your account is ready — follow these three quick steps to put your Instagram studio on autopilot:";
+
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; border: 1px solid #EAECF0; border-radius: 12px;">
+      <tr>
+        <td style="padding: 16px 18px;">
+          <p style="margin: 0 0 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #1D4ED8;">Quick start checklist</p>
+          <p style="margin: 0 0 9px; font-size: 13.5px; line-height: 1.5; color: #344054;"><strong style="color: #0B0D12;">1. Connect Instagram</strong> &mdash; Link any Creator or Business account in 30 seconds.</p>
+          <p style="margin: 0 0 9px; font-size: 13.5px; line-height: 1.5; color: #344054;"><strong style="color: #0B0D12;">2. Launch your first trigger</strong> &mdash; Turn Reel comments (like &ldquo;GUIDE&rdquo;) into instant DMs.</p>
+          <p style="margin: 0; font-size: 13.5px; line-height: 1.5; color: #344054;"><strong style="color: #0B0D12;">3. Schedule Reels or connect AI agents</strong> &mdash; Use the calendar or connect Claude &amp; ChatGPT via MCP.</p>
+        </td>
+      </tr>
+    </table>
+    <p style="margin: 16px 0 0; font-size: 13.5px; line-height: 1.6; color: #475467;">
+      Need help migrating from ManyChat or picking your first flow? Just hit reply with your Instagram handle, or <a href="${safeHref}" style="color: #1D4ED8; font-weight: 600; text-decoration: none;">book a free 15-min setup call</a> with me.<br />
+      <span style="color: #0B0D12; font-weight: 600;">&mdash; Ankur Fulzele</span>, Founder
+    </p>
   `.trim();
+
+  const html = renderInboxHogEmailLayout({
+    badge: "Welcome",
+    heading,
+    intro,
+    bodyHtml,
+    ctaLabel: "Open InboxHog Studio",
+    ctaUrl: "https://inboxhog.com/dashboard",
+  });
 
   return sendOperationalAlertEmail({ to: input.to, subject, html });
 }
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+/**
+ * Sends a branded InboxHog password reset email pointing to our own
+ * `/auth/callback?token_hash=...&type=recovery` endpoint instead of Supabase's default mailer.
+ */
+export async function sendPasswordResetEmail(input: {
+  to: string;
+  resetUrl: string;
+}): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
+  const subject = "Reset your InboxHog password";
+  const html = renderInboxHogEmailLayout({
+    badge: "Account Security",
+    heading: "Reset your InboxHog password",
+    intro:
+      "We received a request to reset the password for your InboxHog account. Click the button below to choose a new password.",
+    ctaLabel: "Reset password",
+    ctaUrl: input.resetUrl,
+    fallbackUrl: input.resetUrl,
+    footerNote:
+      "This link expires in 1 hour. If you didn't request a password reset, you can safely ignore this email — your password won't change.",
+  });
+
+  return sendOperationalAlertEmail({ to: input.to, subject, html });
 }
 
 /**
@@ -108,27 +312,19 @@ export async function sendTeamInviteEmail(input: {
   const safeWorkspace = escapeHtml(input.workspaceName.trim() || "InboxHog");
   const safeRole = escapeHtml(input.role.trim() || "member");
   const safeGroup = escapeHtml(input.groupName.trim() || "General");
-  const safeUrl = escapeHtml(input.inviteUrl);
 
   const subject = `${input.inviterName.trim() || "Your teammate"} invited you to ${input.workspaceName.trim() || "InboxHog"}`;
 
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E4E7EC; border-radius: 16px; background: #FFFFFF;">
-      <p style="margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #1D4ED8;">InboxHog Workspace Invitation</p>
-      <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.3; color: #0B0D12;">Join ${safeWorkspace} on InboxHog</h1>
-      <p style="margin: 0 0 18px; font-size: 14px; color: #475467;">
-        <strong>${safeInviter}</strong> invited you to collaborate in <strong>${safeWorkspace}</strong> as a <strong>${safeRole}</strong> in the <strong>${safeGroup}</strong> group.
-      </p>
-      <p style="margin: 0 0 22px;">
-        <a href="${safeUrl}" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px;">Accept invitation</a>
-      </p>
-      <p style="margin: 0 0 8px; font-size: 12px; color: #667085;">
-        This link expires in 7 days. If the button doesn&apos;t work, copy and paste this URL into your browser:
-      </p>
-      <p style="margin: 0 0 16px; font-size: 12px; color: #1D4ED8; word-break: break-all;">${safeUrl}</p>
-      <p style="margin: 0; font-size: 12px; color: #98A2B3;">If you weren&apos;t expecting this invite, you can safely ignore this email.</p>
-    </div>
-  `.trim();
+  const html = renderInboxHogEmailLayout({
+    badge: "Workspace Invite",
+    heading: `Join ${input.workspaceName.trim() || "InboxHog"}`,
+    intro: `<strong>${safeInviter}</strong> invited you to collaborate in <strong>${safeWorkspace}</strong> as a <strong>${safeRole}</strong> in the <strong>${safeGroup}</strong> group.`,
+    ctaLabel: "Accept invitation",
+    ctaUrl: input.inviteUrl,
+    fallbackUrl: input.inviteUrl,
+    footerNote:
+      "This invitation expires in 7 days. If you weren't expecting this invite, you can safely ignore this email.",
+  });
 
   return sendOperationalAlertEmail({ to: input.to, subject, html });
 }
@@ -144,56 +340,17 @@ export async function sendStreakExpiryReminderEmail(input: {
   dashboardUrl: string;
 }): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const safeWorkspace = escapeHtml(input.workspaceName.trim() || "InboxHog");
-  const safeUrl = escapeHtml(input.dashboardUrl);
   const days = Math.max(1, Math.floor(input.streakDays));
-
   const subject = `Your ${days}-day InboxHog streak ends in ~2 hours`;
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E4E7EC; border-radius: 16px; background: #FFFFFF;">
-      <p style="margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #1D4ED8;">InboxHog Activity Streak</p>
-      <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.3; color: #0B0D12;">Keep your ${days}-day streak alive</h1>
-      <p style="margin: 0 0 18px; font-size: 14px; color: #475467;">
-        <strong>${safeWorkspace}</strong> hasn&apos;t had Reel or DM activity yet today. Schedule a quick Reel or reply to an open thread before midnight UTC to keep your momentum going.
-      </p>
-      <p style="margin: 0 0 20px;">
-        <a href="${safeUrl}" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px;">Open InboxHog Studio</a>
-      </p>
-      <p style="margin: 0; font-size: 12px; color: #98A2B3;">You&apos;re receiving this because you own an active InboxHog workspace.</p>
-    </div>
-  `.trim();
 
-  return sendOperationalAlertEmail({ to: input.to, subject, html });
-}
-
-/**
- * Sends a branded InboxHog password reset email pointing to our own
- * /auth/callback?token_hash=...&type=recovery endpoint instead of Supabase's default mailer.
- */
-export async function sendPasswordResetEmail(input: {
-  to: string;
-  resetUrl: string;
-}): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
-  const safeUrl = escapeHtml(input.resetUrl);
-  const subject = "Reset your InboxHog password";
-
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E4E7EC; border-radius: 16px; background: #FFFFFF;">
-      <p style="margin: 0 0 12px; font-size: 13px; font-weight: 600; color: #1D4ED8;">InboxHog Account Security</p>
-      <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.3; color: #0B0D12;">Reset your InboxHog password</h1>
-      <p style="margin: 0 0 20px; font-size: 14px; color: #475467;">
-        We received a request to reset the password for your InboxHog account. Click the button below to choose a new password.
-      </p>
-      <p style="margin: 0 0 22px;">
-        <a href="${safeUrl}" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px;">Reset password</a>
-      </p>
-      <p style="margin: 0 0 8px; font-size: 12px; color: #667085;">
-        This link expires in 1 hour. If the button doesn&apos;t work, copy and paste this URL into your browser:
-      </p>
-      <p style="margin: 0 0 18px; font-size: 12px; color: #1D4ED8; word-break: break-all;">${safeUrl}</p>
-      <p style="margin: 0 0 10px; font-size: 12px; color: #98A2B3;">If you didn&apos;t request a password reset, you can safely ignore this email — your password won&apos;t change.</p>
-      <p style="margin: 0; font-size: 12px; color: #667085; border-top: 1px solid #F2F4F7; padding-top: 12px;">InboxHog &middot; Buildkar Media &middot; <a href="mailto:support@inboxhog.com" style="color: #1D4ED8; text-decoration: none;">support@inboxhog.com</a></p>
-    </div>
-  `.trim();
+  const html = renderInboxHogEmailLayout({
+    badge: "Activity Streak",
+    heading: `Keep your ${days}-day streak alive`,
+    intro: `<strong>${safeWorkspace}</strong> hasn&apos;t had Reel or DM activity yet today. Schedule a quick Reel or reply to an open thread before midnight UTC to keep your momentum going.`,
+    ctaLabel: "Open InboxHog Studio",
+    ctaUrl: input.dashboardUrl,
+    footerNote: "You're receiving this because you own an active InboxHog workspace.",
+  });
 
   return sendOperationalAlertEmail({ to: input.to, subject, html });
 }

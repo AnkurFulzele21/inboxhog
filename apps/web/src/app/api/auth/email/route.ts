@@ -9,7 +9,12 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { verifyTurnstileServer } from "@/lib/turnstile";
-import { sendFounderWelcomeEmail, sendPasswordResetEmail } from "@/lib/email";
+import {
+  isResendConfigured,
+  sendFounderWelcomeEmail,
+  sendPasswordResetEmail,
+  sendVerifyEmail,
+} from "@/lib/email";
 import { setPendingOAuthCookie } from "@/lib/oauth-pending";
 import {
   enforceRateLimit,
@@ -125,7 +130,7 @@ export async function POST(request: NextRequest) {
     if (!error && hashedToken) {
       const resetUrl = `${canonicalOrigin}/auth/callback?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`;
       const mailRes = await sendPasswordResetEmail({ to: email, resetUrl });
-      if (mailRes.skipped) {
+      if (!mailRes.sent) {
         const resetRedirect = `${canonicalOrigin}/auth/callback?next=/auth/reset-password`;
         await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: resetRedirect,
@@ -140,6 +145,45 @@ export async function POST(request: NextRequest) {
   }
 
   if (mode === "signup") {
+    if (isResendConfigured()) {
+      const admin = createSupabaseAdminClient();
+      const { data, error } = await admin.auth.admin.generateLink({
+        type: "signup",
+        email,
+        password: password!,
+      });
+      if (error) {
+        const status = error.status === 429 ? 429 : 400;
+        return NextResponse.json(
+          {
+            error:
+              error.status === 429
+                ? "Too many signup attempts. Please wait a minute and try again."
+                : "Could not create account. Try signing in instead.",
+          },
+          { status, headers: NO_STORE }
+        );
+      }
+      const hashedToken = data?.properties?.hashed_token;
+      if (hashedToken) {
+        const verifyUrl = `${canonicalOrigin}/auth/callback?token_hash=${encodeURIComponent(hashedToken)}&type=signup&next=${encodeURIComponent(nextPath)}`;
+        const mailRes = await sendVerifyEmail({ to: email, verifyUrl });
+        if (!mailRes.sent) {
+          await supabase.auth.resend({
+            type: "signup",
+            email,
+            options: { emailRedirectTo: redirectTo },
+          });
+        }
+      }
+      return maybeAttachPending(
+        NextResponse.json(
+          { ok: true, mode: "signup", hasSession: false, nextPath },
+          { status: 200, headers: NO_STORE }
+        )
+      );
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password: password!,

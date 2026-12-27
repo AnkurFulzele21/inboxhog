@@ -3,6 +3,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { sanitizeAuthNextPath } from "@inboxhog/shared";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
+import { sendFounderWelcomeEmail } from "@/lib/email";
 import {
   OAUTH_PENDING_COOKIE_NAME,
   verifyPendingOAuthCookie,
@@ -73,11 +74,14 @@ export async function GET(request: NextRequest) {
   if (tokenHash && typeParam && ALLOWED_OTP_TYPES.has(typeParam)) {
     try {
       const supabase = await createSupabaseServerClient();
-      const { error } = await supabase.auth.verifyOtp({
+      const { data, error } = await supabase.auth.verifyOtp({
         token_hash: tokenHash,
         type: typeParam,
       });
       if (!error) {
+        if (typeParam === "signup" && data.user?.email) {
+          void sendFounderWelcomeEmail({ to: data.user.email, trigger: "signup" });
+        }
         const dest = typeParam === "recovery" ? "/auth/reset-password" : nextPath;
         return redirectWithNoStore(`${canonicalOrigin}${dest}`);
       }
