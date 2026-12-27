@@ -116,6 +116,8 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
   },
 ] as const;
 
+export const DISCORD_INVITE_URL = "https://discord.gg/NgKGDU7yxb";
+
 export interface BusinessIdentity {
   productName: string;
   siteUrl: string;
@@ -136,6 +138,7 @@ export interface BusinessIdentity {
   supportPhone: string;
   supportPhoneHref: string;
   supportEmail: string;
+  discordUrl: string;
   supportHours: string;
   responseSla: string;
   jurisdiction: string;
@@ -186,6 +189,7 @@ export function getBusinessIdentity(): BusinessIdentity {
     supportPhone,
     supportPhoneHref: phoneToTelHref(supportPhone),
     supportEmail: "support@inboxhog.com",
+    discordUrl: DISCORD_INVITE_URL,
     supportHours: "Monday – Saturday, 10:00 – 19:00 IST (UTC+05:30)",
     responseSla: "Within 24 business hours",
     jurisdiction: "Gadchiroli, Maharashtra, India",

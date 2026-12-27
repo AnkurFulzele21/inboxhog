@@ -11,9 +11,10 @@
 ![MCP](https://img.shields.io/badge/MCP-OAuth_2.1_+_PKCE-1D4ED8?style=flat-square)
 [![Glama MCP Server](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog/badges/score.svg)](https://glama.ai/mcp/servers/AnkurFulzele21/inboxhog)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/ankurfulzele21/inboxhog)
+[![Discord Support](https://img.shields.io/badge/Discord-Support-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/NgKGDU7yxb)
 [![Add to Claude](https://img.shields.io/badge/Add_to-Claude-D97757?style=flat-square&logo=claude&logoColor=white)](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=InboxHog&connectorUrl=https%3A%2F%2Finboxhog.com%2Fapi%2Fmcp)
 
-[Cloud (`inboxhog.com`)](https://inboxhog.com) · [npm (`inboxhog`)](https://www.npmjs.com/package/inboxhog) · [Quick Start](#docker-compose-quickstart) · [CLI (`npx inboxhog`)](#agent-cli) · [Remote MCP](#remote-mcp-claude--chatgpt) · [Skill (`SKILL.md`)](./skills/inboxhog/SKILL.md) · [Self-Host Guide](./docs/SELF_HOSTING_META_SETUP.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md)
+[Cloud (`inboxhog.com`)](https://inboxhog.com) · [Discord Support](https://discord.gg/NgKGDU7yxb) · [npm (`inboxhog`)](https://www.npmjs.com/package/inboxhog) · [Quick Start](#docker-compose-quickstart) · [CLI (`npx inboxhog`)](#agent-cli) · [Remote MCP](#remote-mcp-claude--chatgpt) · [Skill (`SKILL.md`)](./skills/inboxhog/SKILL.md) · [Self-Host Guide](./docs/SELF_HOSTING_META_SETUP.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md)
 
 ---
 

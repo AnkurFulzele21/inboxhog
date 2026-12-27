@@ -5,6 +5,7 @@ import { CheckCircle, PaperPlaneRight } from "@phosphor-icons/react";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { cn } from "@/lib/utils";
+import { DISCORD_INVITE_URL } from "@/lib/legal-entity";
 import { notifyDashboard } from "./DashboardNotifications";
 
 type FeedbackCategory = "ask_ankur" | "setup" | "feature" | "bug" | "billing";
@@ -174,18 +175,26 @@ export function FeedbackModal({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            {category !== "ask_ankur" ? (
+            <div className="flex flex-wrap items-center gap-3">
               <a
-                href={bookingUrl}
+                href={DISCORD_INVITE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                className="text-xs font-medium text-[#5865F2] hover:underline"
               >
-                Book 15-min call →
+                Join Discord →
               </a>
-            ) : (
-              <span />
-            )}
+              {category !== "ask_ankur" && (
+                <a
+                  href={bookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                >
+                  Book 15-min call →
+                </a>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"

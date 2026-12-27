@@ -50,6 +50,7 @@ export function EditorialFooter() {
               { label: "llms.txt", href: "/llms.txt" },
               { label: "Sitemap", href: "/sitemap.xml" },
               { label: "Webhooks Guide", href: "/docs#webhooks" },
+              { label: "Discord Support", href: "https://discord.gg/NgKGDU7yxb" },
               {
                 label: "Book Setup Call",
                 href:

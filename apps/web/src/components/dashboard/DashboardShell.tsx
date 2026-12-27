@@ -12,6 +12,7 @@ import {
   Check,
   ClockCounterClockwise,
   CreditCard,
+  DiscordLogo,
   FilmSlate,
   GearSix,
   House,
@@ -468,6 +469,15 @@ function SidebarNavInner({
                 <BookOpen className="h-3.5 w-3.5" />
                 API &amp; MCP docs
               </Link>
+              <a
+                href="https://discord.gg/NgKGDU7yxb"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-[#344054] hover:bg-[#F8F9FB] hover:text-[#1D4ED8]"
+              >
+                <DiscordLogo className="h-3.5 w-3.5" />
+                Discord support
+              </a>
             </div>
             <div className="mt-1 border-t border-[#F2F4F7] pt-1">
               <form action="/auth/signout" method="post">

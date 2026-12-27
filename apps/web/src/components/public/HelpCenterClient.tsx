@@ -190,6 +190,14 @@ export function HelpCenterClient() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
+                  <a
+                    href="https://discord.gg/NgKGDU7yxb"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-[#5865F2]/30 bg-white px-5 py-2 text-xs font-semibold text-[#5865F2] transition-colors hover:bg-[#5865F2]/5"
+                  >
+                    Join Discord Support
+                  </a>
                   <Link
                     href="/login"
                     className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"

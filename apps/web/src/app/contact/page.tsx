@@ -87,6 +87,25 @@ export default function ContactPage() {
                 {biz.supportPhone}
               </a>
             </div>
+
+            <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 sm:col-span-2">
+              <h3 className="font-display text-base font-semibold text-[#0B0D12]">
+                Discord Community &amp; Live Support
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                Fastest help for self-hosting, Meta OAuth setup, Comment-to-DM workflows,
+                and MCP agent integrations — plus feature voting in{" "}
+                <strong className="font-semibold text-[#0B0D12]">#feature-requests</strong>.
+              </p>
+              <a
+                href={biz.discordUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                Join InboxHog on Discord →
+              </a>
+            </div>
           </div>
         </section>
 
