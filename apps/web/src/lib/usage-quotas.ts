@@ -9,6 +9,7 @@ import {
   getGlobalDailyPlatformAiCap,
   hasFeatureAccess,
   isCloudBillingEnforced,
+  isOwnerBypassEmail,
   minimumPlanForFeature,
   resolveWorkspaceEntitlement,
   type PlanFeature,
@@ -121,7 +122,9 @@ export async function resolveWorkspaceEntitlementAdmin(
         )
         .eq("workspace_id", workspaceId)
         .maybeSingle(),
-      emailHint ? Promise.resolve(emailHint) : resolveOwnerEmailForBypass(admin, workspaceId),
+      isOwnerBypassEmail(emailHint)
+        ? Promise.resolve(emailHint ?? null)
+        : resolveOwnerEmailForBypass(admin, workspaceId),
     ]);
 
     return resolveWorkspaceEntitlement(data, { email: ownerEmail });

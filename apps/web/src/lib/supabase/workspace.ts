@@ -1,11 +1,13 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import {
+  isOwnerBypassEmail,
   resolveWorkspaceEntitlement,
   type PlanId,
   type SubscriptionRecordInput,
 } from "@inboxhog/shared";
 import { createSupabaseServerClient } from "./server";
+import { createSupabaseAdminClient } from "./admin";
 import { ACTIVE_WORKSPACE_COOKIE } from "@/lib/team-invite-token";
 
 const UUID_RE =
@@ -108,19 +110,77 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
       | null;
   };
 
+  const subForMembership = (m: (typeof allMemberships)[number]) => {
+    const rw = m.workspaces as WorkspaceJoin | WorkspaceJoin[] | null;
+    const wo = Array.isArray(rw) ? rw[0] : rw;
+    const rs = wo?.subscriptions;
+    return Array.isArray(rs) ? rs[0] : rs;
+  };
+
+  const bypassOwnerEmails = new Map<string, string>();
+  if (
+    (process.env.OWNER_BYPASS_EMAILS ?? "").trim() &&
+    !isOwnerBypassEmail(user.email ?? null)
+  ) {
+    const inactiveIds = allMemberships
+      .filter((m) => {
+        const ent = resolveWorkspaceEntitlement(subForMembership(m), {
+          email: user.email ?? null,
+        });
+        return !ent.hasActiveAccess;
+      })
+      .map((m) => m.workspace_id);
+
+    if (inactiveIds.length > 0) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const ownersRes = await admin
+          .from("workspace_members")
+          .select("workspace_id, user_id")
+          .in("workspace_id", inactiveIds)
+          .eq("role", "owner");
+        if (!ownersRes.error && ownersRes.data?.length) {
+          const uniqueOwnerIds = Array.from(
+            new Set(ownersRes.data.map((row) => row.user_id))
+          );
+          const ownerEmailById = new Map<string, string>();
+          await Promise.all(
+            uniqueOwnerIds.map(async (uid) => {
+              try {
+                const res = await admin.auth.admin.getUserById(uid);
+                const email = res.data?.user?.email;
+                if (email && isOwnerBypassEmail(email)) {
+                  ownerEmailById.set(uid, email);
+                }
+              } catch {
+                // Skip individual lookup errors safely
+              }
+            })
+          );
+          for (const row of ownersRes.data) {
+            const bypassEmail = ownerEmailById.get(row.user_id);
+            if (bypassEmail) {
+              bypassOwnerEmails.set(row.workspace_id, bypassEmail);
+            }
+          }
+        }
+      } catch {
+        // Non-blocking fallback when admin client is unavailable
+      }
+    }
+  }
+
+  const entitlementFor = (m: (typeof allMemberships)[number]) =>
+    resolveWorkspaceEntitlement(subForMembership(m), {
+      email: bypassOwnerEmails.get(m.workspace_id) ?? user.email ?? null,
+    });
+
   // Strict hierarchy: validated cookie matching user's own memberships -> active team workspace -> earliest membership
   const selectedMembership =
     (preferredWorkspaceId
       ? allMemberships.find((m) => m.workspace_id === preferredWorkspaceId)
       : undefined) ??
-    allMemberships.find((m) => {
-      const rw = m.workspaces as WorkspaceJoin | WorkspaceJoin[] | null;
-      const wo = Array.isArray(rw) ? rw[0] : rw;
-      const rs = wo?.subscriptions;
-      const so = Array.isArray(rs) ? rs[0] : rs;
-      const ent = resolveWorkspaceEntitlement(so, { email: user.email ?? null });
-      return ent.hasActiveAccess;
-    }) ??
+    allMemberships.find((m) => entitlementFor(m).hasActiveAccess) ??
     allMemberships[0];
 
   const rawWs = selectedMembership.workspaces as
@@ -129,12 +189,8 @@ export const getActiveWorkspaceContext = cache(async (): Promise<{
     | null;
   const wsObj = Array.isArray(rawWs) ? rawWs[0] : rawWs;
   const wsName = wsObj?.name;
-  const rawSub = wsObj?.subscriptions;
-  const subObj = Array.isArray(rawSub) ? rawSub[0] : rawSub;
 
-  const entitlement = resolveWorkspaceEntitlement(subObj, {
-    email: user.email ?? null,
-  });
+  const entitlement = entitlementFor(selectedMembership);
 
   const userMeta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const userFullName =

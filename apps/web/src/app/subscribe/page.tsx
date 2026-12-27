@@ -106,6 +106,7 @@ export default async function SubscribePage(props: {
     const cookieOnboarded =
       cookieStore.get("ih_onboarded_ws")?.value === context.workspaceId;
     const shouldOnboard =
+      context.role === "owner" &&
       accountsCount === 0 &&
       playbooksCount === 0 &&
       !onboardingCompleted &&

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle, WarningCircle } from "@phosphor-icons/react";
 
 export function AcceptInviteClient({
@@ -11,7 +10,6 @@ export function AcceptInviteClient({
   token: string;
   workspaceName: string;
 }) {
-  const router = useRouter();
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,8 +28,7 @@ export function AcceptInviteClient({
         throw new Error(json.error || "Could not join workspace.");
       }
       setJoined(true);
-      router.push("/dashboard");
-      router.refresh();
+      window.location.assign("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not join workspace.");
       setJoining(false);
