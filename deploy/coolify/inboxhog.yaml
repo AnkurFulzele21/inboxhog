@@ -1,0 +1,58 @@
+# documentation: https://inboxhog.com/docs
+# slogan: Open-source Instagram Reels scheduler, Comment-to-DM automation studio & OAuth 2.1 MCP server.
+# category: marketing
+# tags: instagram, reels, social media, automation, mcp, ai
+# logo: svgs/inboxhog.svg
+# port: 3005
+
+services:
+  inboxhog:
+    image: ghcr.io/ankurfulzele21/inboxhog:latest
+    environment:
+      - SERVICE_URL_INBOXHOG_3005
+      - NODE_ENV=production
+      - PORT=3005
+      - HOSTNAME=0.0.0.0
+      - INBOXHOG_SELF_HOSTED=true
+      - NEXT_PUBLIC_APP_URL=${SERVICE_URL_INBOXHOG}
+      - TOKEN_ENCRYPTION_KEY=${SERVICE_HEX_32_ENCRYPTIONKEY}
+      - CRON_SECRET=${SERVICE_PASSWORD_CRONSECRET}
+      # Supabase (run supabase/schema_all.sql once in your Supabase SQL Editor)
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      # Meta Instagram Platform API
+      - META_APP_ID=${META_APP_ID}
+      - META_APP_SECRET=${META_APP_SECRET}
+      - META_LOGIN_CONFIG_ID=${META_LOGIN_CONFIG_ID}
+      - META_WEBHOOK_VERIFY_TOKEN=${META_WEBHOOK_VERIFY_TOKEN}
+      # Upstash QStash (Reel scheduler & anti-ban DM queues)
+      - QSTASH_URL=${QSTASH_URL:-https://qstash.upstash.io}
+      - QSTASH_TOKEN=${QSTASH_TOKEN}
+      - QSTASH_CURRENT_SIGNING_KEY=${QSTASH_CURRENT_SIGNING_KEY}
+      - QSTASH_NEXT_SIGNING_KEY=${QSTASH_NEXT_SIGNING_KEY}
+      # Optional Cloudflare R2 (for Reel video uploads)
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
+      - R2_PUBLIC_URL=${R2_PUBLIC_URL:-}
+      # Optional AI Closer provider (set at least one)
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # Optional transactional emails via Resend
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3005/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

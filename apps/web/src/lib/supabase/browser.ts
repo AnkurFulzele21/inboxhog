@@ -1,8 +1,40 @@
 import { createBrowserClient } from "@supabase/ssr";
 
+interface RuntimeSupabaseConfig {
+  url: string;
+  anonKey: string;
+}
+
+const GLOBAL_CFG_KEY = "__INBOXHOG_SUPABASE_CONFIG__" as const;
+
+/**
+ * Sets runtime Supabase public config injected from Server Components so
+ * pre-built GHCR Docker images work without baking tenant URLs at build time.
+ * Zero inline scripts — 100% compatible with strict CSP headers.
+ */
+export function setRuntimeSupabaseConfig(url: string, anonKey: string): void {
+  const cleanUrl = url.trim();
+  const cleanKey = anonKey.trim();
+  if (!cleanUrl || !cleanKey) return;
+  const g = globalThis as typeof globalThis & {
+    [GLOBAL_CFG_KEY]?: RuntimeSupabaseConfig;
+  };
+  const prev = g[GLOBAL_CFG_KEY];
+  if (prev && prev.url === cleanUrl && prev.anonKey === cleanKey) return;
+  g[GLOBAL_CFG_KEY] = { url: cleanUrl, anonKey: cleanKey };
+}
+
+function readRuntimeSupabaseConfig(): RuntimeSupabaseConfig | undefined {
+  const g = globalThis as typeof globalThis & {
+    [GLOBAL_CFG_KEY]?: RuntimeSupabaseConfig;
+  };
+  return g[GLOBAL_CFG_KEY];
+}
+
 function makeBrowserClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const runtime = readRuntimeSupabaseConfig();
+  const url = runtime?.url || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = runtime?.anonKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) {
     throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.");
   }
