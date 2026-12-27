@@ -2,7 +2,7 @@
 
 Deploy your self-hosted **InboxHog** (`GNU AGPL-3.0-only`) instance in minutes on **Coolify**, **Railway**, **Elestio**, or **Vercel**.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/github/AnkurFulzele21/inboxhog)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/inboxhog)
 [![Deploy on Elest.io](https://elest.io/deploy-on-elestio.svg)](https://dash.elest.io/ci-cd/import?repository=https://github.com/AnkurFulzele21/inboxhog)
 
 > Before deploying, copy [`.env.example`](../.env.example) and paste [`supabase/schema_all.sql`](../supabase/schema_all.sql) in Supabase SQL Editor (bundles migrations `0001`–`0014` in exact order). See [`docs/SELF_HOSTING_META_SETUP.md`](./SELF_HOSTING_META_SETUP.md) for the Meta Developer App walkthrough.
@@ -55,7 +55,7 @@ Supabase public config (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_K
 
 ## 2. Railway
 
-1. Click **Deploy on Railway** above (or connect your fork at https://railway.com/new).
+1. Click **Deploy on Railway** above (`https://railway.com/deploy/inboxhog`) to launch the official Railway Marketplace template with pre-configured environment variables and healthcheck.
 2. Railway automatically reads [`railway.json`](../railway.json) and builds [`Dockerfile`](../Dockerfile) with `/api/health` checks.
 3. Fill the required environment variables.
 4. Generate a domain under **Settings → Networking**, set `NEXT_PUBLIC_APP_URL` to match it, and redeploy.
@@ -99,5 +99,5 @@ Supabase public config (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_K
    - Then open a PR titled `feat(service): add inboxhog` referencing the Discussion, copying:
      - `deploy/coolify/inboxhog.yaml` → `templates/compose/inboxhog.yaml`
      - `deploy/coolify/inboxhog.svg` → `public/svgs/inboxhog.svg`
-3. **Railway Template Marketplace:** In Railway Dashboard → **Workspace Settings → Templates → New Template**, link `AnkurFulzele21/inboxhog` (reads `railway.json` automatically), declare the env vars above, and publish to earn a permanent `railway.com/template/...` listing + backlink.
+3. **Railway Template Marketplace:** **LIVE** at `https://railway.com/deploy/inboxhog` (reads `railway.json`, pre-configured env vars + `/api/health`).
 4. **Elestio Catalog:** Once `ghcr.io/ankurfulzele21/inboxhog:latest` is public, share `https://github.com/AnkurFulzele21/inboxhog` (with `elestio.yml` at root) via Elestio's open-source catalog suggestion form / support.

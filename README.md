@@ -134,7 +134,7 @@ curl -fsS http://localhost:3005/api/health
 
 ### 1-Click / Template Hosting
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/github/AnkurFulzele21/inboxhog)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/inboxhog)
 [![Deploy on Elest.io](https://elest.io/deploy-on-elestio.svg)](https://dash.elest.io/ci-cd/import?repository=https://github.com/AnkurFulzele21/inboxhog)
 
 Pre-built multi-arch image: `ghcr.io/ankurfulzele21/inboxhog:latest` · Coolify template: [`deploy/coolify/inboxhog.yaml`](./deploy/coolify/inboxhog.yaml) · Elestio manifest: [`elestio.yml`](./elestio.yml).
