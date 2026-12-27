@@ -5,10 +5,11 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   CalendarBlank,
+  CaretLeft,
+  CaretRight,
   ChatCircleDots,
   ChatCircleText,
   Check,
-  Clock,
   FilmSlate,
   InstagramLogo,
   PaperPlaneTilt,
@@ -33,15 +34,342 @@ const GOAL_BADGES: Record<OnboardingGoalId, string> = {
   "ai-agents": "Agent Connect · MCP",
 };
 
-const MINI_DAYS = [
-  { day: "Mon", date: "12" },
-  { day: "Tue", date: "13" },
-  { day: "Wed", date: "14" },
-  { day: "Thu", date: "15" },
-  { day: "Fri", date: "16" },
-  { day: "Sat", date: "17" },
-  { day: "Sun", date: "18" },
-] as const;
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+function dateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function addDays(base: Date, offset: number): Date {
+  const next = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+  return next;
+}
+
+function LiveCalendarPreview({
+  prefersReducedMotion,
+}: {
+  prefersReducedMotion: boolean;
+}) {
+  const [today, setToday] = useState<Date | null>(null);
+  const [timeZone, setTimeZone] = useState("Local time");
+  const [viewMode, setViewMode] = useState<"month" | "week">("month");
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [selectedSlot, setSelectedSlot] = useState<0 | 1>(0);
+
+  useEffect(() => {
+    const now = new Date();
+    setToday(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) setTimeZone(tz.replace(/_/g, " "));
+    } catch {
+      setTimeZone("Local time");
+    }
+  }, []);
+
+  if (!today) {
+    return (
+      <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-[0_12px_30px_-16px_rgba(11,13,18,0.12)]">
+        <div className="flex items-center justify-between pb-3 border-b border-[#F2F4F7]">
+          <div className="h-4 w-28 rounded bg-[#F2F4F7]" />
+          <div className="h-6 w-24 rounded-full bg-[#F2F4F7]" />
+        </div>
+        <div className="mt-3 grid grid-cols-7 gap-1">
+          {Array.from({ length: 35 }).map((_, i) => (
+            <div key={i} className="h-9 rounded-lg bg-[#F8FAFC]" />
+          ))}
+        </div>
+        <div className="mt-3 h-11 rounded-xl bg-[#F4F8FF]" />
+      </div>
+    );
+  }
+
+  const slots = [
+    {
+      date: addDays(today, 1),
+      file: "Launch_Reel.mp4",
+      time: "6:00 PM",
+      keyword: "GUIDE",
+    },
+    {
+      date: addDays(today, 3),
+      file: "Behind_Scenes.mp4",
+      time: "11:30 AM",
+      keyword: "LINK",
+    },
+  ] as const;
+
+  const slotByKey = new Map<string, 0 | 1>([
+    [dateKey(slots[0].date), 0],
+    [dateKey(slots[1].date), 1],
+  ]);
+
+  const activeMonthDate = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+  const monthLabel = activeMonthDate.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+  const todayKey = dateKey(today);
+
+  // Build month grid (Sun–Sat rows covering active month)
+  const firstDayOfWeek = activeMonthDate.getDay();
+  const daysInMonth = new Date(
+    activeMonthDate.getFullYear(),
+    activeMonthDate.getMonth() + 1,
+    0
+  ).getDate();
+  const totalCells = Math.ceil((firstDayOfWeek + daysInMonth) / 7) * 7;
+  const monthCells = Array.from({ length: totalCells }, (_, i) => {
+    const d = new Date(
+      activeMonthDate.getFullYear(),
+      activeMonthDate.getMonth(),
+      i - firstDayOfWeek + 1
+    );
+    return {
+      date: d,
+      key: dateKey(d),
+      inMonth: d.getMonth() === activeMonthDate.getMonth(),
+    };
+  });
+
+  // Build current week (Sun–Sat containing today)
+  const weekStart = addDays(today, -today.getDay());
+  const weekCells = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(weekStart, i);
+    return { date: d, key: dateKey(d), inMonth: true };
+  });
+
+  const activeSlot = slots[selectedSlot];
+  const activeSlotDateLabel = activeSlot.date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+
+  return (
+    <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-[0_14px_34px_-18px_rgba(11,13,18,0.14)]">
+      {/* Mirrors Automations Studio Calendar toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2F4F7] pb-3">
+        <div className="flex items-center gap-1.5">
+          <CalendarBlank className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="duotone" />
+          <span className="font-display text-xs font-semibold text-[#0B0D12]">
+            {monthLabel}
+          </span>
+          <div className="ml-0.5 flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Previous month"
+              onClick={() => setMonthOffset((prev) => prev - 1)}
+              className="flex h-5.5 w-5.5 items-center justify-center rounded-md text-[#667085] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+            >
+              <CaretLeft className="h-3 w-3" weight="bold" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMonthOffset(0);
+                setViewMode("month");
+              }}
+              className="rounded-md px-1.5 py-0.5 text-[10px] font-medium text-[#475467] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              aria-label="Next month"
+              onClick={() => setMonthOffset((prev) => prev + 1)}
+              className="flex h-5.5 w-5.5 items-center justify-center rounded-md text-[#667085] transition-colors hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
+            >
+              <CaretRight className="h-3 w-3" weight="bold" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span
+            title={timeZone}
+            className="hidden max-w-[116px] truncate rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-medium text-[#475467] ring-1 ring-[#EAECF0] sm:inline-block"
+          >
+            {timeZone}
+          </span>
+          <div
+            role="tablist"
+            aria-label="Calendar view mode"
+            className="inline-flex rounded-full bg-[#F2F4F7] p-0.5 text-[10px] font-semibold"
+          >
+            {(["month", "week"] as const).map((mode) => {
+              const active = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setViewMode(mode)}
+                  className={cn(
+                    "rounded-full px-2 py-0.5 capitalize transition-colors",
+                    active
+                      ? "bg-white text-[#0B0D12] shadow-[0_1px_2px_rgba(16,24,40,0.08)]"
+                      : "text-[#667085] hover:text-[#0B0D12]"
+                  )}
+                >
+                  {mode}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Weekday headers */}
+      <div className="mt-2.5 grid grid-cols-7 text-center">
+        {WEEKDAY_LABELS.map((wd) => (
+          <span key={wd} className="pb-1 text-[10px] font-medium text-[#667085]">
+            {wd}
+          </span>
+        ))}
+      </div>
+
+      {/* Month or Week grid */}
+      <AnimatePresence mode="wait">
+        {viewMode === "month" ? (
+          <motion.div
+            key={`month-${monthOffset}`}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="grid grid-cols-7 border-t border-l border-[#EAECF0] rounded-lg overflow-hidden"
+          >
+            {monthCells.map((cell) => {
+              const isToday = cell.key === todayKey;
+              const slotIdx = slotByKey.get(cell.key);
+              const isSelected = slotIdx !== undefined && slotIdx === selectedSlot;
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  disabled={slotIdx === undefined}
+                  onClick={() => {
+                    if (slotIdx !== undefined) setSelectedSlot(slotIdx);
+                  }}
+                  className={cn(
+                    "flex h-10 flex-col items-start justify-between border-r border-b border-[#EAECF0] p-1 text-left transition-colors",
+                    !cell.inMonth ? "bg-[#F9FAFB] text-[#98A2B3]" : "bg-white text-[#0B0D12]",
+                    slotIdx !== undefined && "cursor-pointer hover:bg-[#EFF6FF]/60",
+                    isSelected && "bg-[#EFF6FF]/85 ring-1 ring-inset ring-[#1D4ED8]/40",
+                    slotIdx === undefined && "cursor-default"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-4.5 min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums",
+                      isToday
+                        ? "bg-[#1D4ED8] text-white"
+                        : cell.inMonth
+                          ? "text-[#344054]"
+                          : "text-[#98A2B3]"
+                    )}
+                  >
+                    {cell.date.getDate()}
+                  </span>
+                  {slotIdx !== undefined && (
+                    <span className="flex w-full items-center gap-0.5 truncate rounded bg-[#1D4ED8]/10 px-1 py-0.5 text-[8.5px] font-semibold leading-none text-[#1D4ED8]">
+                      <span className="h-1 w-1 shrink-0 rounded-full bg-[#1D4ED8]" />
+                      Reel
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="week"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="grid grid-cols-7 gap-1.5"
+          >
+            {weekCells.map((cell) => {
+              const isToday = cell.key === todayKey;
+              const slotIdx = slotByKey.get(cell.key);
+              const slot = slotIdx !== undefined ? slots[slotIdx] : null;
+              const isSelected = slotIdx !== undefined && slotIdx === selectedSlot;
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  disabled={!slot}
+                  onClick={() => {
+                    if (slotIdx !== undefined) setSelectedSlot(slotIdx);
+                  }}
+                  className={cn(
+                    "flex h-24 flex-col items-center justify-between rounded-xl border p-1.5 transition-colors",
+                    isSelected
+                      ? "border-[#1D4ED8] bg-[#EFF6FF]"
+                      : slot
+                        ? "border-[#BFDBFE] bg-[#F4F8FF] hover:bg-[#EFF6FF]"
+                        : "border-[#EAECF0] bg-[#F8FAFC]",
+                    !slot && "cursor-default"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+                      isToday ? "bg-[#1D4ED8] text-white" : "text-[#0B0D12]"
+                    )}
+                  >
+                    {cell.date.getDate()}
+                  </span>
+                  {slot ? (
+                    <div className="flex w-full flex-col items-center gap-0.5 rounded-md bg-[#1D4ED8] px-1 py-1 text-white">
+                      <FilmSlate className="h-3 w-3" weight="fill" />
+                      <span className="text-[8.5px] font-semibold leading-none tabular-nums">
+                        {slot.time.split(" ")[0]}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#D0D5DD]" />
+                  )}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Selected Reel Queue Strip */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] px-3 py-2 text-xs">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#1D4ED8] text-white">
+            <FilmSlate className="h-3.5 w-3.5" weight="fill" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[11.5px] font-semibold text-[#0B0D12]">
+              {activeSlot.file}
+            </p>
+            <p className="truncate text-[10px] text-[#475467] tabular-nums">
+              {activeSlotDateLabel} &middot; {activeSlot.time}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1E40AF] ring-1 ring-[#BFDBFE]">
+            Keyword: {activeSlot.keyword}
+          </span>
+          <span className="rounded-full bg-[#1D4ED8] px-2 py-0.5 text-[10px] font-semibold text-white">
+            Queued
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const META_WALKTHROUGH_STEPS = [
   {
@@ -503,87 +831,7 @@ export function OnboardingVisualStage({
               )}
 
               {goalId === "schedule-reels" && (
-                <div className="space-y-4">
-                  <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-[0_10px_28px_-14px_rgba(11,13,18,0.12)]">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <CalendarBlank className="h-4 w-4 text-[#1D4ED8]" weight="duotone" />
-                        <span className="font-display text-xs font-semibold text-[#0B0D12]">
-                          Weekly Reel calendar
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8]">
-                        <Clock className="h-3 w-3" weight="bold" />
-                        Local timezone
-                      </span>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-7 gap-1.5">
-                      {MINI_DAYS.map((slot, idx) => {
-                        const isTarget = idx === 3;
-                        const hasSecondary = idx === 1 || idx === 5;
-                        return (
-                          <div
-                            key={slot.day}
-                            className={cn(
-                              "flex h-20 flex-col items-center justify-between rounded-xl border p-1.5 transition-colors",
-                              isTarget
-                                ? "border-[#1D4ED8] bg-[#EFF6FF]"
-                                : "border-[#EAECEF] bg-[#F8FAFC]"
-                            )}
-                          >
-                            <div className="text-center">
-                              <p className="text-[10px] font-medium text-[#475467]">
-                                {slot.day}
-                              </p>
-                              <p
-                                className={cn(
-                                  "text-[11px] font-semibold tabular-nums",
-                                  isTarget ? "text-[#1D4ED8]" : "text-[#0B0D12]"
-                                )}
-                              >
-                                {slot.date}
-                              </p>
-                            </div>
-                            {isTarget ? (
-                              <motion.div
-                                initial={
-                                  prefersReducedMotion
-                                    ? false
-                                    : { opacity: 0, y: -12, scale: 0.92 }
-                                }
-                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                transition={{
-                                  duration: 0.28,
-                                  ease: [0.23, 1, 0.32, 1],
-                                }}
-                                className="flex h-7 w-full items-center justify-center rounded-md bg-[#1D4ED8] text-white"
-                              >
-                                <FilmSlate className="h-3.5 w-3.5" weight="fill" />
-                              </motion.div>
-                            ) : hasSecondary ? (
-                              <span className="h-1.5 w-5 rounded-full bg-[#93C5FD]" />
-                            ) : (
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#E4E7EC]" />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] px-3.5 py-2.5 text-xs">
-                      <div className="flex items-center gap-2">
-                        <FilmSlate className="h-4 w-4 text-[#1D4ED8]" weight="fill" />
-                        <span className="font-medium text-[#0B0D12]">
-                          Launch_Reel.mp4
-                        </span>
-                      </div>
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8] ring-1 ring-[#BFDBFE]">
-                        Queued &middot; Local timezone
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <LiveCalendarPreview prefersReducedMotion={prefersReducedMotion} />
               )}
 
               {goalId === "ai-inbox" && (
@@ -767,77 +1015,84 @@ export function OnboardingVisualStage({
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-              className="rounded-2xl border border-[#DBEAFE] bg-white p-5 shadow-[0_14px_34px_-16px_rgba(29,78,216,0.22)]"
+              className="overflow-hidden rounded-[20px] border border-[#DBEAFE] bg-white shadow-[0_18px_40px_-20px_rgba(29,78,216,0.24)]"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-[#F2F4F7] pb-4">
+              <div className="flex items-start justify-between gap-3 border-b border-[#EBF2FE] bg-gradient-to-br from-[#EFF6FF] via-[#F7FAFF] to-white px-5 py-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <InboxHogLogo size={36} withWordmark={false} />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-white shadow-[0_6px_14px_-6px_rgba(29,78,216,0.3)] ring-1 ring-[#DBEAFE]">
+                    <InboxHogLogo size={30} withWordmark={false} />
+                  </span>
                   <div className="min-w-0">
                     <p className="truncate font-display text-sm font-semibold text-[#0B0D12]">
                       {displayWorkspace}
                     </p>
-                    <p className="text-xs text-[#475467]">Launch pass</p>
+                    <p className="text-[11.5px] text-[#475467]">Workspace pass</p>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8]">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] shadow-[0_1px_2px_rgba(16,24,40,0.04)] ring-1 ring-[#BFDBFE]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                   {planLabel}
                 </span>
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <img
-                    src="/logos/instagram.webp"
-                    alt="Instagram"
-                    className="h-8 w-8 shrink-0 rounded-lg object-cover"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[#0B0D12]">
-                      {cleanHandle ? `@${cleanHandle}` : "Instagram not linked yet"}
-                    </p>
-                    <p className="text-[11px] text-[#475467]">
-                      {cleanHandle ? "Ready for automations" : "Connect anytime in Accounts"}
-                    </p>
+              <div className="space-y-4 p-5">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] bg-white p-3 shadow-[0_2px_8px_-4px_rgba(11,13,18,0.08)]">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <img
+                      src="/logos/instagram.webp"
+                      alt="Instagram"
+                      className="h-9 w-9 shrink-0 rounded-[10px] object-cover ring-1 ring-[#EAECF0]"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[#0B0D12]">
+                        {cleanHandle ? `@${cleanHandle}` : "Instagram · Ready to link"}
+                      </p>
+                      <p className="text-[11px] text-[#525866]">
+                        {cleanHandle ? "Live & ready for automations" : "Connect anytime in Accounts"}
+                      </p>
+                    </div>
                   </div>
+                  <span
+                    className={cn(
+                      "shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
+                      cleanHandle
+                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                        : "bg-[#F2F4F7] text-[#475467] ring-1 ring-[#E4E7EC]"
+                    )}
+                  >
+                    {cleanHandle ? "Connected" : "Connect later"}
+                  </span>
                 </div>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
-                    cleanHandle
-                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                      : "bg-white text-[#475467] ring-1 ring-[#E4E7EC]"
-                  )}
-                >
-                  {cleanHandle ? "Active" : "Pending"}
-                </span>
-              </div>
 
-              <ul className="mt-4 space-y-2.5">
-                {ACTIVE_CAPABILITIES.map((cap, idx) => {
-                  const Icon = cap.icon;
-                  return (
-                    <motion.li
-                      key={cap.label}
-                      initial={prefersReducedMotion ? false : { opacity: 0, x: -6 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{
-                        delay: prefersReducedMotion ? 0 : idx * 0.06,
-                        duration: 0.18,
-                        ease: [0.23, 1, 0.32, 1],
-                      }}
-                      className="flex items-center justify-between gap-2 text-xs text-[#344054]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="duotone" />
-                        <span>{cap.label}</span>
-                      </span>
-                      <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[#1D4ED8]">
-                        <Check className="h-3 w-3" weight="bold" />
-                      </span>
-                    </motion.li>
-                  );
-                })}
-              </ul>
+                <div className="rounded-xl border border-[#EAECF0] bg-[#F8FAFC] p-3.5">
+                  <ul className="space-y-2.5">
+                    {ACTIVE_CAPABILITIES.map((cap, idx) => {
+                      const Icon = cap.icon;
+                      return (
+                        <motion.li
+                          key={cap.label}
+                          initial={prefersReducedMotion ? false : { opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{
+                            delay: prefersReducedMotion ? 0 : idx * 0.05,
+                            duration: 0.18,
+                            ease: [0.23, 1, 0.32, 1],
+                          }}
+                          className="flex items-center justify-between gap-2 text-xs text-[#344054]"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Icon className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="duotone" />
+                            <span>{cap.label}</span>
+                          </span>
+                          <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-white text-[#1D4ED8] ring-1 ring-[#DBEAFE]">
+                            <Check className="h-2.5 w-2.5" weight="bold" />
+                          </span>
+                        </motion.li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

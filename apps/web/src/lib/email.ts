@@ -164,3 +164,36 @@ export async function sendStreakExpiryReminderEmail(input: {
 
   return sendOperationalAlertEmail({ to: input.to, subject, html });
 }
+
+/**
+ * Sends a branded InboxHog password reset email pointing to our own
+ * /auth/callback?token_hash=...&type=recovery endpoint instead of Supabase's default mailer.
+ */
+export async function sendPasswordResetEmail(input: {
+  to: string;
+  resetUrl: string;
+}): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
+  const safeUrl = escapeHtml(input.resetUrl);
+  const subject = "Reset your InboxHog password";
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0B0D12; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E4E7EC; border-radius: 16px; background: #FFFFFF;">
+      <p style="margin: 0 0 12px; font-size: 13px; font-weight: 600; color: #1D4ED8;">InboxHog Account Security</p>
+      <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 1.3; color: #0B0D12;">Reset your InboxHog password</h1>
+      <p style="margin: 0 0 20px; font-size: 14px; color: #475467;">
+        We received a request to reset the password for your InboxHog account. Click the button below to choose a new password.
+      </p>
+      <p style="margin: 0 0 22px;">
+        <a href="${safeUrl}" style="display: inline-block; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px;">Reset password</a>
+      </p>
+      <p style="margin: 0 0 8px; font-size: 12px; color: #667085;">
+        This link expires in 1 hour. If the button doesn&apos;t work, copy and paste this URL into your browser:
+      </p>
+      <p style="margin: 0 0 18px; font-size: 12px; color: #1D4ED8; word-break: break-all;">${safeUrl}</p>
+      <p style="margin: 0 0 10px; font-size: 12px; color: #98A2B3;">If you didn&apos;t request a password reset, you can safely ignore this email — your password won&apos;t change.</p>
+      <p style="margin: 0; font-size: 12px; color: #667085; border-top: 1px solid #F2F4F7; padding-top: 12px;">InboxHog &middot; Buildkar Media &middot; <a href="mailto:support@inboxhog.com" style="color: #1D4ED8; text-decoration: none;">support@inboxhog.com</a></p>
+    </div>
+  `.trim();
+
+  return sendOperationalAlertEmail({ to: input.to, subject, html });
+}

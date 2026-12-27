@@ -5,10 +5,11 @@ import {
   sanitizeAuthNextPath,
 } from "@inboxhog/shared";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 import { verifyTurnstileServer } from "@/lib/turnstile";
-import { sendFounderWelcomeEmail } from "@/lib/email";
+import { sendFounderWelcomeEmail, sendPasswordResetEmail } from "@/lib/email";
 import { setPendingOAuthCookie } from "@/lib/oauth-pending";
 import {
   enforceRateLimit,
@@ -109,15 +110,27 @@ export async function POST(request: NextRequest) {
   const supabase = await createSupabaseServerClient();
 
   if (mode === "forgot") {
-    const resetRedirect = `${canonicalOrigin}/auth/callback?next=/auth/reset-password`;
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: resetRedirect,
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email,
     });
     if (error?.status === 429) {
       return NextResponse.json(
         { error: "Too many reset requests. Please wait a minute and try again." },
         { status: 429, headers: NO_STORE }
       );
+    }
+    const hashedToken = data?.properties?.hashed_token;
+    if (!error && hashedToken) {
+      const resetUrl = `${canonicalOrigin}/auth/callback?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`;
+      const mailRes = await sendPasswordResetEmail({ to: email, resetUrl });
+      if (mailRes.skipped) {
+        const resetRedirect = `${canonicalOrigin}/auth/callback?next=/auth/reset-password`;
+        await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: resetRedirect,
+        });
+      }
     }
     // Always return success on non-429 to prevent email enumeration.
     return NextResponse.json(

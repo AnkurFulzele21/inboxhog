@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
@@ -146,6 +146,7 @@ export function OnboardingFlowClient({
   workspaceName?: string;
   plan?: string;
 }) {
+  const router = useRouter();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [step, setStep] = useState<1 | 2 | 3>(
     metaConnected || metaError || checkoutSuccess ? 2 : 1
@@ -153,6 +154,7 @@ export function OnboardingFlowClient({
   const [goalId, setGoalId] = useState<GoalOption["id"]>(GOAL_OPTIONS[0].id);
   const [studioName, setStudioName] = useState(workspaceName);
   const [savingStep, setSavingStep] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [connectingMeta, setConnectingMeta] = useState(false);
   const [showReceiptTicket, setShowReceiptTicket] = useState(
     checkoutSuccess && Boolean(confirmationReceipt)
@@ -205,17 +207,20 @@ export function OnboardingFlowClient({
     setStep(2);
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    if (finishing) return;
+    setFinishing(true);
     try {
       window.localStorage.setItem("inboxhog_pending_welcome", "1");
-      void fetch("/api/settings/company", {
+      await fetch("/api/settings/company", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ onboardingCompleted: true }),
-        keepalive: true,
       });
     } catch {
-      // Non-blocking
+      // Non-blocking fallback
+    } finally {
+      router.push("/dashboard?welcome=1");
     }
   };
 
@@ -601,74 +606,90 @@ export function OnboardingFlowClient({
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-              className="space-y-6"
+              className="flex h-full flex-col justify-between gap-6"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-[1.75rem]">
-                    {cleanHandle
-                      ? `You're all set, @${cleanHandle}`
-                      : "Your workspace is ready"}
-                  </h1>
-                  <p className="mt-1.5 text-sm text-[#525866]">
-                    {studioName.trim() || workspaceName} is active on your{" "}
-                    <span className="font-medium text-[#0B0D12]">
-                      {formatPlanLabel(plan)} plan
+              <div className="space-y-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start gap-3.5">
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_18px_-6px_rgba(29,78,216,0.45)]"
+                    >
+                      <Check className="h-5 w-5" weight="bold" />
                     </span>
-                    . Here&apos;s your fastest first win.
+                    <div>
+                      <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-[#0B0D12] sm:text-[1.75rem]">
+                        {cleanHandle
+                          ? `You're all set, @${cleanHandle}`
+                          : "Your workspace is ready"}
+                      </h1>
+                      <p className="mt-1 text-sm leading-relaxed text-[#525866]">
+                        {studioName.trim() || workspaceName} is live on your{" "}
+                        <span className="font-semibold text-[#0B0D12]">
+                          {formatPlanLabel(plan)} plan
+                        </span>
+                        . You&apos;re ready to enter the studio.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8] ring-1 ring-[#DBEAFE] sm:inline-flex">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+                    {formatPlanLabel(plan)} active
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC]/80 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
+                  <p className="font-display text-xs font-semibold text-[#344054]">
+                    Your fastest first win &middot; {activeGoal.title}
+                  </p>
+                  <ol className="mt-4 space-y-3.5">
+                    {activeGoal.nextSteps.map((item, idx) => (
+                      <li key={item} className="flex items-start gap-3 text-[13.5px] text-[#344054]">
+                        <span className="mt-0.5 flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-[#1D4ED8] shadow-[0_1px_2px_rgba(16,24,40,0.05)] ring-1 ring-[#DBEAFE] tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span className="leading-snug">{item}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-4 flex items-center gap-2 border-t border-[#E4E7EC]/80 pt-3.5 text-xs text-[#525866]">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
+                    New automations start in Draft &amp; Approve so you stay 100% in control.
                   </p>
                 </div>
-                <span className="hidden shrink-0 rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8] sm:inline-flex">
-                  {formatPlanLabel(plan)} active
-                </span>
               </div>
 
-              <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8F9FB] p-5">
-                <p className="font-display text-xs font-semibold text-[#344054]">
-                  Recommended next steps &middot; {activeGoal.title}
-                </p>
-                <ol className="mt-3.5 space-y-3">
-                  {activeGoal.nextSteps.map((item, idx) => (
-                    <li key={item} className="flex items-start gap-3 text-sm text-[#344054]">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-[#1D4ED8] ring-1 ring-[#DBEAFE] tabular-nums">
-                        {idx + 1}
-                      </span>
-                      <span className="leading-snug">{item}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-4 flex items-center gap-2 border-t border-[#E4E7EC] pt-3 text-xs text-[#525866]">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#1D4ED8]" weight="fill" />
-                  New automations start in Draft &amp; Approve so you stay 100% in control.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center justify-between gap-3 border-t border-[#F2F4F7] pt-5">
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#E4E7EC] bg-white px-4 text-xs font-medium text-[#475467] transition-colors hover:bg-[#F8F9FB] hover:text-[#0B0D12]"
+                  disabled={finishing}
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E4E7EC] bg-white px-4 text-xs font-semibold text-[#475467] transition-colors hover:bg-[#F8F9FB] hover:text-[#0B0D12] disabled:opacity-60"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back
                 </button>
-                <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
-                  <Link
-                    href="/dashboard?welcome=1"
-                    onClick={handleFinish}
-                    className="inline-flex h-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-white px-5 text-sm font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FB]"
-                  >
-                    Go to Dashboard Home
-                  </Link>
-                  <Link
-                    href={activeGoal.launchHref}
-                    onClick={handleFinish}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#1D4ED8] px-6 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(29,78,216,0.2)] transition-all duration-150 hover:bg-[#1E40AF] active:scale-[0.98]"
-                  >
-                    <span>{activeGoal.launchLabel}</span>
-                    <ArrowRight className="h-4 w-4" weight="bold" />
-                  </Link>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleFinish()}
+                  disabled={finishing}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#1D4ED8] px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(29,78,216,0.45)] transition-all duration-150 hover:bg-[#1E40AF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] disabled:opacity-65"
+                >
+                  {finishing ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none"
+                      />
+                      <span>Entering…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Enter Dashboard</span>
+                      <ArrowRight className="h-4 w-4" weight="bold" />
+                    </>
+                  )}
+                </button>
               </div>
             </motion.div>
           )}

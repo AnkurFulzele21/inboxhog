@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getCanonicalAppUrl } from "@/lib/qstash";
 import { isAllowedMutationOrigin, readBoundedJson } from "@/lib/http-security";
 
@@ -17,6 +17,7 @@ function isValidIanaTimezone(tz: string): boolean {
 }
 
 const CompanyPatchSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
   timezone: z
     .string()
     .trim()
@@ -90,6 +91,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const payload: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) payload.name = parsed.data.name;
   if (parsed.data.timezone !== undefined) payload.timezone = parsed.data.timezone;
   if (parsed.data.language !== undefined) payload.language = parsed.data.language;
   if (parsed.data.disableUrlShortener !== undefined) {
@@ -118,13 +120,13 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient();
 
   if (
     parsed.data.notificationPrefs !== undefined ||
     parsed.data.invoiceDetails !== undefined
   ) {
-    const existingRes = await supabase
+    const existingRes = await admin
       .from("workspaces")
       .select("notification_prefs, invoice_details")
       .eq("id", context.workspaceId)
@@ -173,7 +175,7 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
-  const updated = await supabase
+  const updated = await admin
     .from("workspaces")
     .update(payload)
     .eq("id", context.workspaceId)
@@ -204,5 +206,15 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({ saved: true }, { status: 200, headers: NO_STORE });
+  const res = NextResponse.json({ saved: true }, { status: 200, headers: NO_STORE });
+  if (parsed.data.onboardingCompleted === true) {
+    res.cookies.set("ih_onboarded_ws", context.workspaceId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: canonicalOrigin.startsWith("https://"),
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+  return res;
 }

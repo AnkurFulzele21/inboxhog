@@ -84,13 +84,33 @@ export default async function SubscribePage(props: {
       redirect(`/dashboard/billing?plan=${selectedPlan}&cycle=${initialCycle}`);
     }
     const supabase = await createSupabaseServerClient();
-    const acctRes = await supabase
-      .from("social_accounts")
-      .select("id", { count: "exact", head: true })
-      .eq("workspace_id", context.workspaceId)
-      .eq("is_active", true);
-    const count = acctRes.count ?? 0;
-    redirect(count === 0 ? "/dashboard/onboarding" : "/dashboard");
+    const [acctRes, playbooksRes, wsRes] = await Promise.all([
+      supabase
+        .from("social_accounts")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", context.workspaceId)
+        .eq("is_active", true),
+      supabase
+        .from("playbooks")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", context.workspaceId),
+      supabase
+        .from("workspaces")
+        .select("onboarding_completed")
+        .eq("id", context.workspaceId)
+        .maybeSingle(),
+    ]);
+    const accountsCount = acctRes.count ?? 0;
+    const playbooksCount = playbooksRes.count ?? 0;
+    const onboardingCompleted = Boolean(wsRes.data?.onboarding_completed);
+    const cookieOnboarded =
+      cookieStore.get("ih_onboarded_ws")?.value === context.workspaceId;
+    const shouldOnboard =
+      accountsCount === 0 &&
+      playbooksCount === 0 &&
+      !onboardingCompleted &&
+      !cookieOnboarded;
+    redirect(shouldOnboard ? "/dashboard/onboarding" : "/dashboard");
   }
 
   const env = getEnvReadiness();
