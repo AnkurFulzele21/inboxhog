@@ -1086,6 +1086,7 @@ export function BillingClient({
                       : "Issued by Buildkar Media"
                 }
                 celebrate={isSuccessModal}
+                downloadUrl="/api/billing/invoice"
                 onClose={() => {
                   setActiveReceipt(null);
                   setShowSuccessTicket(false);

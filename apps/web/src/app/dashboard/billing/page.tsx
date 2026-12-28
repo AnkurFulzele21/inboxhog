@@ -133,7 +133,7 @@ export default async function BillingPage(props: {
                 ? `₹${planDef.monthlyPriceInr.toLocaleString("en-IN")}/mo`
                 : "Active"
               : planDef
-                ? `$${(planDef.monthlyPriceUsd * 0.8).toFixed(2)}/mo`
+                ? `$${planDef.monthlyPriceUsd.toFixed(2)}/mo`
                 : "Active",
           status:
             currentStatus === "active" || currentStatus === "trialing"

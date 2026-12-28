@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, Copy, CreditCard, Printer, X } from "@phosphor-icons/react";
+import { Check, Copy, CreditCard, DownloadSimple, X } from "@phosphor-icons/react";
 import { Confetti, type ConfettiRef } from "@/components/ui/confetti";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,7 @@ export interface TicketConfirmationCardProps {
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
   compact?: boolean;
+  downloadUrl?: string;
   className?: string;
 }
 
@@ -126,6 +127,7 @@ export function TicketConfirmationCard({
   primaryActionLabel,
   onPrimaryAction,
   compact = false,
+  downloadUrl,
   className,
 }: TicketConfirmationCardProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -146,8 +148,24 @@ export function TicketConfirmationCard({
   }, [celebrate, prefersReducedMotion]);
 
   const handleCopy = async () => {
+    const lines = [
+      `InboxHog Payment Receipt — ${receiptId}`,
+      `Status: ${status}`,
+      `Plan: ${description}`,
+      `Amount: ${amount}`,
+      `Date: ${formatLocalDateTime(issuedAt)}`,
+      `Provider: ${provider}`,
+      `Billed to: ${billedToName}`,
+      billedToEmail ? `Email: ${billedToEmail}` : "",
+      taxId ? `GST / Tax ID: ${taxId}` : "",
+      address ? `Address: ${address.replace(/\n+/g, ", ")}` : "",
+      periodEnd ? `Period ends: ${formatLocalDate(periodEnd)}` : "",
+      isDodo
+        ? "Merchant of Record: Dodo Payments | Product by Buildkar Media (support@inboxhog.com)"
+        : "Issued by Buildkar Media | GSTIN 27AILPF1568M1ZU | support@inboxhog.com",
+    ].filter(Boolean);
     try {
-      await navigator.clipboard.writeText(receiptId);
+      await navigator.clipboard.writeText(lines.join("\n"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -381,24 +399,26 @@ export function TicketConfirmationCard({
               {copied ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-[#1D4ED8]" weight="bold" />
-                  Copied
+                  Copied details
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  Copy ID
+                  Copy details
                 </>
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E4ECFA] bg-white px-3.5 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F4F8FF] hover:text-[#1D4ED8]"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              Print / Save PDF
-            </button>
+            {downloadUrl && (
+              <a
+                href={downloadUrl}
+                download
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E4ECFA] bg-white px-3.5 text-xs font-medium text-[#344054] transition-colors hover:bg-[#F4F8FF] hover:text-[#1D4ED8]"
+              >
+                <DownloadSimple className="h-3.5 w-3.5" />
+                Download Invoice PDF
+              </a>
+            )}
 
             {primaryActionLabel && onPrimaryAction && (
               <button
