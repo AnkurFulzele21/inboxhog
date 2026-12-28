@@ -18,7 +18,7 @@ const HERO_AGENTS = [
 
 const PROOF_STATS = [
   { value: "90 sec", label: "Instagram setup via Meta Login" },
-  { value: "3–15s", label: "Natural anti-ban DM pacing" },
+  { value: "3–15s", label: "Configurable queued DM delay" },
   { value: "Unlimited", label: "Contacts on every plan" },
   { value: "24/7", label: "AI replies & lead capture" },
 ] as const;

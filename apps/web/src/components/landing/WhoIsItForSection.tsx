@@ -169,7 +169,7 @@ export function WhoIsItForSection() {
                 </div>
 
                 <p className="mt-3.5 border-t border-[#F1F5F9] pt-3 text-[12px] leading-relaxed text-[#64748B]">
-                  3–15s natural pacing. Replies stay inside Meta&rsquo;s 24h window.
+                  3–15s queued delay. Replies stay inside Meta&rsquo;s 24h window.
                 </p>
               </div>
             </div>

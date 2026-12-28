@@ -100,12 +100,12 @@ export function formatDmBudgetBlockReason(
       const until = result.circuitBreakerUntil
         ? new Date(result.circuitBreakerUntil).toISOString().slice(11, 16) + " UTC"
         : "shortly";
-      return `Sending paused by Meta anti-ban circuit breaker until ${until}.`;
+      return `Sending paused by Meta rate-limit circuit breaker until ${until}.`;
     }
     case "hourly_cap":
-      return `Hourly anti-ban DM cap reached (${maxHourly}/hr). Queued to protect account health.`;
+      return `Hourly DM cap reached (${maxHourly}/hr). Queued to stay within configured rate limits.`;
     case "daily_cap":
-      return `Daily anti-ban DM cap reached (${maxDaily}/24h).`;
+      return `Daily DM cap reached (${maxDaily}/24h).`;
     case "account_unavailable":
       return "Instagram account is inactive or needs reconnection in Dashboard → Accounts.";
     default:

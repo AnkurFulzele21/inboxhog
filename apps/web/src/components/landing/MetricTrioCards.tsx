@@ -17,7 +17,7 @@ const CARDS = [
   {
     figure: "24h",
     title: "Policy-safe replies",
-    body: "Automatic Meta 24-hour window enforcement, 3–15s anti-ban jitter, and human takeover auto-pause.",
+    body: "Automatic Meta 24-hour window enforcement, 3–15s queued reply delay, and human takeover auto-pause.",
     bg: "bg-[var(--color-bg-subtle)]",
     fg: "text-[var(--color-text-primary)]",
     bodyColor: "text-[var(--color-text-muted)]",

@@ -190,7 +190,7 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     buttonLabel: "Start 7-day Pro trial",
     quotaSummary: "5 IG accounts · 50K DMs · 2,500 AI replies · API",
     highlights: [
-      "Everything in Starter, scaled 10x",
+      "Higher limits across all Starter features",
       "5 Instagram accounts & 50,000 DMs/mo",
       "AI DM Closer (2,500 replies/mo included)",
       "REST API keys + n8n, Make & Zapier webhooks",

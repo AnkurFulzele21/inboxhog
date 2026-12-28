@@ -22,7 +22,7 @@ const STEPS = [
   {
     num: "03",
     title: "Turn it on",
-    body: "Signed webhooks verify every event, add a natural 3–15s pacing delay, and rotate public replies automatically.",
+    body: "Signed webhooks verify every event, add a configurable 3–15s queue delay, and rotate public replies automatically.",
     graphic: "toggle",
   },
   {

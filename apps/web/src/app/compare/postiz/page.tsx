@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     siteName: "InboxHog",
     title: "InboxHog vs Postiz (2026) — Agentic Scheduling + Inbound DM Closer",
     description:
-      "Postiz schedules across 20+ networks. InboxHog owns the full Instagram Reel-to-Revenue loop with Comment-to-DM automations, AI Closer & Remote MCP.",
+      "Postiz schedules across 20+ networks. InboxHog focuses on the Instagram Reel-to-DM workflow with Comment-to-DM automations, AI Closer & Remote MCP.",
     images: [{ url: "/brand/inboxhog-og.png", width: 1200, height: 630, alt: "InboxHog vs Postiz" }],
   },
   twitter: {
@@ -121,7 +121,7 @@ export default function ComparePostizPage() {
         {/* Two-card summary */}
         <section className="mt-14 grid gap-5 md:grid-cols-2">
           <div className="rounded-2xl border border-[#BFDBFE] bg-white p-6 shadow-[0_10px_30px_-18px_rgba(29,78,216,0.22)]">
-            <p className="text-xs font-semibold text-[#1D4ED8]">Best for Instagram revenue</p>
+            <p className="text-xs font-semibold text-[#1D4ED8]">Best for Instagram DMs &amp; scheduling</p>
             <h2 className="font-display mt-1.5 text-xl font-semibold text-[#0B0D12]">
               When to choose InboxHog
             </h2>

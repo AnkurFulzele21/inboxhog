@@ -75,7 +75,7 @@ export function ScrollLitStatement() {
             3–15s
           </span>
           <span className="text-xs leading-snug text-[var(--color-text-muted)]">
-            Randomized anti-ban pause between viral comment triggers
+            Randomized queue delay between comment triggers
           </span>
         </div>
         <div className="flex items-center gap-3.5 md:border-l md:border-[var(--color-border-hairline)] md:pl-8">

@@ -75,8 +75,8 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           "Select Manage accounts (/dashboard/accounts) to Pin or Hide profiles (toggle Show hidden to reveal), inspect Hourly/Daily DM telemetry and Meta API usage %, or click + Add Instagram account.",
         ],
         body: [
-          "Each connected account card displays real-time anti-ban telemetry: hourly and daily DM counts, Meta API usage %, STOP/START opt-out enforcement status, and token expiration status.",
-          "If Meta revokes or expires a token (error 190), a Reconnect banner appears directly on the account card. If an anti-ban circuit breaker trips after Meta error 368 or 2022, wait out the 60-minute cooldown or click Resume sending once resolved.",
+          "Each connected account card displays real-time rate-limit telemetry: hourly and daily DM counts, Meta API usage %, STOP/START opt-out enforcement status, and token expiration status.",
+          "If Meta revokes or expires a token (error 190), a Reconnect banner appears directly on the account card. If a rate-limit circuit breaker trips after Meta error 368 or 2022, wait out the 60-minute cooldown or click Resume sending once resolved.",
         ],
         relatedHref: { label: "Manage Accounts", href: "/dashboard/accounts" },
       },
@@ -200,7 +200,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         category: "Inbox & Contacts",
         title: "24h DM & 7d comment windows",
         summary:
-          "Instagram messaging rules, anti-ban DM caps (60/hr default, 180/hr ceiling), adaptive throttling, and automatic circuit breakers.",
+          "Instagram messaging rules, rate-limit DM caps (60/hr default, 180/hr ceiling), adaptive throttling, and automatic circuit breakers.",
         readTime: "3 min",
         body: [
           "Meta allows 1 private reply per comment within 7 days, and free-form DMs within 24 hours of the viewer's last message. Every thread displays a live countdown timer inside the Inbox header and right inspector panel.",
@@ -743,7 +743,7 @@ export const ERROR_CODES_REFERENCE = [
   { status: "404", code: "not_found", meaning: "Requested Automation, Reel, or conversation does not exist in this workspace." },
   { status: "409", code: "conflict", meaning: "Draft already handled, or Meta's 24h DM / 7d comment reply window has expired (do not retry)." },
   { status: "422", code: "meta_api_error", meaning: "Instagram Graph API rejected the DM or Reel publish payload." },
-  { status: "429", code: "rate_limited / monthly_quota_exceeded", meaning: "Hit IP/plan RPM limit, monthly plan quota, or anti-ban DM cap. Respect Retry-After." },
+  { status: "429", code: "rate_limited / monthly_quota_exceeded", meaning: "Hit IP/plan RPM limit, monthly plan quota, or hourly/daily DM cap. Respect Retry-After." },
   { status: "503", code: "service_unavailable", meaning: "Meta safety circuit breaker open, or upstream R2 / QStash temporarily unavailable." },
 ];
 

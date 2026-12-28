@@ -23,7 +23,7 @@ const STEPS = [
   },
   {
     index: "02",
-    eyebrow: "Anti-Ban Triggers",
+    eyebrow: "Queued Reply Pacing",
     title: "Human-paced replies when Reels spike",
     body: "Meta webhooks verify every event and deduplicate once. Smart queuing adds a 3–15s random pause, rotates your public reply, and opens a private DM.",
   },
@@ -100,7 +100,7 @@ function StepVisualCard({ stepIndex }: { stepIndex: number }) {
         <div className="rounded-[22px] border border-[var(--color-border-hairline)] bg-white p-5 shadow-[0_12px_32px_rgba(11,13,18,0.05)]">
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-muted)]">
             <ChatCircleDots className="h-4 w-4 text-[var(--color-accent-solid)]" />
-            <span>Rotated public comment reply (8s human jitter)</span>
+            <span>Rotated public comment reply (8s queue delay)</span>
           </div>
           <p className="mt-2.5 rounded-xl bg-[var(--color-bg-subtle)] px-4 py-3 text-sm font-medium">
             Just sent the full checklist to your DMs.

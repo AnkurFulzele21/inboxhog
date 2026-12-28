@@ -782,7 +782,7 @@ export function SafetyAndOutcomeBento() {
               <PacingStreamPreview inView={inView} reduced={prefersReducedMotion} />
               <ul className="mt-5 space-y-2.5 text-sm text-[#0B0D12]">
                 {[
-                  { icon: Timer, text: "3–15s natural staggered pacing on viral spikes" },
+                  { icon: Timer, text: "3–15s staggered queue delay on comment spikes" },
                   { icon: ArrowsClockwise, text: "Rotating public comment replies to avoid repetition" },
                   { icon: ClockCountdown, text: "Strict 24-hour messaging window enforcement" },
                   { icon: LinkBreak, text: "Instant one-click account disconnect anytime" },
