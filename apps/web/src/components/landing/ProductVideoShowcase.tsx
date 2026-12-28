@@ -6,15 +6,8 @@ import { Play } from "@phosphor-icons/react";
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-const PROOF_STATS = [
-  { value: "90 sec", label: "Instagram setup via Meta Login" },
-  { value: "3–15s", label: "Configurable queued DM delay" },
-  { value: "Unlimited", label: "Contacts on every plan" },
-  { value: "24/7", label: "AI replies & lead capture" },
-] as const;
-
 /**
- * Standalone 30-second product walkthrough showcase + clean proof metrics strip.
+ * Standalone 30-second product walkthrough showcase.
  * Zero defensive competitor comparison — lets the live product speak for itself.
  */
 export function ProductVideoShowcase() {
@@ -94,23 +87,6 @@ export function ProductVideoShowcase() {
             )}
           </div>
         </motion.div>
-
-        {/* Clean 4-Metric Real Product Strip */}
-        <div className="mx-auto mt-8 grid max-w-[1040px] grid-cols-2 gap-3 sm:mt-12 sm:gap-5 md:grid-cols-4 md:gap-6">
-          {PROOF_STATS.map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl border border-[#E4ECFA] bg-[#F4F8FF]/55 px-4 py-4 text-center sm:px-5 sm:py-5"
-            >
-              <p className="font-display text-2xl font-semibold tracking-[-0.03em] text-[#1D4ED8] tabular-nums sm:text-3xl">
-                {stat.value}
-              </p>
-              <p className="mt-1.5 text-xs font-medium leading-snug text-[#525866] sm:text-[13px]">
-                {stat.label}
-              </p>
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );

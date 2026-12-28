@@ -16,13 +16,6 @@ const HERO_AGENTS = [
   "Web Studio",
 ] as const;
 
-const PROOF_STATS = [
-  { value: "90 sec", label: "Instagram setup via Meta Login" },
-  { value: "3–15s", label: "Configurable queued DM delay" },
-  { value: "Unlimited", label: "Contacts on every plan" },
-  { value: "24/7", label: "AI replies & lead capture" },
-] as const;
-
 const AGENT_PLATFORMS: Array<{ name: string; logo?: string }> = [
   { name: "Claude", logo: "/logos/claude.webp" },
   { name: "ChatGPT", logo: "/logos/chatgpt.webp" },
@@ -169,7 +162,7 @@ export function ScrollInsetHero() {
         </div>
       </section>
 
-      {/* Compact Agent Proof + 4-Metric Strip */}
+      {/* Compact Agent Proof */}
       <section className="bg-white px-4 pb-12 pt-8 sm:px-6 md:px-8 md:pb-20 md:pt-12">
         <div className="mx-auto max-w-[1040px] text-center">
           <p className="text-sm text-[#525866]">
@@ -198,22 +191,6 @@ export function ScrollInsetHero() {
                 )}
                 <span>{item.name}</span>
               </span>
-            ))}
-          </div>
-
-          <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-4 md:gap-6">
-            {PROOF_STATS.map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-2xl border border-[#E4ECFA] bg-[#F4F8FF]/55 px-4 py-4 text-center sm:px-5 sm:py-5"
-              >
-                <p className="font-display text-2xl font-semibold tracking-[-0.03em] text-[#1D4ED8] tabular-nums sm:text-3xl">
-                  {stat.value}
-                </p>
-                <p className="mt-1.5 text-xs font-medium leading-snug text-[#525866] sm:text-[13px]">
-                  {stat.label}
-                </p>
-              </div>
             ))}
           </div>
         </div>
