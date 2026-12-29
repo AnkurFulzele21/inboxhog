@@ -169,6 +169,27 @@ export function ComparePageClient() {
                 InboxHog vs Postiz
                 <ArrowRight className="h-3 w-3" weight="bold" />
               </Link>
+              <Link
+                href="/compare/linkdm"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              >
+                InboxHog vs LinkDM
+                <ArrowRight className="h-3 w-3" weight="bold" />
+              </Link>
+              <Link
+                href="/compare/instantdm"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              >
+                InboxHog vs InstantDM
+                <ArrowRight className="h-3 w-3" weight="bold" />
+              </Link>
+              <Link
+                href="/compare/open-source-manychat-alternative"
+                className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 font-semibold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+              >
+                Open-Source Alternative
+                <ArrowRight className="h-3 w-3" weight="bold" />
+              </Link>
             </div>
           </div>
 
@@ -278,6 +299,20 @@ export function ComparePageClient() {
                       {comp.id === "manychat" ? (
                         <Link
                           href="/compare/manychat"
+                          className="text-[#525866] hover:text-[#1D4ED8] hover:underline"
+                        >
+                          Full page
+                        </Link>
+                      ) : comp.id === "linkdm" ? (
+                        <Link
+                          href="/compare/linkdm"
+                          className="text-[#525866] hover:text-[#1D4ED8] hover:underline"
+                        >
+                          Full page
+                        </Link>
+                      ) : comp.id === "instantdm" ? (
+                        <Link
+                          href="/compare/instantdm"
                           className="text-[#525866] hover:text-[#1D4ED8] hover:underline"
                         >
                           Full page
@@ -431,6 +466,27 @@ export function ComparePageClient() {
                   className="mr-auto rounded-xl px-2 py-2 text-xs font-semibold text-[#1D4ED8] hover:underline"
                 >
                   Open full ManyChat breakdown →
+                </Link>
+              ) : selected.id === "linkdm" ? (
+                <Link
+                  href="/compare/linkdm"
+                  className="mr-auto rounded-xl px-2 py-2 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Open full LinkDM breakdown →
+                </Link>
+              ) : selected.id === "instantdm" ? (
+                <Link
+                  href="/compare/instantdm"
+                  className="mr-auto rounded-xl px-2 py-2 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Open full InstantDM breakdown →
+                </Link>
+              ) : selected.id === "stack" ? (
+                <Link
+                  href="/compare/postiz"
+                  className="mr-auto rounded-xl px-2 py-2 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Open full Postiz breakdown →
                 </Link>
               ) : null}
               <button

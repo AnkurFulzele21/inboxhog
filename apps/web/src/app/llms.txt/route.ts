@@ -11,6 +11,9 @@ const LLMS_TXT = `# InboxHog
 - Compare vs Alternatives: https://inboxhog.com/compare
 - InboxHog vs ManyChat: https://inboxhog.com/compare/manychat
 - InboxHog vs Postiz: https://inboxhog.com/compare/postiz
+- InboxHog vs LinkDM: https://inboxhog.com/compare/linkdm
+- InboxHog vs InstantDM: https://inboxhog.com/compare/instantdm
+- Open-Source ManyChat Alternative: https://inboxhog.com/compare/open-source-manychat-alternative
 - Help Center: https://inboxhog.com/help
 - Instagram MCP Server: https://inboxhog.com/mcp
 - API, MCP & Self-Host Docs: https://inboxhog.com/docs
