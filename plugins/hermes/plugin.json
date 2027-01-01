@@ -1,0 +1,34 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "inboxhog",
+  "version": "0.2.2",
+  "description": "Schedule Instagram Reels, automate Comment-to-DM funnels, review and approve AI-drafted DMs inside Meta's 24-hour window, and export warm/hot leads via InboxHog's hosted Streamable HTTP MCP server (OAuth 2.1 + PKCE).",
+  "author": {
+    "name": "Ankur Fulzele",
+    "email": "support@inboxhog.com",
+    "url": "https://github.com/AnkurFulzele21"
+  },
+  "homepage": "https://inboxhog.com/mcp",
+  "repository": "https://github.com/AnkurFulzele21/inboxhog",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "instagram",
+    "reels",
+    "dm-automation",
+    "comment-to-dm",
+    "social-media",
+    "mcp",
+    "lead-generation",
+    "marketing"
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "inboxhog": {
+          "trust": "untrusted",
+          "timeout": 60
+        }
+      }
+    }
+  }
+}
