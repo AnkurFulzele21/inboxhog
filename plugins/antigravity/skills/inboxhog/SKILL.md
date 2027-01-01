@@ -5,37 +5,32 @@ description: Schedule Instagram Reels, manage Comment-to-DM AI Closer automation
 
 # InboxHog Agent Workflow Skill (`inboxhog@0.2.2`)
 
-Use the `npx inboxhog` CLI (or the Remote MCP endpoint `/api/mcp`) instead of crafting raw HTTP requests.
-Never paste or request raw API tokens in chat — authenticate once via browser OAuth 2.1 + PKCE (`npx inboxhog login`). Credentials stay inside `~/.inboxhog/credentials.json` (`0600`).
-
-Install this skill in any agent harness:
-```bash
-npx skills add AnkurFulzele21/inboxhog --skill inboxhog
-```
+Use the pinned `npx inboxhog@0.2.2` CLI (or the Remote MCP endpoint `/api/mcp`) instead of crafting raw HTTP requests.
+Never paste or request raw API tokens in chat — authenticate once via browser OAuth 2.1 + PKCE (`npx inboxhog@0.2.2 login`). OAuth session tokens are stored locally by the CLI with owner-only file permissions.
 
 ## Local CLI Workflow (Claude Code, Cursor, OpenClaw, Codex, Antigravity)
 
 1. **Authenticate, inspect session, or log out:**
    ```bash
-   npx inboxhog login
-   # or self-hosted: npx inboxhog login --url https://hog.yourdomain.com
-   npx inboxhog whoami --json
-   npx inboxhog logout --json
+   npx inboxhog@0.2.2 login
+   # or self-hosted: npx inboxhog@0.2.2 login --url https://hog.yourdomain.com
+   npx inboxhog@0.2.2 whoami --json
+   npx inboxhog@0.2.2 logout --json
    ```
 2. **Discover available commands & flags:**
    ```bash
-   npx inboxhog --help
-   npx inboxhog --version
-   npx inboxhog reels:schedule --help
+   npx inboxhog@0.2.2 --help
+   npx inboxhog@0.2.2 --version
+   npx inboxhog@0.2.2 reels:schedule --help
    ```
 3. **Check 24h Reel-to-Lead outcomes & active account health:**
    ```bash
-   npx inboxhog stats:daily --json
+   npx inboxhog@0.2.2 stats:daily --json
    ```
 4. **List or create Automations (aliases: `automations:list`, `automations:create`):**
    ```bash
-   npx inboxhog playbooks:list --json
-   npx inboxhog automations:create \
+   npx inboxhog@0.2.2 playbooks:list --json
+   npx inboxhog@0.2.2 automations:create \
      --name "Guide Drop" \
      --keyword "GUIDE,LINK" \
      --offer "https://yourbrand.com/guide" \
@@ -44,7 +39,7 @@ npx skills add AnkurFulzele21/inboxhog --skill inboxhog
    ```
 5. **Upload (≤100 MB MP4) and schedule a Reel (`--at` requires timezone offset):**
    ```bash
-   npx inboxhog reels:schedule \
+   npx inboxhog@0.2.2 reels:schedule \
      --video ./reel.mp4 \
      --caption "Comment GUIDE below" \
      --at "2026-12-26T14:00:00Z" \
@@ -53,22 +48,22 @@ npx skills add AnkurFulzele21/inboxhog --skill inboxhog
    ```
 6. **Inspect inbox threads and load messages:**
    ```bash
-   npx inboxhog inbox:list --status pending_drafts --json
-   npx inboxhog inbox:list --conversation <conversation_uuid> --json
+   npx inboxhog@0.2.2 inbox:list --status pending_drafts --json
+   npx inboxhog@0.2.2 inbox:list --conversation <conversation_uuid> --json
    ```
 7. **Approve, edit+approve, or send a manual DM (24h DM / 7d comment window):**
    ```bash
    # Approve latest pending AI draft
-   npx inboxhog inbox:reply --conversation <conversation_uuid> --approve --json
+   npx inboxhog@0.2.2 inbox:reply --conversation <conversation_uuid> --approve --json
    # Edit and approve the pending draft in a single call
-   npx inboxhog inbox:reply --conversation <conversation_uuid> --approve --text "Updated copy + approved link!" --json
+   npx inboxhog@0.2.2 inbox:reply --conversation <conversation_uuid> --approve --text "Updated copy + approved link!" --json
    # Send a manual reply (auto-pauses AI for that thread)
-   npx inboxhog inbox:reply --conversation <conversation_uuid> --text "Happy to help!" --json
+   npx inboxhog@0.2.2 inbox:reply --conversation <conversation_uuid> --text "Happy to help!" --json
    ```
 8. **Export qualified contacts (defaults to CSV; pass `--format json` or `--json` for JSON):**
    ```bash
-   npx inboxhog leads:export --intent hot --format csv
-   npx inboxhog leads:export --intent hot --format json
+   npx inboxhog@0.2.2 leads:export --intent hot --format csv
+   npx inboxhog@0.2.2 leads:export --intent hot --format json
    ```
 
 ## Remote MCP Server (ChatGPT, Claude Web, Cursor, Antigravity)
