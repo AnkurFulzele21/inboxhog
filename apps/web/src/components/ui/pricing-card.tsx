@@ -216,7 +216,7 @@ export const INBOXHOG_PRICING_PLANS: [PriceTier, PriceTier, PriceTier] = [
     priceAnnually: 1908,
     monthlyEquivalentAnnually: 159,
     isPopular: false,
-    buttonLabel: "Start Agency trial",
+    buttonLabel: "Start 7-day Agency trial",
     quotaSummary: "25 IG accounts · 200K DMs · 10K AI replies · BYO AI",
     highlights: [
       "Everything in Pro, built for teams",

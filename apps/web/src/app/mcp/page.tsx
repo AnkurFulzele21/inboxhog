@@ -166,6 +166,8 @@ export default function McpLandingPage() {
               <img
                 src="https://glama.ai/mcp/connectors/com.inboxhog/inbox-hog/badges/score.svg"
                 alt="InboxHog MCP connector on Glama"
+                loading="lazy"
+                decoding="async"
                 className="h-5 w-auto"
               />
             </a>

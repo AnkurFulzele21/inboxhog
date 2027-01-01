@@ -47,18 +47,23 @@ function formatLocalDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   }).format(d);
 }
 
 function formatMonthLabel(monthKey: string): string {
   const m = monthKey.match(/^(\d{4})-(\d{2})$/);
   if (!m) return monthKey;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, 1);
-  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(d);
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(d);
 }
 
 function sanitizeFeatureLabel(text: string): string {
@@ -83,7 +88,7 @@ function MeterRow({
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="font-medium text-[#0B0D12]">{label}</span>
         <span className="text-[#525866] tabular-nums">
-          {used.toLocaleString()} / {limit.toLocaleString()}
+          {used.toLocaleString("en-US")} / {limit.toLocaleString("en-US")}
           {sublabel ? ` · ${sublabel}` : ""}
         </span>
       </div>
