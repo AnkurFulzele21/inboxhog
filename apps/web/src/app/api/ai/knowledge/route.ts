@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
-import { isSafeOutboundWebhookUrl } from "@inboxhog/shared";
+import {
+  findUnfilledKnowledgePlaceholders,
+  isSafeOutboundWebhookUrl,
+} from "@inboxhog/shared";
 import { getActiveWorkspaceContext } from "@/lib/supabase/workspace";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCanonicalAppUrl } from "@/lib/qstash";
@@ -104,6 +107,21 @@ export async function POST(request: NextRequest) {
   if (parsed.data.sourceType === "url" && !parsed.data.sourceUrl) {
     return NextResponse.json(
       { error: "Provide a valid HTTPS URL for a website source." },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+
+  const placeholders = findUnfilledKnowledgePlaceholders({
+    title: parsed.data.title,
+    content: parsed.data.content,
+    sourceUrl: parsed.data.sourceType === "url" ? parsed.data.sourceUrl : "",
+  });
+  if (placeholders.length > 0) {
+    return NextResponse.json(
+      {
+        error: `Replace placeholder text before saving: ${placeholders.join(", ")}`,
+        placeholders,
+      },
       { status: 400, headers: NO_STORE }
     );
   }

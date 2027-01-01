@@ -134,3 +134,49 @@ export function applyAiAssistantDisclosure(
   }
   return `${cut}…`;
 }
+
+const KNOWLEDGE_PLACEHOLDER_TOKEN_RE = /\[[A-Za-z][A-Za-z0-9 /_-]{2,48}\]/g;
+const PLACEHOLDER_SOURCE_HOSTS = new Set([
+  "yourbrand.com",
+  "yourdomain.com",
+  "example.com",
+]);
+
+/**
+ * Finds unfilled template placeholders in knowledge source fields (e.g.
+ * `[Offer name]`, `[price]`) or placeholder hostnames in `sourceUrl`
+ * (`yourbrand.com`, `yourdomain.com`, `example.com`).
+ */
+export function findUnfilledKnowledgePlaceholders(input: {
+  title?: string;
+  content?: string;
+  sourceUrl?: string;
+}): string[] {
+  const found = new Set<string>();
+
+  for (const field of [input.title, input.content]) {
+    if (!field) continue;
+    const matches = field.match(KNOWLEDGE_PLACEHOLDER_TOKEN_RE);
+    if (!matches) continue;
+    for (const token of matches) {
+      found.add(token);
+    }
+  }
+
+  const rawUrl = input.sourceUrl?.trim();
+  if (rawUrl) {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      for (const placeholderHost of PLACEHOLDER_SOURCE_HOSTS) {
+        if (host === placeholderHost || host.endsWith(`.${placeholderHost}`)) {
+          found.add(host);
+          break;
+        }
+      }
+    } catch {
+      // Ignore invalid URLs here; schema validation reports URL syntax errors.
+    }
+  }
+
+  return Array.from(found);
+}

@@ -29,7 +29,7 @@ import {
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 const StartTrialSchema = z.object({
-  plan: z.enum(["starter", "pro"]).default("pro"),
+  plan: z.enum(["starter", "pro", "agency"]).default("pro"),
   next: z.string().max(MAX_AUTH_NEXT_PATH_LENGTH).optional(),
 });
 
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
   const parsed = StartTrialSchema.safeParse(body.data);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Choose either starter or pro for your 7-day trial." },
+      { error: "Choose starter, pro, or agency for your 7-day trial." },
       { status: 400, headers: NO_STORE }
     );
   }

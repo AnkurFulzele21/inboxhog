@@ -38,6 +38,16 @@ describe("quotas", () => {
     expect(getEffectivePlanQuotas("starter", true).reelsPerMonth).toBe(5);
     expect(getEffectivePlanQuotas("starter", true).aiCallsPerMonth).toBe(10);
     expect(getEffectivePlanQuotas("starter", true).apiRequestsPerMonth).toBe(200);
+    expect(getEffectivePlanQuotas("agency", true)).toMatchObject({
+      plan: "agency",
+      aiCallsPerMonth: 30,
+      dmsPerMonth: 300,
+      reelsPerMonth: 5,
+      apiRequestsPerMinute: 30,
+      apiRequestsPerMonth: 500,
+      maxIgAccounts: 3,
+      estimatedMonthlyAiCapUsd: 0.3,
+    });
     expect(getEffectivePlanQuotas("pro", false).aiCallsPerMonth).toBe(2_500);
   });
 

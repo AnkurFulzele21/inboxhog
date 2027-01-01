@@ -22,7 +22,13 @@ import { DialogModal } from "@/components/ui/dialog-modal";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
-import { AutomationStudioOverlay } from "./AutomationStudioOverlay";
+import {
+  AUTOMATION_DRAFT_UPDATED_EVENT,
+  AutomationStudioOverlay,
+  clearSavedAutomationDraft,
+  readSavedAutomationDraft,
+  type SavedAutomationDraft,
+} from "./AutomationStudioOverlay";
 import { VisualCalendarView } from "./VisualCalendarView";
 import { LiveInstagramFeedTab } from "./LiveInstagramFeedTab";
 import { ReelComposerDrawer } from "./ReelComposerDrawer";
@@ -230,6 +236,30 @@ export function SchedulePlaybookStudio({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
+  const [savedDraft, setSavedDraft] = useState<SavedAutomationDraft | null>(null);
+
+  useEffect(() => {
+    const syncDraft = () => setSavedDraft(readSavedAutomationDraft());
+    syncDraft();
+    window.addEventListener(AUTOMATION_DRAFT_UPDATED_EVENT, syncDraft);
+    window.addEventListener("storage", syncDraft);
+    return () => {
+      window.removeEventListener(AUTOMATION_DRAFT_UPDATED_EVENT, syncDraft);
+      window.removeEventListener("storage", syncDraft);
+    };
+  }, []);
+
+  const handleDiscardSavedDraft = async () => {
+    const confirmed = await confirmAction({
+      title: "Discard saved draft?",
+      description:
+        "This permanently removes the local draft saved in this browser.",
+      confirmLabel: "Discard draft",
+    });
+    if (!confirmed) return;
+    clearSavedAutomationDraft();
+    setSavedDraft(null);
+  };
 
   const visiblePlaybooks = useMemo(() => {
     const q = pbSearch.trim().toLowerCase();
@@ -560,6 +590,62 @@ export function SchedulePlaybookStudio({
       {/* TAB 1: Calm Minimalist Playbooks Library */}
       {tab === "playbooks" && (
         <div className="space-y-4">
+          {savedDraft && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF]/70 px-5 py-3.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#1D4ED8] ring-1 ring-[#BFDBFE]">
+                    Local draft
+                  </span>
+                  <p className="font-display truncate text-sm font-semibold text-[#0B0D12]">
+                    {savedDraft.name.trim() || "Untitled automation"}
+                  </p>
+                </div>
+                <p className="mt-0.5 text-xs text-[#344054]">
+                  {savedDraft.triggerType === "keyword" && savedDraft.keywords.trim()
+                    ? `Keywords: ${savedDraft.keywords.trim()}`
+                    : savedDraft.triggerType.replace("_", " ")}
+                  {" · "}
+                  {initialAccounts.length === 0
+                    ? "Connect Instagram to publish"
+                    : "Not published yet"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {initialAccounts.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openConnectInstagramModal({ returnTo: "/dashboard/schedule" })
+                    }
+                    className="inline-flex h-8 items-center rounded-full border border-[#BFDBFE] bg-white px-3.5 text-xs font-medium text-[#1D4ED8] hover:bg-[#DBEAFE]/50"
+                  >
+                    Connect Instagram
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPlaybook(null);
+                    setPrefillMedia(null);
+                    setQuickStart(null);
+                    setStudioOpen(true);
+                  }}
+                  className="inline-flex h-8 items-center rounded-full bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                >
+                  Resume draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDiscardSavedDraft()}
+                  className="inline-flex h-8 items-center rounded-full px-3 text-xs font-medium text-[#525866] hover:bg-white/80 hover:text-[#B42318]"
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Compact Single-Row Control Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">

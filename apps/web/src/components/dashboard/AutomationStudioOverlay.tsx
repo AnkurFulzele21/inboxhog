@@ -19,7 +19,12 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { isTopOverlay, popOverlay, pushOverlay } from "@/components/ui/overlay-stack";
+import {
+  notifyDashboard,
+  openConnectInstagramModal,
+} from "./DashboardNotifications";
 import { InstagramPhonePreview } from "./InstagramPhonePreview";
 import { cn } from "@/lib/utils";
 import type {
@@ -33,6 +38,152 @@ import type {
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const MAX_STEPS = 6;
+
+export const AUTOMATION_DRAFT_STORAGE_KEY = "inboxhog:automation_studio_draft:v1";
+export const AUTOMATION_DRAFT_UPDATED_EVENT = "inboxhog:automation-draft-updated";
+
+export interface SavedAutomationDraft {
+  name: string;
+  accountId: string;
+  folderId: string;
+  triggerType: StudioPlaybook["trigger_type"];
+  keywords: string;
+  targetScope: "any_post" | "specific_post" | "next_post";
+  targetMediaId: string;
+  publicReplyOn: boolean;
+  publicReplies: string;
+  steps: StudioFlowStep[];
+  activeTemplateId: string;
+  aiGoal: string;
+  safetyMode: "draft_approve" | "auto_send";
+  savedAt: string;
+}
+
+export function readSavedAutomationDraft(): SavedAutomationDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTOMATION_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedAutomationDraft>;
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.steps)) {
+      return null;
+    }
+    const validTriggers = new Set<StudioPlaybook["trigger_type"]>([
+      "keyword",
+      "any_comment",
+      "story_reply",
+      "dm_inbound",
+    ]);
+    const validScopes = new Set<SavedAutomationDraft["targetScope"]>([
+      "any_post",
+      "specific_post",
+      "next_post",
+    ]);
+    return {
+      name: typeof parsed.name === "string" ? parsed.name : "",
+      accountId: typeof parsed.accountId === "string" ? parsed.accountId : "",
+      folderId: typeof parsed.folderId === "string" ? parsed.folderId : "",
+      triggerType: validTriggers.has(parsed.triggerType as StudioPlaybook["trigger_type"])
+        ? (parsed.triggerType as StudioPlaybook["trigger_type"])
+        : "keyword",
+      keywords: typeof parsed.keywords === "string" ? parsed.keywords : "GUIDE",
+      targetScope: validScopes.has(parsed.targetScope as SavedAutomationDraft["targetScope"])
+        ? (parsed.targetScope as SavedAutomationDraft["targetScope"])
+        : "any_post",
+      targetMediaId: typeof parsed.targetMediaId === "string" ? parsed.targetMediaId : "",
+      publicReplyOn: typeof parsed.publicReplyOn === "boolean" ? parsed.publicReplyOn : true,
+      publicReplies:
+        typeof parsed.publicReplies === "string"
+          ? parsed.publicReplies
+          : "Sent it to your DMs.\nCheck your inbox.",
+      steps: cloneSteps(parsed.steps.slice(0, MAX_STEPS)),
+      activeTemplateId:
+        typeof parsed.activeTemplateId === "string" ? parsed.activeTemplateId : "",
+      aiGoal: typeof parsed.aiGoal === "string" ? parsed.aiGoal : FLOW_TEMPLATES[0].goal,
+      safetyMode: parsed.safetyMode === "auto_send" ? "auto_send" : "draft_approve",
+      savedAt:
+        typeof parsed.savedAt === "string" ? parsed.savedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearSavedAutomationDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(AUTOMATION_DRAFT_STORAGE_KEY);
+    window.dispatchEvent(new CustomEvent(AUTOMATION_DRAFT_UPDATED_EVENT));
+  } catch {
+    // Ignore storage quota/privacy failures.
+  }
+}
+
+function writeSavedAutomationDraft(draft: SavedAutomationDraft): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(AUTOMATION_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    window.dispatchEvent(new CustomEvent(AUTOMATION_DRAFT_UPDATED_EVENT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildAutomationSnapshot(fields: {
+  name: string;
+  accountId: string;
+  folderId: string;
+  triggerType: StudioPlaybook["trigger_type"];
+  keywords: string;
+  targetScope: "any_post" | "specific_post" | "next_post";
+  targetMediaId: string;
+  publicReplyOn: boolean;
+  publicReplies: string;
+  steps: ReadonlyArray<StudioFlowStep>;
+  aiGoal: string;
+  safetyMode: "draft_approve" | "auto_send";
+}): string {
+  return JSON.stringify({
+    name: fields.name,
+    accountId: fields.accountId,
+    folderId: fields.folderId,
+    triggerType: fields.triggerType,
+    keywords: fields.keywords,
+    targetScope: fields.targetScope,
+    targetMediaId: fields.targetMediaId,
+    publicReplyOn: fields.publicReplyOn,
+    publicReplies: fields.publicReplies,
+    steps: fields.steps.map((s) => {
+      if (s.type === "button_prompt") {
+        return { type: s.type, message: s.message, buttonLabel: s.buttonLabel };
+      }
+      if (s.type === "follow_gate") {
+        return {
+          type: s.type,
+          message: s.message,
+          visitLabel: s.visitLabel,
+          confirmLabel: s.confirmLabel,
+          notFollowingMessage: s.notFollowingMessage,
+        };
+      }
+      if (s.type === "link_delivery") {
+        return {
+          type: s.type,
+          message: s.message,
+          buttons: s.buttons.map((b) => ({ label: b.label, url: b.url })),
+        };
+      }
+      return {
+        type: s.type,
+        message: s.message,
+        buttonLabel: s.buttonLabel ?? "",
+      };
+    }),
+    aiGoal: fields.aiGoal,
+    safetyMode: fields.safetyMode,
+  });
+}
 
 function makeStepId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -343,13 +494,16 @@ export function AutomationStudioOverlay({
   );
   const [aiGoal, setAiGoal] = useState(FLOW_TEMPLATES[0].goal);
   const [safetyMode, setSafetyMode] = useState<"draft_approve" | "auto_send">(
-    "auto_send"
+    "draft_approve"
   );
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [previewView, setPreviewView] = useState<"reel" | "comments" | "dm">("dm");
   const [simInput, setSimInput] = useState("GUIDE please");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [restoredDraft, setRestoredDraft] = useState(false);
+  const [baselineSnapshot, setBaselineSnapshot] = useState("");
 
   const accountsRef = useRef(accounts);
   accountsRef.current = accounts;
@@ -357,6 +511,28 @@ export function AutomationStudioOverlay({
   const templatesMenuRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const closeConfirmInFlightRef = useRef(false);
+
+  const currentSnapshot = buildAutomationSnapshot({
+    name,
+    accountId,
+    folderId,
+    triggerType,
+    keywords,
+    targetScope,
+    targetMediaId,
+    publicReplyOn,
+    publicReplies,
+    steps,
+    aiGoal,
+    safetyMode,
+  });
+  const isDirty =
+    open && baselineSnapshot !== "" && currentSnapshot !== baselineSnapshot;
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
 
   useEffect(() => {
     if (!templatesOpen) return;
@@ -375,25 +551,51 @@ export function AutomationStudioOverlay({
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setDraftNotice(null);
+    setRestoredDraft(false);
     setTemplatesOpen(false);
     setPreviewView("dm");
 
     if (editingPlaybook) {
+      const nextReplies = editingPlaybook.public_reply_templates ?? [];
+      const nextPublicReplyOn = nextReplies.length > 0;
+      const nextPublicReplies = nextReplies.join("\n") || "Sent it to your DMs.";
+      const nextSteps = synthesizeStepsFromPlaybook(editingPlaybook);
+      const nextFolderId = editingPlaybook.folder_id ?? "";
+      const nextKeywords = editingPlaybook.trigger_keywords.join(", ");
+      const nextScope = editingPlaybook.target_scope ?? "any_post";
+      const nextMediaId = editingPlaybook.target_media_id ?? "";
+
       setName(editingPlaybook.name);
       setAccountId(editingPlaybook.social_account_id);
-      setFolderId(editingPlaybook.folder_id ?? "");
+      setFolderId(nextFolderId);
       setTriggerType(editingPlaybook.trigger_type);
-      setKeywords(editingPlaybook.trigger_keywords.join(", "));
-      setTargetScope(editingPlaybook.target_scope ?? "any_post");
-      setTargetMediaId(editingPlaybook.target_media_id ?? "");
-      const replies = editingPlaybook.public_reply_templates ?? [];
-      setPublicReplyOn(replies.length > 0);
-      setPublicReplies(replies.join("\n") || "Sent it to your DMs.");
-      setSteps(synthesizeStepsFromPlaybook(editingPlaybook));
+      setKeywords(nextKeywords);
+      setTargetScope(nextScope);
+      setTargetMediaId(nextMediaId);
+      setPublicReplyOn(nextPublicReplyOn);
+      setPublicReplies(nextPublicReplies);
+      setSteps(nextSteps);
       setActiveTemplateId("");
       setAiGoal(editingPlaybook.ai_closer_goal);
       setSafetyMode(editingPlaybook.safety_mode);
       setSimInput(editingPlaybook.trigger_keywords[0] || "GUIDE");
+      setBaselineSnapshot(
+        buildAutomationSnapshot({
+          name: editingPlaybook.name,
+          accountId: editingPlaybook.social_account_id,
+          folderId: nextFolderId,
+          triggerType: editingPlaybook.trigger_type,
+          keywords: nextKeywords,
+          targetScope: nextScope,
+          targetMediaId: nextMediaId,
+          publicReplyOn: nextPublicReplyOn,
+          publicReplies: nextPublicReplies,
+          steps: nextSteps,
+          aiGoal: editingPlaybook.ai_closer_goal,
+          safetyMode: editingPlaybook.safety_mode,
+        })
+      );
     } else if (quickStart) {
       const targetTplId =
         quickStart.goal === "ai-leads"
@@ -445,30 +647,54 @@ export function AutomationStudioOverlay({
             : quickStart.goal === "link-and-ai"
               ? "Link + AI Follow-up"
               : "Comment Link Drop";
+      const nextAccountId =
+        quickStart.accountId || accountsRef.current[0]?.id || "";
+      const nextKeywords =
+        quickStart.goal === "ai-leads" ? "INFO, PRICE" : "LINK, GUIDE";
+      const nextMediaId =
+        quickStart.scope === "specific_post" ? quickStart.mediaId : "";
+      const nextAiGoal =
+        quickStart.goal === "send-link"
+          ? "Confirm they got the link and answer brief follow-up questions using approved links only."
+          : "Answer follow-up questions using approved links only, capture their email, and qualify warm leads.";
 
       setName(defaultName);
-      setAccountId(quickStart.accountId || accountsRef.current[0]?.id || "");
+      setAccountId(nextAccountId);
       setFolderId("");
       setTriggerType("keyword");
-      setKeywords(quickStart.goal === "ai-leads" ? "INFO, PRICE" : "LINK, GUIDE");
+      setKeywords(nextKeywords);
       setTargetScope(quickStart.scope);
-      setTargetMediaId(
-        quickStart.scope === "specific_post" ? quickStart.mediaId : ""
-      );
+      setTargetMediaId(nextMediaId);
       setPublicReplyOn(true);
       setPublicReplies(tpl.publicReplies);
       setSteps(baseSteps);
       setActiveTemplateId(quickStart.goal === "send-link" ? "" : tpl.id);
-      setAiGoal(
-        quickStart.goal === "send-link"
-          ? "Confirm they got the link and answer brief follow-up questions using approved links only."
-          : "Answer follow-up questions using approved links only, capture their email, and qualify warm leads."
-      );
-      setSafetyMode("auto_send");
+      setAiGoal(nextAiGoal);
+      setSafetyMode("draft_approve");
       setSimInput(quickStart.goal === "ai-leads" ? "INFO" : "LINK");
+      setBaselineSnapshot(
+        buildAutomationSnapshot({
+          name: defaultName,
+          accountId: nextAccountId,
+          folderId: "",
+          triggerType: "keyword",
+          keywords: nextKeywords,
+          targetScope: quickStart.scope,
+          targetMediaId: nextMediaId,
+          publicReplyOn: true,
+          publicReplies: tpl.publicReplies,
+          steps: baseSteps,
+          aiGoal: nextAiGoal,
+          safetyMode: "draft_approve",
+        })
+      );
     } else if (prefillMedia) {
       const tpl = FLOW_TEMPLATES[0];
-      setName(`${prefillMedia.label} funnel`);
+      const nextName = `${prefillMedia.label} funnel`;
+      const nextSteps = cloneSteps(tpl.steps);
+      const nextReplies = "Sent it to your DMs.\nCheck your inbox.";
+
+      setName(nextName);
       setAccountId(prefillMedia.accountId);
       setFolderId("");
       setTriggerType("keyword");
@@ -476,31 +702,127 @@ export function AutomationStudioOverlay({
       setTargetScope("specific_post");
       setTargetMediaId(prefillMedia.mediaId);
       setPublicReplyOn(true);
-      setPublicReplies("Sent it to your DMs.\nCheck your inbox.");
-      setSteps(cloneSteps(tpl.steps));
+      setPublicReplies(nextReplies);
+      setSteps(nextSteps);
       setActiveTemplateId(tpl.id);
       setAiGoal(tpl.goal);
-      setSafetyMode("auto_send");
+      setSafetyMode("draft_approve");
       setSimInput("LINK");
+      setBaselineSnapshot(
+        buildAutomationSnapshot({
+          name: nextName,
+          accountId: prefillMedia.accountId,
+          folderId: "",
+          triggerType: "keyword",
+          keywords: "LINK",
+          targetScope: "specific_post",
+          targetMediaId: prefillMedia.mediaId,
+          publicReplyOn: true,
+          publicReplies: nextReplies,
+          steps: nextSteps,
+          aiGoal: tpl.goal,
+          safetyMode: "draft_approve",
+        })
+      );
     } else {
-      const tpl = FLOW_TEMPLATES[0];
-      setName("");
-      setAccountId(accountsRef.current[0]?.id ?? "");
-      setFolderId("");
-      setTriggerType(tpl.triggerType);
-      setKeywords(tpl.keywords);
-      setTargetScope("any_post");
-      setTargetMediaId("");
-      setPublicReplyOn(true);
-      setPublicReplies(tpl.publicReplies);
-      setSteps(cloneSteps(tpl.steps));
-      setActiveTemplateId(tpl.id);
-      setAiGoal(tpl.goal);
-      setSafetyMode("auto_send");
-      setSimInput(tpl.keywords.split(",")[0]?.trim() || "GUIDE");
+      const savedDraft = readSavedAutomationDraft();
+      if (savedDraft) {
+        const nextAccountId =
+          savedDraft.accountId || accountsRef.current[0]?.id || "";
+        setName(savedDraft.name);
+        setAccountId(nextAccountId);
+        setFolderId(savedDraft.folderId);
+        setTriggerType(savedDraft.triggerType);
+        setKeywords(savedDraft.keywords);
+        setTargetScope(savedDraft.targetScope);
+        setTargetMediaId(savedDraft.targetMediaId);
+        setPublicReplyOn(savedDraft.publicReplyOn);
+        setPublicReplies(savedDraft.publicReplies);
+        setSteps(savedDraft.steps);
+        setActiveTemplateId(savedDraft.activeTemplateId);
+        setAiGoal(savedDraft.aiGoal);
+        setSafetyMode(savedDraft.safetyMode);
+        setSimInput(savedDraft.keywords.split(",")[0]?.trim() || "GUIDE");
+        setRestoredDraft(true);
+        setBaselineSnapshot(
+          buildAutomationSnapshot({
+            name: savedDraft.name,
+            accountId: nextAccountId,
+            folderId: savedDraft.folderId,
+            triggerType: savedDraft.triggerType,
+            keywords: savedDraft.keywords,
+            targetScope: savedDraft.targetScope,
+            targetMediaId: savedDraft.targetMediaId,
+            publicReplyOn: savedDraft.publicReplyOn,
+            publicReplies: savedDraft.publicReplies,
+            steps: savedDraft.steps,
+            aiGoal: savedDraft.aiGoal,
+            safetyMode: savedDraft.safetyMode,
+          })
+        );
+      } else {
+        const tpl = FLOW_TEMPLATES[0];
+        const nextAccountId = accountsRef.current[0]?.id ?? "";
+        const nextSteps = cloneSteps(tpl.steps);
+        setName("");
+        setAccountId(nextAccountId);
+        setFolderId("");
+        setTriggerType(tpl.triggerType);
+        setKeywords(tpl.keywords);
+        setTargetScope("any_post");
+        setTargetMediaId("");
+        setPublicReplyOn(true);
+        setPublicReplies(tpl.publicReplies);
+        setSteps(nextSteps);
+        setActiveTemplateId(tpl.id);
+        setAiGoal(tpl.goal);
+        setSafetyMode("draft_approve");
+        setSimInput(tpl.keywords.split(",")[0]?.trim() || "GUIDE");
+        setBaselineSnapshot(
+          buildAutomationSnapshot({
+            name: "",
+            accountId: nextAccountId,
+            folderId: "",
+            triggerType: tpl.triggerType,
+            keywords: tpl.keywords,
+            targetScope: "any_post",
+            targetMediaId: "",
+            publicReplyOn: true,
+            publicReplies: tpl.publicReplies,
+            steps: nextSteps,
+            aiGoal: tpl.goal,
+            safetyMode: "draft_approve",
+          })
+        );
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editingPlaybook?.id, prefillMedia?.mediaId, quickStart?.goal, quickStart?.scope, quickStart?.mediaId]);
+
+  const requestClose = async () => {
+    if (savingRef.current || closeConfirmInFlightRef.current) return;
+    if (isDirtyRef.current) {
+      closeConfirmInFlightRef.current = true;
+      try {
+        const discard = await confirmAction({
+          title: "Discard unsaved changes?",
+          description:
+            accountsRef.current.length === 0 && !editingPlaybook
+              ? "Closing now will discard your unsaved edits. Cancel and click Save draft to keep them while you connect Instagram."
+              : "Your changes to this automation haven't been saved yet.",
+          confirmLabel: "Discard changes",
+          cancelLabel: "Keep editing",
+          tone: "danger",
+        });
+        if (!discard) return;
+      } finally {
+        closeConfirmInFlightRef.current = false;
+      }
+    }
+    onCloseRef.current();
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
 
   useEffect(() => {
     if (!open) return;
@@ -509,7 +831,7 @@ export function AutomationStudioOverlay({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isTopOverlay(id)) {
         if (templatesOpen) setTemplatesOpen(false);
-        else onCloseRef.current();
+        else void requestCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -518,6 +840,114 @@ export function AutomationStudioOverlay({
       popOverlay(id);
     };
   }, [open, templatesOpen]);
+
+  useEffect(() => {
+    if (!open || !isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [open, isDirty]);
+
+  const persistLocalDraft = (opts?: { silent?: boolean }) => {
+    const draft: SavedAutomationDraft = {
+      name,
+      accountId,
+      folderId,
+      triggerType,
+      keywords,
+      targetScope,
+      targetMediaId,
+      publicReplyOn,
+      publicReplies,
+      steps,
+      activeTemplateId,
+      aiGoal,
+      safetyMode,
+      savedAt: new Date().toISOString(),
+    };
+    const ok = writeSavedAutomationDraft(draft);
+    if (!ok) {
+      setError("Could not save draft in browser storage.");
+      return false;
+    }
+    setBaselineSnapshot(currentSnapshot);
+    setRestoredDraft(true);
+    setError(null);
+    if (!opts?.silent) {
+      setDraftNotice(
+        "Draft saved in this browser. Connect Instagram whenever you're ready to publish."
+      );
+      notifyDashboard({
+        message: "Automation draft saved locally.",
+        tone: "success",
+      });
+    }
+    return true;
+  };
+
+  const handleConnectInstagramFromStudio = () => {
+    persistLocalDraft({ silent: true });
+    openConnectInstagramModal({ returnTo: "/dashboard/schedule" });
+  };
+
+  const handleStartFreshFromRestored = () => {
+    clearSavedAutomationDraft();
+    const tpl = FLOW_TEMPLATES[0];
+    const nextAccountId = accountsRef.current[0]?.id ?? "";
+    const nextSteps = cloneSteps(tpl.steps);
+    setName("");
+    setAccountId(nextAccountId);
+    setFolderId("");
+    setTriggerType(tpl.triggerType);
+    setKeywords(tpl.keywords);
+    setTargetScope("any_post");
+    setTargetMediaId("");
+    setPublicReplyOn(true);
+    setPublicReplies(tpl.publicReplies);
+    setSteps(nextSteps);
+    setActiveTemplateId(tpl.id);
+    setAiGoal(tpl.goal);
+    setSafetyMode("draft_approve");
+    setSimInput(tpl.keywords.split(",")[0]?.trim() || "GUIDE");
+    setRestoredDraft(false);
+    setDraftNotice(null);
+    setError(null);
+    setBaselineSnapshot(
+      buildAutomationSnapshot({
+        name: "",
+        accountId: nextAccountId,
+        folderId: "",
+        triggerType: tpl.triggerType,
+        keywords: tpl.keywords,
+        targetScope: "any_post",
+        targetMediaId: "",
+        publicReplyOn: true,
+        publicReplies: tpl.publicReplies,
+        steps: nextSteps,
+        aiGoal: tpl.goal,
+        safetyMode: "draft_approve",
+      })
+    );
+  };
+
+  const handleSelectSafetyMode = async (mode: "draft_approve" | "auto_send") => {
+    if (mode === safetyMode) return;
+    if (mode === "auto_send") {
+      const confirmed = await confirmAction({
+        title: "Switch to Auto-send?",
+        description:
+          "Matching comments and DMs will receive automated replies immediately without waiting for your review. You can switch back to Draft mode anytime.",
+        confirmLabel: "Enable Auto-send",
+        cancelLabel: "Stay in Draft",
+        tone: "primary",
+      });
+      if (!confirmed) return;
+    }
+    setSafetyMode(mode);
+  };
 
   const applyTemplate = (tpl: FlowTemplate) => {
     if (!editingPlaybook && !name.trim()) {
@@ -530,6 +960,9 @@ export function AutomationStudioOverlay({
     setSteps(cloneSteps(tpl.steps));
     setActiveTemplateId(tpl.id);
     setAiGoal(tpl.goal);
+    if (!editingPlaybook) {
+      setSafetyMode("draft_approve");
+    }
     setSimInput(tpl.keywords.split(",")[0]?.trim() || "GUIDE");
     setTemplatesOpen(false);
     setError(null);
@@ -538,6 +971,9 @@ export function AutomationStudioOverlay({
   const startFromScratch = () => {
     setSteps([]);
     setActiveTemplateId("scratch");
+    if (!editingPlaybook) {
+      setSafetyMode("draft_approve");
+    }
     setTemplatesOpen(false);
     setError(null);
   };
@@ -744,6 +1180,10 @@ export function AutomationStudioOverlay({
       if (!res.ok || !json.playbook) {
         throw new Error(json.error || "Could not save automation.");
       }
+      if (!isEdit) {
+        clearSavedAutomationDraft();
+      }
+      setBaselineSnapshot(currentSnapshot);
       onSaved(json.playbook, { isEdit, migrationRequired: json.migrationRequired });
       onClose();
     } catch (err) {
@@ -774,7 +1214,7 @@ export function AutomationStudioOverlay({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-            onClick={onClose}
+            onClick={() => void requestClose()}
             className="absolute inset-0 bg-[#0B0D12]/28 backdrop-blur-[3px]"
           />
 
@@ -807,7 +1247,7 @@ export function AutomationStudioOverlay({
                 <button
                   type="button"
                   aria-label="Close Automation Studio"
-                  onClick={onClose}
+                  onClick={() => void requestClose()}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#667085] hover:bg-[#F2F4F7] hover:text-[#0B0D12]"
                 >
                   <X className="h-4 w-4" />
@@ -899,7 +1339,8 @@ export function AutomationStudioOverlay({
                     <button
                       key={mode.id}
                       type="button"
-                      onClick={() => setSafetyMode(mode.id)}
+                      aria-pressed={safetyMode === mode.id}
+                      onClick={() => void handleSelectSafetyMode(mode.id)}
                       className={cn(
                         "rounded-full px-3 py-1 transition-all",
                         safetyMode === mode.id
@@ -912,16 +1353,71 @@ export function AutomationStudioOverlay({
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={saving || accounts.length === 0}
-                  onClick={() => void handleSave()}
-                  className="inline-flex h-8 items-center rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-45"
-                >
-                  {saving ? "Saving…" : editingPlaybook ? "Save" : "Publish"}
-                </button>
+                {accounts.length === 0 && !editingPlaybook ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => persistLocalDraft()}
+                      className="inline-flex h-8 items-center rounded-full border border-[#EAECEF] bg-white px-3.5 text-xs font-medium text-[#0B0D12] transition-colors hover:bg-[#F8F9FA]"
+                    >
+                      Save draft
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConnectInstagramFromStudio}
+                      className="inline-flex h-8 items-center rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+                    >
+                      Connect Instagram to publish
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={saving || accounts.length === 0}
+                    onClick={() => void handleSave()}
+                    className="inline-flex h-8 items-center rounded-full bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-45"
+                  >
+                    {saving ? "Saving…" : editingPlaybook ? "Save" : "Publish"}
+                  </button>
+                )}
               </div>
             </header>
+
+            {accounts.length === 0 && !editingPlaybook && (
+              <div
+                role="status"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#DBEAFE] bg-[#EFF6FF] px-6 py-2.5 text-xs text-[#1E3A8A]"
+              >
+                <span>
+                  Connect an Instagram account to publish. You can save your draft in this browser now so nothing is lost.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleConnectInstagramFromStudio}
+                  className="shrink-0 font-semibold text-[#1D4ED8] underline underline-offset-2 hover:text-[#1E40AF]"
+                >
+                  Connect Instagram
+                </button>
+              </div>
+            )}
+
+            {restoredDraft && !editingPlaybook && (
+              <div
+                role="status"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#EAECEF] bg-[#F8FAFC] px-6 py-2 text-xs text-[#344054]"
+              >
+                <span>
+                  {draftNotice ?? "Restored your saved draft from this browser."}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleStartFreshFromRestored}
+                  className="shrink-0 font-semibold text-[#1D4ED8] hover:underline"
+                >
+                  Start fresh
+                </button>
+              </div>
+            )}
 
             {error && (
               <div

@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./ai-guardrails": {
+      "types": "./dist/ai-guardrails.d.ts",
+      "import": "./dist/ai-guardrails.js"
     }
   },
   "scripts": {

@@ -72,7 +72,9 @@ export const PLAN_QUOTAS: Readonly<Record<PlanId, PlanQuotaLimits>> = {
  * Abuse-proof caps for one-time no-card 7-day trials.
  * Keeps worst-case platform AI exposure < $0.05 per trial account.
  */
-export const TRIAL_QUOTAS: Readonly<Record<"starter" | "pro", PlanQuotaLimits>> = {
+export const TRIAL_QUOTAS: Readonly<
+  Record<"starter" | "pro" | "agency", PlanQuotaLimits>
+> = {
   starter: {
     plan: "starter",
     aiCallsPerMonth: 10,
@@ -93,6 +95,16 @@ export const TRIAL_QUOTAS: Readonly<Record<"starter" | "pro", PlanQuotaLimits>> 
     maxIgAccounts: 1,
     estimatedMonthlyAiCapUsd: 0.25,
   },
+  agency: {
+    plan: "agency",
+    aiCallsPerMonth: 30,
+    dmsPerMonth: 300,
+    reelsPerMonth: 5,
+    apiRequestsPerMinute: 30,
+    apiRequestsPerMonth: 500,
+    maxIgAccounts: 3,
+    estimatedMonthlyAiCapUsd: 0.3,
+  },
 };
 
 export function normalizePlanId(raw: string | null | undefined): PlanId {
@@ -111,7 +123,10 @@ export function getEffectivePlanQuotas(
   plan: PlanId,
   isNoCardTrial = false
 ): PlanQuotaLimits {
-  if (isNoCardTrial && (plan === "starter" || plan === "pro")) {
+  if (
+    isNoCardTrial &&
+    (plan === "starter" || plan === "pro" || plan === "agency")
+  ) {
     return TRIAL_QUOTAS[plan];
   }
   return PLAN_QUOTAS[plan];

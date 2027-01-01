@@ -3,6 +3,7 @@ import {
   applyAiAssistantDisclosure,
   evaluateAiCloserGuardrails,
   extractEmailFallback,
+  findUnfilledKnowledgePlaceholders,
   parseAiProviderOrder,
 } from "./ai-guardrails.js";
 import type { AiCloserOutput, ApprovedLink } from "./schemas.js";
@@ -183,5 +184,46 @@ describe("applyAiAssistantDisclosure", () => {
     expect(out.length).toBeLessThanOrEqual(1000);
     expect(out.startsWith("[Automated assistant] ")).toBe(true);
     expect(out.endsWith("…")).toBe(true);
+  });
+});
+
+describe("findUnfilledKnowledgePlaceholders", () => {
+  it("detects bracketed template tokens in title and content and deduplicates", () => {
+    expect(
+      findUnfilledKnowledgePlaceholders({
+        title: "Pricing for [Offer name]",
+        content: "[Offer name] costs [price] and includes [what is included].",
+      })
+    ).toEqual(["[Offer name]", "[price]", "[what is included]"]);
+  });
+
+  it("detects placeholder hostnames in sourceUrl", () => {
+    expect(
+      findUnfilledKnowledgePlaceholders({
+        title: "Offer link",
+        sourceUrl: "https://yourbrand.com/offer",
+        content: "Share when someone asks.",
+      })
+    ).toEqual(["yourbrand.com"]);
+    expect(
+      findUnfilledKnowledgePlaceholders({
+        sourceUrl: "https://sub.yourdomain.com/pricing",
+      })
+    ).toEqual(["sub.yourdomain.com"]);
+    expect(
+      findUnfilledKnowledgePlaceholders({
+        sourceUrl: "https://example.com/guide",
+      })
+    ).toEqual(["example.com"]);
+  });
+
+  it("returns empty array when all details are filled in", () => {
+    expect(
+      findUnfilledKnowledgePlaceholders({
+        title: "Creator Coaching FAQ",
+        sourceUrl: "https://acme-coaching.co/book",
+        content: "1-on-1 coaching costs $400/mo and includes weekly calls.",
+      })
+    ).toEqual([]);
   });
 });

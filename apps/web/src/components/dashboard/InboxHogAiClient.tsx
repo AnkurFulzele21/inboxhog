@@ -14,6 +14,7 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
+import { findUnfilledKnowledgePlaceholders } from "@inboxhog/shared/ai-guardrails";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { DialogModal } from "@/components/ui/dialog-modal";
 import { SlideOver } from "@/components/ui/slide-over";
@@ -49,7 +50,9 @@ interface PlaygroundTurn {
   id: string;
   role: "user" | "assistant";
   text: string;
-  citedSource?: string;
+  citedSource?: string | null;
+  shouldPauseForHuman?: boolean;
+  heldForReview?: boolean;
   liveModel?: boolean;
   fallbackReason?: "byo_key_error" | "no_key" | "provider_error" | "quota_exceeded";
   feedback?: "up" | "down";
@@ -72,7 +75,7 @@ const STARTER_KNOWLEDGE_PRESETS: Array<{
     desc: "Answer common cost, refund, and plan questions accurately.",
     title: "Pricing & plans FAQ",
     content:
-      "Starter ($29/mo) covers 1 Instagram account, AI replies (250/mo), and Remote MCP/CLI access. Pro ($79/mo) unlocks 5 Instagram accounts, Static API Keys, and Outgoing Webhooks. Cancel anytime before your next billing cycle.",
+      "[Offer name] costs [price] and includes [what is included]. Refund policy: [refund or cancellation terms].",
     icon: ChatCircleText,
   },
   {
@@ -81,9 +84,9 @@ const STARTER_KNOWLEDGE_PRESETS: Array<{
     label: "Offer / Booking Link",
     desc: "Store your approved checkout or discovery-call URL.",
     title: "Primary offer & booking link",
-    sourceUrl: "https://yourbrand.com/offer",
+    sourceUrl: "",
     content:
-      "Share this link only when a follower asks to book a call, claim the free guide, or view pricing details.",
+      "Share this link only when a follower asks to [book a call / buy / claim the guide] for [offer name].",
     icon: LinkSimple,
   },
   {
@@ -140,9 +143,21 @@ export function InboxHogAiClient({
     return () => abortRef.current?.abort();
   }, [playgroundOpen]);
 
+  const unfilledPlaceholders = findUnfilledKnowledgePlaceholders({
+    title,
+    content,
+    sourceUrl: sourceType === "url" ? sourceUrl : "",
+  });
+
   const handleAddSource = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin) return;
+    if (unfilledPlaceholders.length > 0) {
+      setAddError(
+        `Replace placeholder text before saving: ${unfilledPlaceholders.join(", ")}`
+      );
+      return;
+    }
     setAddError(null);
     setError(null);
     setSavingSource(true);
@@ -256,7 +271,9 @@ export function InboxHogAiClient({
       });
       const json = (await res.json().catch(() => ({}))) as {
         reply?: string;
-        citedSource?: string;
+        citedSource?: string | null;
+        shouldPauseForHuman?: boolean;
+        heldForReview?: boolean;
         liveModel?: boolean;
         fallbackReason?: "byo_key_error" | "no_key" | "provider_error" | "quota_exceeded";
         error?: string;
@@ -268,7 +285,9 @@ export function InboxHogAiClient({
           id: `a-${++turnSeqRef.current}`,
           role: "assistant",
           text: json.reply || "No reply generated.",
-          citedSource: json.citedSource,
+          citedSource: json.citedSource ?? null,
+          shouldPauseForHuman: Boolean(json.shouldPauseForHuman),
+          heldForReview: Boolean(json.heldForReview),
           liveModel: json.liveModel,
           fallbackReason: json.fallbackReason,
         },
@@ -625,6 +644,16 @@ export function InboxHogAiClient({
             className="w-full rounded-xl border border-[#EAECEF] bg-[#FAFAFB] px-3.5 py-2 text-base text-[#0B0D12] focus:border-[#1D4ED8] focus:bg-white focus:outline-none sm:text-xs"
           />
 
+          {unfilledPlaceholders.length > 0 && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2 text-[11.5px] leading-relaxed text-[#92400E]"
+            >
+              Replace placeholder text before saving:{" "}
+              <span className="font-medium">{unfilledPlaceholders.join(", ")}</span>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -635,7 +664,7 @@ export function InboxHogAiClient({
             </button>
             <button
               type="submit"
-              disabled={savingSource}
+              disabled={savingSource || unfilledPlaceholders.length > 0}
               className="rounded-full bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-45"
             >
               {savingSource ? "Saving…" : "Save source"}
@@ -698,6 +727,11 @@ export function InboxHogAiClient({
                 </div>
                 {turn.role === "assistant" && (
                   <div className="mt-1 flex flex-wrap items-center gap-2 px-1 text-[10.5px] text-[#667085]">
+                    {(turn.shouldPauseForHuman || turn.heldForReview) && (
+                      <span className="rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2 py-0.5 font-medium text-[#92400E]">
+                        Held for review · Not covered in sources
+                      </span>
+                    )}
                     {turn.liveModel === false && (
                       <span className="rounded-full border border-[#EAECEF] bg-[#F8F9FA] px-2 py-0.5 font-medium text-[#525866]">
                         {turn.fallbackReason === "quota_exceeded"

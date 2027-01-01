@@ -21,6 +21,109 @@ const PlaygroundSchema = z.object({
   question: z.string().trim().min(1).max(600),
 });
 
+const STOP_WORDS = new Set([
+  "about",
+  "after",
+  "also",
+  "anything",
+  "been",
+  "before",
+  "being",
+  "could",
+  "does",
+  "from",
+  "have",
+  "here",
+  "into",
+  "just",
+  "like",
+  "make",
+  "more",
+  "much",
+  "need",
+  "offer",
+  "only",
+  "other",
+  "over",
+  "please",
+  "question",
+  "really",
+  "should",
+  "some",
+  "still",
+  "tell",
+  "than",
+  "that",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "this",
+  "very",
+  "want",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "will",
+  "with",
+  "would",
+  "your",
+]);
+
+const UNCERTAIN_DEFLECTION_REPLY =
+  "Good question — let me double-check that with the team and get back to you shortly so I don't give you the wrong answer.";
+
+const DEFINITIVE_NO_PATTERN =
+  /\b(?:no\b|don'?t\s+(?:offer|have|provide|support|do)|do\s+not\s+(?:offer|have|provide|support|do)|not\s+(?:available|offered|eligible|supported)|never\s+offer|unfortunately\s+we\s+(?:don'?t|do\s+not|can'?t))/i;
+
+function tokenizeForSourceMatch(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 4 && !STOP_WORDS.has(token));
+}
+
+function matchRelevantKnowledgeSource<
+  T extends { title: string; content: string },
+>(question: string, sources: ReadonlyArray<T>): T | null {
+  const qTokens = Array.from(new Set(tokenizeForSourceMatch(question)));
+  const qPhrase = question.trim().toLowerCase().replace(/\s+/g, " ");
+  if (qTokens.length === 0 && qPhrase.length < 12) {
+    return null;
+  }
+
+  let bestSource: T | null = null;
+  let bestScore = 0;
+
+  for (const src of sources) {
+    const titleTokens = new Set(tokenizeForSourceMatch(src.title));
+    const contentTokens = new Set(tokenizeForSourceMatch(src.content));
+    const contentLower = src.content.toLowerCase();
+
+    let titleHits = 0;
+    let contentHits = 0;
+    for (const token of qTokens) {
+      if (titleTokens.has(token)) titleHits += 1;
+      if (contentTokens.has(token)) contentHits += 1;
+    }
+
+    const phraseHit = qPhrase.length >= 12 && contentLower.includes(qPhrase);
+    const score = titleHits * 3 + contentHits + (phraseHit ? 4 : 0);
+    const isRelevant = titleHits >= 1 || contentHits >= 2 || phraseHit;
+
+    if (isRelevant && score > bestScore) {
+      bestScore = score;
+      bestSource = src;
+    }
+  }
+
+  return bestSource;
+}
+
 export async function POST(request: NextRequest) {
   const canonicalOrigin = getCanonicalAppUrl(request.nextUrl.origin);
   if (!isAllowedMutationOrigin(request, canonicalOrigin)) {
@@ -75,13 +178,7 @@ export async function POST(request: NextRequest) {
   const sources = !srcRes.error && Array.isArray(srcRes.data) ? srcRes.data : [];
   const playbooks = !pbRes.error && Array.isArray(pbRes.data) ? pbRes.data : [];
 
-  const qLower = parsed.data.question.toLowerCase();
-  const matchedSource =
-    sources.find(
-      (s) =>
-        s.title.toLowerCase().split(/\s+/).some((w: string) => w.length > 3 && qLower.includes(w)) ||
-        s.content.toLowerCase().includes(qLower.slice(0, 12))
-    ) ?? sources[0] ?? null;
+  const matchedSource = matchRelevantKnowledgeSource(parsed.data.question, sources);
 
   const knowledgeSummary = sources
     .filter((s) => typeof s.content === "string" && s.content.trim().length > 0)
@@ -140,16 +237,32 @@ export async function POST(request: NextRequest) {
 
   // Do not burn monthly or global AI quota when no LLM provider key exists.
   if (!isByoAi && !hasPlatformKey) {
-    const fallbackReply = matchedSource?.content?.trim()
-      ? `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`
-      : playbooks[0]?.ai_closer_goal
-        ? `Based on your "${playbooks[0].name}" Playbook goal: ${playbooks[0].ai_closer_goal.slice(0, 220)}`
-        : "Add a Knowledge source (FAQ or brand text) and configure an AI provider key in Settings to run live AI replies here.";
+    if (matchedSource?.content?.trim()) {
+      return NextResponse.json(
+        {
+          reply: `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`,
+          intent: "warm",
+          citedSource: matchedSource.title,
+          shouldPauseForHuman: false,
+          heldForReview: false,
+          provider: "preview",
+          liveModel: false,
+          fallbackReason: "no_key",
+        },
+        { status: 200, headers: NO_STORE }
+      );
+    }
+    const fallbackReply =
+      sources.length === 0
+        ? "Add a Knowledge source (FAQ or brand text) so InboxHog AI has verified facts to answer from. Without sources, replies are held for human review."
+        : UNCERTAIN_DEFLECTION_REPLY;
     return NextResponse.json(
       {
         reply: fallbackReply,
         intent: "warm",
-        citedSource: matchedSource?.title ?? playbooks[0]?.name ?? "Preview mode",
+        citedSource: null,
+        shouldPauseForHuman: true,
+        heldForReview: true,
         provider: "preview",
         liveModel: false,
         fallbackReason: "no_key",
@@ -178,15 +291,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const fallbackReply = matchedSource?.content?.trim()
-      ? `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`
-      : "Monthly AI quota reached. Upgrade your plan or add a BYO AI key in Settings to keep running live AI tests.";
+    if (matchedSource?.content?.trim()) {
+      return NextResponse.json(
+        {
+          reply: `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`,
+          intent: "warm",
+          citedSource: matchedSource.title,
+          shouldPauseForHuman: false,
+          heldForReview: false,
+          provider: "preview",
+          liveModel: false,
+          fallbackReason: "quota_exceeded",
+        },
+        { status: 200, headers: NO_STORE }
+      );
+    }
 
     return NextResponse.json(
       {
-        reply: fallbackReply,
+        reply:
+          sources.length === 0
+            ? "Monthly AI quota reached. Upgrade your plan or add a BYO AI key in Settings to keep running live AI tests."
+            : UNCERTAIN_DEFLECTION_REPLY,
         intent: "warm",
-        citedSource: matchedSource?.title ?? playbooks[0]?.name ?? "Quota reached",
+        citedSource: null,
+        shouldPauseForHuman: true,
+        heldForReview: true,
         provider: "preview",
         liveModel: false,
         fallbackReason: "quota_exceeded",
@@ -219,11 +349,23 @@ export async function POST(request: NextRequest) {
       outputTokens: aiRes.usage.outputTokens,
       isByo: isByoAi,
     });
+    const modelDeflectedUnsupportedNo =
+      !matchedSource && DEFINITIVE_NO_PATTERN.test(aiRes.output.replyText);
+    const shouldPauseForHuman =
+      modelDeflectedUnsupportedNo || aiRes.output.shouldPauseForHuman;
+    const reply = modelDeflectedUnsupportedNo
+      ? UNCERTAIN_DEFLECTION_REPLY
+      : aiRes.output.replyText;
+
     return NextResponse.json(
       {
-        reply: aiRes.output.replyText,
+        reply,
         intent: aiRes.output.intent,
-        citedSource: matchedSource?.title ?? playbooks[0]?.name ?? "Workspace Playbook",
+        citedSource: modelDeflectedUnsupportedNo
+          ? null
+          : matchedSource?.title ?? null,
+        shouldPauseForHuman,
+        heldForReview: shouldPauseForHuman,
         provider: aiRes.provider,
         liveModel: true,
       },
@@ -238,17 +380,32 @@ export async function POST(request: NextRequest) {
       ? "no_key"
       : "provider_error";
 
-  const fallbackReply = matchedSource?.content?.trim()
-    ? `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`
-    : playbooks[0]?.ai_closer_goal
-      ? `Based on your "${playbooks[0].name}" Playbook goal: ${playbooks[0].ai_closer_goal.slice(0, 220)}`
-      : "Add a Knowledge source (FAQ or brand text) and configure an AI provider key in Settings to run live AI replies here.";
+  if (matchedSource?.content?.trim()) {
+    return NextResponse.json(
+      {
+        reply: `${matchedSource.content.slice(0, 220)}${matchedSource.content.length > 220 ? "…" : ""}`,
+        intent: "warm",
+        citedSource: matchedSource.title,
+        shouldPauseForHuman: false,
+        heldForReview: false,
+        provider: "preview",
+        liveModel: false,
+        fallbackReason,
+      },
+      { status: 200, headers: NO_STORE }
+    );
+  }
 
   return NextResponse.json(
     {
-      reply: fallbackReply,
+      reply:
+        sources.length === 0
+          ? "Add a Knowledge source (FAQ or brand text) so InboxHog AI has verified facts to answer from. Without sources, replies are held for human review."
+          : UNCERTAIN_DEFLECTION_REPLY,
       intent: "warm",
-      citedSource: matchedSource?.title ?? playbooks[0]?.name ?? "Preview mode",
+      citedSource: null,
+      shouldPauseForHuman: true,
+      heldForReview: true,
       provider: "preview",
       liveModel: false,
       fallbackReason,

@@ -175,7 +175,7 @@ export function SubscribeGateClient({
     return () => clearStallTimer();
   }, [clearStallTimer]);
 
-  async function startTrial(planId: "starter" | "pro") {
+  async function startTrial(planId: "starter" | "pro" | "agency") {
     trackAnalyticsEvent("trial_started", { plan: planId, source: "subscribe" });
     setError(null);
     setBusyAction(`trial:${planId}`);
@@ -504,10 +504,7 @@ export function SubscribeGateClient({
             const isHighlighted = selectedPlan
               ? plan.id === selectedPlan
               : plan.id === "pro";
-            const canStartTrialHere =
-              !trialUsed &&
-              noCardTrialEnabled &&
-              (plan.id === "starter" || plan.id === "pro");
+            const canStartTrialHere = !trialUsed && noCardTrialEnabled;
             const features = FEATURE_MATRIX[plan.id];
             const isBusy = busyAction !== null;
             const dodoAnnualActive = hasAnnualDodo && cycle === "annually";
@@ -617,7 +614,7 @@ export function SubscribeGateClient({
                     <button
                       type="button"
                       disabled={!isAdmin || isBusy}
-                      onClick={() => void startTrial(plan.id as "starter" | "pro")}
+                      onClick={() => void startTrial(plan.id)}
                       className={cn(
                         "flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-55",
                         isHighlighted
