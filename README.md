@@ -111,6 +111,16 @@ agy plugin install ./inboxhog/plugins/antigravity
 
 See [`plugins/antigravity/README.md`](./plugins/antigravity/README.md) for details.
 
+### Hermes Agent Plugin (Nous Research)
+
+Install the config-only Portable Agent Plugins v1 bundle (`plugins/hermes/`) or add the skill directly in **Hermes Agent**:
+
+```bash
+hermes skills install AnkurFulzele21/inboxhog/skills/inboxhog
+```
+
+See [`plugins/hermes/README.md`](./plugins/hermes/README.md) for the `~/.hermes/config.yaml` OAuth 2.1 + PKCE snippet (`hermes mcp login inboxhog`, keeping `trust: untrusted`).
+
 ---
 
 ## Docker Compose Quickstart
@@ -166,7 +176,8 @@ See [`docs/DEPLOY_TEMPLATES.md`](./docs/DEPLOY_TEMPLATES.md) for step-by-step de
 | `apps/web` | `@inboxhog/web` | Next.js 16 Dashboard, Meta/Billing Webhooks, QStash Workers, OAuth 2.1 + `/api/mcp` |
 | `packages/shared` | `@inboxhog/shared` | Zod schemas, AES-256-GCM vault, SSRF guards, R2 SigV4, rate limiter, CSV exporter |
 | `packages/cli` | `inboxhog` | Zero-dependency OAuth 2.1 CLI (`v0.2.2`) |
-| `skills/inboxhog` | `SKILL.md` | Installable workflow skill for OpenClaw, Claude Code, Cursor & Antigravity |
+| `skills/inboxhog` | `SKILL.md` | Installable workflow skill for Hermes Agent, OpenClaw, Claude Code, Cursor & Antigravity |
+| `plugins/hermes` | Portable Plugin | Config-only Hermes Agent plugin bundle (`plugin.json`, `mcp.json`, `SKILL.md`) |
 | `supabase/migrations` | SQL | `0001`–`0014` schema/RLS, column grants, Realtime, OAuth 2.1, quotas, Meta compliance & webhook event ordering |
 
 ---
